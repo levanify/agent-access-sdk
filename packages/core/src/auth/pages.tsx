@@ -1,0 +1,331 @@
+import type { Child } from "hono/jsx";
+import type { Invitation } from "../directory/invitations.ts";
+import type { OrganizationSummary } from "../directory/organizations.ts";
+import type { Account } from "../directory/people.ts";
+import type { Project } from "../directory/projects.ts";
+import { Field, htmlPage, Permission, Problem } from "../portal/layout.tsx";
+import type { AgentScope } from "./server.ts";
+
+interface Button {
+  label: string;
+  href: string;
+}
+const Providers = ({ providers }: { providers: Button[] }) => (
+  <>
+    {providers.map(({ label, href }) => (
+      <a class="button main" href={href}>
+        Continue with {label}
+      </a>
+    ))}
+  </>
+);
+const narrow = (title: string, children: Child, status = 200, formsLeadTo: URL | null = null) =>
+  htmlPage({ title, person: null, children }, { status, formsLeadTo });
+
+const NewPassword = () => (
+  <Field
+    label="Password"
+    name="password"
+    type="password"
+    autocomplete="new-password"
+    minlength={10}
+    maxlength={200}
+    required
+    hint="At least 10 characters."
+  />
+);
+
+export function signInPage(page: {
+  returnTo: string;
+  /** Nobody runs this server yet: ask who they are along with the owner key. */
+  firstUse: boolean;
+  /** Empty on a server where people have passwords. */
+  providers: Button[];
+  /** Strangers may make an account by signing in. */
+  open: boolean;
+  /** Where the person ends up after signing in, when that is a project. */
+  leadsTo: URL | null;
+  problem?: { text: string; status: number };
+}): Promise<Response> {
+  const { returnTo, firstUse, providers, open, leadsTo, problem } = page;
+  const passwords = providers.length === 0;
+  const ownerForm = (
+    <form method="post" action="/signin" class="stack">
+      <input type="hidden" name="return" value={returnTo} />
+      <input type="hidden" name="with" value="owner-key" />
+      <Field
+        label="Owner key"
+        name="key"
+        type="password"
+        autocomplete="off"
+        required
+        hint="OWNER_KEY in this server's settings."
+      />
+      {firstUse && (
+        <>
+          <Field label="Your name" name="name" autocomplete="name" maxlength={100} required />
+          <Field
+            label="Your email"
+            id="owner-email"
+            name="email"
+            type="email"
+            autocomplete="email"
+            required
+          />
+        </>
+      )}
+      <button type="submit" class="main">
+        {firstUse ? "Set up this server" : "Sign in with the owner key"}
+      </button>
+    </form>
+  );
+  if (firstUse)
+    return narrow(
+      "Set up this server",
+      <div class="stack">
+        <h1>Set up this server</h1>
+        <Problem text={problem?.text} />
+        <p>The first person to enter the owner key runs this server.</p>
+        {ownerForm}
+      </div>,
+      problem?.status,
+      leadsTo,
+    );
+  return narrow(
+    "Sign in",
+    <div class="stack">
+      <h1>Sign in</h1>
+      <Problem text={problem?.text} />
+      <Providers providers={providers} />
+      {passwords && (
+        <form method="post" action="/signin" class="stack">
+          <input type="hidden" name="return" value={returnTo} />
+          <Field label="Email" name="email" type="email" autocomplete="username" required />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+          />
+          <button type="submit" class="main">
+            Sign in
+          </button>
+        </form>
+      )}
+      <p class="quiet">
+        {passwords
+          ? "New here? Open the invitation you were sent. If you forgot your password, ask whoever runs this server for a new link."
+          : open
+            ? "New here? Signing in makes your account."
+            : "You need an invitation, or an account of an organization that uses this server."}
+      </p>
+      <details>
+        <summary>I run this server</summary>
+        <div class="inside">{ownerForm}</div>
+      </details>
+    </div>,
+    problem?.status,
+    leadsTo,
+  );
+}
+
+export const linkPage = (link: { email: string; problem?: string }) =>
+  narrow(
+    "Choose a new password",
+    <form method="post" class="stack">
+      <h1>Choose a new password</h1>
+      <Problem text={link.problem} />
+      <p>
+        For <strong>{link.email}</strong>. You will be signed out everywhere else.
+      </p>
+      <NewPassword />
+      <button type="submit" class="main">
+        Save and sign in
+      </button>
+    </form>,
+    link.problem ? 400 : 200,
+  );
+
+/** Opening an invitation changes nothing: mail scanners and chat previews open links too. */
+export function invitationPage(page: {
+  invitation: Invitation;
+  person: Account | null;
+  providers: Button[];
+  /** Whoever holds the link may make the account here. */
+  create: boolean;
+  signIn: string;
+  problem?: string;
+}): Promise<Response> {
+  const { invitation, person, providers, create, signIn, problem } = page;
+  const what = invitation.role ? (
+    <>
+      Join <strong>{invitation.organizationName}</strong>
+    </>
+  ) : (
+    <>
+      Open <strong>{invitation.about}</strong>
+    </>
+  );
+  const matches = person?.email === invitation.email;
+  return narrow(
+    "Invitation",
+    <div class="stack">
+      <h1>{what}</h1>
+      <Problem text={problem} />
+      <p>
+        {invitation.invitedBy || "Someone"} from {invitation.organizationName} invited{" "}
+        <strong>{invitation.email}</strong>.
+      </p>
+      {person ? (
+        <>
+          {!matches && (
+            <p>
+              You are signed in as <strong>{person.email}</strong>, so this one is not for you. Sign
+              out to use the other account.
+            </p>
+          )}
+          {matches ? (
+            <form method="post">
+              <button type="submit" class="main">
+                Accept
+              </button>
+            </form>
+          ) : (
+            <form method="post" action="/signout">
+              <button type="submit" class="main">
+                Sign out
+              </button>
+            </form>
+          )}
+        </>
+      ) : providers.length ? (
+        <>
+          <p>Sign in with that address first.</p>
+          <Providers providers={providers} />
+        </>
+      ) : create ? (
+        <form method="post" class="stack">
+          <Field label="Your name" name="name" autocomplete="name" maxlength={100} required />
+          <NewPassword />
+          <button type="submit" class="main">
+            Make an account and accept
+          </button>
+        </form>
+      ) : (
+        <a class="button main" href={signIn}>
+          Sign in to accept
+        </a>
+      )}
+    </div>,
+    problem ? 400 : 200,
+    invitation.returnTo ? new URL(invitation.returnTo) : null,
+  );
+}
+
+export const messagePage = (status: number, title: string, message: string) =>
+  narrow(
+    title,
+    <div class="stack">
+      <h1>{title}</h1>
+      <p>{message}</p>
+      <a class="button main" href="/">
+        Go to the start page
+      </a>
+    </div>,
+    status,
+  );
+
+export function consentPage(page: {
+  person: Account;
+  organizations: OrganizationSummary[];
+  project: Project;
+  clientName: string;
+  /** Host that vouches for the client's identity. Null when it registered itself. */
+  verifiedHost: string | null;
+  redirectUri: URL;
+  scopes: AgentScope[];
+  /** Signed by better-auth. Sent back untouched with the answer. */
+  request: string;
+}): Promise<Response> {
+  const { redirectUri: to, project, organizations } = page;
+  // The server accepts plain http only for this computer.
+  const local = to.protocol === "http:";
+  const web = local || to.protocol === "https:";
+  return narrow(
+    "Allow access",
+    <form method="post" action="/oauth2/consent" class="stack">
+      <h1>
+        Allow {page.clientName} to use {project.name}?
+      </h1>
+      <p>
+        {page.verifiedHost ? (
+          <>
+            This app is published by <strong>{page.verifiedHost}</strong>.
+          </>
+        ) : (
+          <>The app chose this name itself. We cannot check it.</>
+        )}{" "}
+        Your answer goes to{" "}
+        {local ? (
+          <>
+            <strong>a program on this computer</strong> ({to.host})
+          </>
+        ) : web ? (
+          <strong>{to.host}</strong>
+        ) : (
+          <>
+            the app on this device that opens <strong>{to.protocol}</strong> links
+          </>
+        )}
+        . Continue only if you just started connecting from there.
+      </p>
+      <WorksFor organizations={organizations} />
+      <fieldset>
+        <legend>It will be able to</legend>
+        {page.scopes.map((scope) => (
+          <Permission scope={scope} checked />
+        ))}
+      </fieldset>
+      <p class="quiet">
+        Never more than you can do yourself. You are signed in as {page.person.email}.
+      </p>
+      <input type="hidden" name="request" value={page.request} />
+      <div class="row">
+        <button type="submit" name="answer" value="allow" class="main">
+          Allow
+        </button>
+        <button type="submit" name="answer" value="deny">
+          Cancel
+        </button>
+      </div>
+    </form>,
+    200,
+    to,
+  );
+}
+
+/** An agent works for one organization, so that nothing of another can end up there. */
+export function WorksFor({ organizations }: { organizations: { id: string; name: string }[] }) {
+  if (!organizations.length) return null;
+  return (
+    <fieldset>
+      <legend>It works for</legend>
+      {organizations.map(({ id, name }, index) => (
+        <label class="choice">
+          <input type="radio" name="organization" value={id} checked={index === 0} />
+          <span>{name}</span>
+        </label>
+      ))}
+      <label class="choice">
+        <input type="radio" name="organization" value="" />
+        <span>
+          Only me
+          <small>
+            What is yours alone, and what people outside your organizations shared with you.
+          </small>
+        </span>
+      </label>
+    </fieldset>
+  );
+}

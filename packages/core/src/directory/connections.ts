@@ -1,0 +1,243 @@
+/** Agents a person has let into a project, by consent or with a key. */
+import { AccessError, type AgentIdentity, type Scope } from "@agent-access/client";
+import { all, first, guard, guarded, sql } from "../db/sql.ts";
+import { hashToken, newId, newToken } from "../ids.ts";
+import type { Context, Statement } from "../ports.ts";
+import { logged } from "./activity.ts";
+import { identityOf } from "./identity.ts";
+import { roleIn } from "./organizations.ts";
+import { type Account, readName } from "./people.ts";
+import { onlyScopes, type Project } from "./projects.ts";
+
+const KEY_PREFIX = "aak";
+
+export interface Connection {
+  id: string;
+  kind: "consent" | "key";
+  name: string;
+  project: string;
+  /** Null for the person's own things. */
+  organization: string | null;
+  scopes: Scope[];
+  lastUsedAt: string | null;
+}
+
+export const clientLabel = (name: string | null) =>
+  // Control and direction characters could make one name look like another.
+  name?.replace(/\p{C}/gu, "").trim().slice(0, 60) || "Unnamed app";
+
+export async function connectionsOf({ ports }: Context, person: string): Promise<Connection[]> {
+  const rows = await all<
+    Omit<Connection, "scopes" | "kind"> & { scopes: string; key: string | null }
+  >(
+    ports.db,
+    sql`SELECT c.id, c.name, c.scopes, c.key_hash AS key, c.last_used_at AS "lastUsedAt",
+               p.name AS project, o.name AS organization
+        FROM connections c JOIN projects p ON p.id = c.project_id
+        LEFT JOIN organizations o ON o.id = c.organization_id
+        WHERE c.person_id = ${person} ORDER BY c.created_at DESC, c.id LIMIT 500`,
+  );
+  return rows.map(({ key, scopes, ...row }) => ({
+    ...row,
+    kind: key ? "key" : "consent",
+    scopes: onlyScopes(JSON.parse(scopes) as string[]),
+  }));
+}
+
+interface Allowed {
+  project: Project;
+  organization: string | null;
+  scopes: string[];
+}
+async function checked(ctx: Context, person: Account, allowed: Allowed): Promise<Scope[]> {
+  if (allowed.organization && !(await roleIn(ctx, allowed.organization, person.id)))
+    throw new AccessError("forbidden", "You are not in that organization any more.");
+  const scopes = allowed.project.scopes.filter((scope) => allowed.scopes.includes(scope));
+  if (!scopes.length)
+    throw new AccessError("invalid", "Leave at least one thing checked that it may do, or cancel.");
+  return scopes;
+}
+/** Holds when the person still belongs to the organization, at the moment of writing. */
+const stillIn = (person: string, organization: string | null): Statement[] =>
+  organization
+    ? [
+        guard(sql`EXISTS (SELECT 1 FROM memberships
+                          WHERE organization_id = ${organization} AND person_id = ${person})`),
+      ]
+    : [];
+const noted = (ctx: Context, person: Account, allowed: Allowed, agent: string): Statement[] =>
+  allowed.organization
+    ? [
+        logged(ctx, allowed.organization, person.id, "agent.connected", {
+          agent,
+          project: allowed.project.name,
+        }),
+      ]
+    : [];
+const left = () => new AccessError("conflict", "Something changed meanwhile. Connect again.");
+
+/**
+ * The person's answer for one client and one project. It replaces the one before, and tokens from
+ * before stop working: otherwise one issued by a request under way would come back to life.
+ */
+export async function allow(
+  ctx: Context,
+  person: Account,
+  client: { id: string; name: string | null },
+  allowed: Allowed,
+): Promise<Scope[]> {
+  const scopes = await checked(ctx, person, allowed);
+  const name = clientLabel(client.name);
+  await guarded(
+    ctx.ports.db,
+    [
+      ...stillIn(person.id, allowed.organization),
+      ...forget(person.id, client.id, allowed.project.resource ?? ""),
+      sql`DELETE FROM connections WHERE person_id = ${person.id} AND client_id = ${client.id}
+          AND project_id = ${allowed.project.id}`,
+      sql`INSERT INTO connections (id, person_id, project_id, organization_id, client_id, name, scopes, created_at)
+          VALUES (${newId("con")}, ${person.id}, ${allowed.project.id}, ${allowed.organization},
+                  ${client.id}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()})`,
+      ...noted(ctx, person, allowed, name),
+    ],
+    left,
+  );
+  return scopes;
+}
+
+/** Tokens and codes that a client got for one project. */
+function forget(person: string, client: string, resource: string): Statement[] {
+  const resources = JSON.stringify([resource]);
+  const theirs = ["auth_oauth_access_token", "auth_oauth_refresh_token"].map((table) => ({
+    sql: `DELETE FROM ${table} WHERE user_id = ? AND client_id = ? AND resources = ?`,
+    params: [person, client, resources],
+  }));
+  // Codes are kept as JSON. REPLACE means "contains" in every database.
+  const has = (text: string) => sql`REPLACE(value, ${text}, '') <> value`;
+  const [user, app] = [
+    has(`"userId":${JSON.stringify(person)}`),
+    has(`"client_id":${JSON.stringify(client)}`),
+  ];
+  return [
+    ...theirs,
+    {
+      sql: `DELETE FROM auth_verification WHERE ${user.sql} AND ${app.sql}`,
+      params: [...(user.params ?? []), ...(app.params ?? [])],
+    },
+  ];
+}
+
+/** For agents that cannot open a browser. The key is shown this once. */
+export async function createKey(
+  ctx: Context,
+  person: Account,
+  allowed: Allowed & { name: string },
+): Promise<string> {
+  const scopes = await checked(ctx, person, allowed);
+  const name = readName(allowed.name, "the key", 60);
+  const key = newToken(KEY_PREFIX);
+  await guarded(
+    ctx.ports.db,
+    [
+      ...stillIn(person.id, allowed.organization),
+      sql`INSERT INTO connections (id, person_id, project_id, organization_id, key_hash, name, scopes, created_at)
+          VALUES (${newId("con")}, ${person.id}, ${allowed.project.id}, ${allowed.organization},
+                  ${await hashToken(key)}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()})`,
+      ...noted(ctx, person, allowed, name),
+    ],
+    left,
+  );
+  return key;
+}
+
+export async function removeConnection(ctx: Context, person: Account, id: string): Promise<void> {
+  const row = await first<{
+    client_id: string | null;
+    organization_id: string | null;
+    name: string;
+    project: string;
+    resource: string | null;
+  }>(
+    ctx.ports.db,
+    sql`SELECT c.client_id, c.organization_id, c.name, p.name AS project, p.resource
+        FROM connections c JOIN projects p ON p.id = c.project_id
+        WHERE c.id = ${id} AND c.person_id = ${person.id}`,
+  );
+  if (!row) throw new AccessError("not_found", "That connection was already removed.");
+  await ctx.ports.db.batch([
+    ...(row.client_id ? forget(person.id, row.client_id, row.resource ?? "") : []),
+    sql`DELETE FROM connections WHERE id = ${id}`,
+    ...(row.organization_id
+      ? [
+          logged(ctx, row.organization_id, person.id, "agent.removed", {
+            agent: row.name,
+            project: row.project,
+          }),
+        ]
+      : []),
+  ]);
+}
+
+interface Found {
+  id: string;
+  person_id: string;
+  organization_id: string | null;
+  name: string;
+  allowed: string;
+  /** What the token itself was issued for, which can be less. */
+  asked: string;
+  last_used_at: string | null;
+}
+
+/**
+ * Whom a token speaks for, if it was given out for this project. Joined to the connection, so it is
+ * worth nothing once that is gone and can do no more than the person's latest answer.
+ */
+export async function agentOf(
+  ctx: Context,
+  project: Project,
+  token: string,
+): Promise<AgentIdentity | null> {
+  const { db } = ctx.ports;
+  const hash = await hashToken(token);
+  const row = token.startsWith(`${KEY_PREFIX}_`)
+    ? await first<Found>(
+        db,
+        sql`SELECT id, person_id, organization_id, name, scopes AS allowed, scopes AS asked, last_used_at
+            FROM connections WHERE key_hash = ${hash} AND project_id = ${project.id}`,
+      )
+    : await first<Found>(
+        db,
+        sql`SELECT c.id, c.person_id, c.organization_id, c.name, c.scopes AS allowed, t.scopes AS asked, c.last_used_at
+            FROM auth_oauth_access_token t
+            JOIN connections c ON c.client_id = t.client_id AND c.person_id = t.user_id
+            WHERE t.token = ${hash} AND c.project_id = ${project.id}
+              AND t.resources = ${JSON.stringify([project.resource])}
+              AND t.revoked IS NULL AND t.expires_at > ${new Date().toISOString()}
+              AND t.confirmation IS NULL`, // bound to a key the caller would have to prove
+      );
+  if (!row) return null;
+  const identity = await identityOf(ctx, row.person_id, { organization: row.organization_id });
+  // They left the organization the agent worked for.
+  if (!identity || (row.organization_id && !identity.organizations.length)) return null;
+  touch(ctx, row);
+  const asked = JSON.parse(row.asked) as string[];
+  return {
+    ...identity,
+    agent: { id: row.id, name: row.name },
+    scopes: onlyScopes(JSON.parse(row.allowed) as string[]).filter((scope) =>
+      asked.includes(scope),
+    ),
+    organization: row.organization_id,
+  };
+}
+
+function touch({ ports }: Context, { id, last_used_at }: Found) {
+  const minuteAgo = new Date(ports.now().getTime() - 60_000).toISOString();
+  if (last_used_at && last_used_at > minuteAgo) return;
+  ports.defer(
+    ports.db.batch([
+      sql`UPDATE connections SET last_used_at = ${ports.now().toISOString()} WHERE id = ${id}`,
+    ]),
+  );
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@agent-access/example-notes",
+  "version": "0.1.0",
+  "description": "A small project that uses all of Agent Access.",
+  "type": "module",
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "tsx watch src/main.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@agent-access/node": "workspace:*",
+    "@modelcontextprotocol/server": "2.6.0",
+    "esbuild": "0.28.2",
+    "hono": "5.0.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

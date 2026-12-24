@@ -1,0 +1,211 @@
+/** The connection to Agent Access. One per process: it remembers who people are for a minute. */
+import {
+  AccessError,
+  type Api,
+  ERROR_CODES,
+  type ErrorCode,
+  type Identity,
+  type Operation,
+  type Principal,
+  ROLES,
+  type Role,
+  type Rules,
+} from "./contracts.ts";
+
+export interface AccessSettings {
+  /** Address of Agent Access, such as https://access.example.com. */
+  url: string;
+  /** From its page "Projects", when this project was connected. */
+  id: string;
+  secret: string;
+}
+
+/**
+ * Null when nothing is set: the project then runs without Agent Access. Half of the settings is a
+ * mistake, and running on would leave the project open.
+ */
+export function readAccessSettings(env: Record<string, string | undefined>): AccessSettings | null {
+  const names = ["AGENT_ACCESS_URL", "AGENT_ACCESS_ID", "AGENT_ACCESS_SECRET"] as const;
+  const missing = names.filter((name) => !env[name]);
+  if (missing.length === names.length) return null;
+  if (missing.length) throw new Error(`Set ${missing.join(" and ")} too, or none of the three.`);
+  const [url = "", id = "", secret = ""] = names.map((name) => env[name]);
+  return { url, id, secret };
+}
+
+export interface Share {
+  principal: Principal;
+  role: Role;
+}
+
+export interface Access {
+  readonly settings: AccessSettings;
+  /** Null when there is no such person any more. `fresh` asks again now. */
+  identity(person: string, options?: { fresh?: boolean }): Promise<Identity | null>;
+  rules(organization: string): Promise<Rules>;
+  /**
+   * What somebody may do with an item, or null for nothing. `identity` is null for a visitor who is
+   * not signed in.
+   */
+  roleOf(
+    item: { organization: string | null; shares: readonly Share[] },
+    identity: Identity | null,
+  ): Promise<Role | null>;
+  /** Everything else, asked anew each time. */
+  call<Name extends Exclude<Operation, "identity" | "rules">>(
+    operation: Name,
+    input: Api[Name]["input"],
+  ): Promise<Api[Name]["output"]>;
+  /** A request to its other pages. Fails with an `AccessError` when it cannot be reached. */
+  fetch(path: string, init: RequestInit): Promise<Response>;
+}
+
+const SECOND = 1000;
+const FRESH = 60 * SECOND;
+/** How long an answer still counts when Agent Access cannot be reached. */
+const USABLE = 10 * 60 * SECOND;
+/** Between two tries while it cannot be reached. */
+const PAUSE = 5 * SECOND;
+const MOST_REMEMBERED = 10_000;
+
+interface Options {
+  fetch?: typeof fetch;
+  now?: () => number;
+}
+
+export function connectAccess(settings: AccessSettings, options: Options = {}): Access {
+  const url = settings.url.replace(/\/+$/, "");
+  const now = options.now ?? Date.now;
+  const authorization = `Basic ${btoa(`${settings.id}:${settings.secret}`)}`;
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    try {
+      const signal = AbortSignal.timeout(10 * SECOND);
+      return await (options.fetch ?? fetch)(url + path, { redirect: "manual", signal, ...init });
+    } catch (cause) {
+      throw unreachable(cause);
+    }
+  }
+
+  async function ask<Name extends Operation>(
+    operation: Name,
+    input: Api[Name]["input"],
+  ): Promise<Api[Name]["output"]> {
+    const response = await send(`/v1/${operation}`, {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const body: unknown = await response.json().catch((cause) => {
+      throw unreachable(cause);
+    });
+    if (response.ok) return body as Api[Name]["output"];
+    const { code, message } = (body as { error?: { code?: string; message?: string } }).error ?? {};
+    // Newer servers may say something that this client does not know.
+    if (response.status >= 500 || !code || !Object.hasOwn(ERROR_CODES, code))
+      throw unreachable(new Error(`Agent Access answered ${response.status}`));
+    throw new AccessError(code as ErrorCode, message ?? "");
+  }
+
+  const identities = remember(now, async (person) => {
+    try {
+      return await ask("identity", { person });
+    } catch (error) {
+      if (error instanceof AccessError && error.code === "not_found") return null;
+      throw error;
+    }
+  });
+  const rules = remember(now, (organization) => ask("rules", { organization }));
+
+  return {
+    settings: { ...settings, url },
+    identity: (person, { fresh = false } = {}) => identities(person, fresh),
+    rules: (organization) => rules(organization, false),
+    async roleOf({ organization, shares }, identity) {
+      const role = roleFrom(shares, identity, { sharePublicly: false });
+      const open = roleFrom(shares, identity, { sharePublicly: true });
+      if (role === open || !organization) return open;
+      // The admins of its organization may have closed public items since this one was shared.
+      return (await rules(organization, false)).sharePublicly ? open : role;
+    },
+    call: ask,
+    fetch: send,
+  };
+}
+
+/**
+ * `roleOf` for inside a transaction, where nothing can be waited for. Ask for the identity and the
+ * rules of the item's organization before it, and read the shares in it.
+ */
+export function roleFrom(
+  shares: readonly Share[],
+  identity: Identity | null,
+  { sharePublicly }: Pick<Rules, "sharePublicly">,
+): Role | null {
+  const mine = new Set<Principal>(identity?.principals);
+  if (sharePublicly) mine.add("everyone");
+  return strongest(shares.filter(({ principal }) => mine.has(principal)));
+}
+
+const rank = (role: Role) => ROLES.indexOf(role);
+const strongest = (shares: readonly Share[]): Role | null =>
+  shares.reduce<Role | null>(
+    (best, { role }) => (best && rank(best) >= rank(role) ? best : role),
+    null,
+  );
+
+const unreachable = (cause: unknown) =>
+  Object.assign(new AccessError("upstream", "Agent Access cannot be reached. Try again soon."), {
+    cause,
+  });
+
+/** Keeps answers for a minute, and asks once for everybody who wants the same one meanwhile. */
+function remember<Value>(now: () => number, load: (key: string) => Promise<Value>) {
+  interface Known {
+    value: Value;
+    at: number;
+    askAgain: number;
+    /** Which question it answers. An answer can be overtaken by that to a later one. */
+    question: number;
+  }
+  let questions = 0;
+  const known = new Map<string, Known>();
+  const running = new Map<string, Promise<Value>>();
+
+  async function ask(key: string): Promise<Value> {
+    const at = now();
+    const question = ++questions;
+    try {
+      const value = await load(key);
+      const later = known.get(key);
+      if (later && later.question > question) return later.value;
+      known.delete(key);
+      known.set(key, { value, at, askAgain: at + FRESH, question });
+      // The oldest answer stands first.
+      for (const oldest of known.keys()) {
+        if (known.size <= MOST_REMEMBERED) break;
+        known.delete(oldest);
+      }
+      return value;
+    } catch (error) {
+      const last = known.get(key);
+      const cannotReach = error instanceof AccessError && error.code === "upstream";
+      if (!cannotReach || !last || now() - last.at > USABLE) throw error;
+      last.askAgain = now() + PAUSE;
+      return last.value;
+    }
+  }
+
+  return (key: string, fresh: boolean): Promise<Value> => {
+    const last = known.get(key);
+    if (last && !fresh && now() < last.askAgain) return Promise.resolve(last.value);
+    const already = running.get(key);
+    // What started before could still answer with how it was before.
+    if (already && !fresh) return already;
+    const promise = ask(key).finally(() => {
+      if (running.get(key) === promise) running.delete(key);
+    });
+    running.set(key, promise);
+    return promise;
+  };
+}

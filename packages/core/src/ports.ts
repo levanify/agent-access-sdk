@@ -1,0 +1,79 @@
+/** What a cloud has to supply. Everything else lives in this package and is the same everywhere. */
+
+export type SqlValue = string | number | null;
+
+export interface Statement {
+  /** Uses `?` for parameters, at most 100 of them. */
+  sql: string;
+  params?: SqlValue[];
+}
+
+export interface SqlResult<Row = Record<string, SqlValue>> {
+  rows: Row[];
+  /** Rows inserted, updated or deleted. */
+  changes: number;
+}
+
+/**
+ * A SQL database reached through atomic batches: every statement commits or none does. To make a
+ * batch conditional, start it with `guard()` from `db/sql.ts`.
+ *
+ * SQL must run unchanged on SQLite and Postgres. Store JSON as TEXT, times as ISO strings, booleans
+ * as 0/1, credits as BIGINT.
+ *
+ * Drivers must: throw `GuardFailed` when the CHECK on `guards` fails; return counts and sums as
+ * numbers; and run a batch as if no other batch ran at the same time.
+ */
+export interface Sql {
+  readonly dialect: "sqlite" | "postgres";
+  batch(statements: Statement[]): Promise<SqlResult[]>;
+}
+
+/** Sends one outbound request without following redirects. Node checks DNS and pins the address. */
+export type Outbound = (request: Request) => Promise<Response>;
+
+export interface Ports {
+  db: Sql;
+  outbound: Outbound;
+  now(): Date;
+  /** Run work after the response. */
+  defer(work: Promise<unknown>): void;
+}
+
+/** An OpenID Connect provider that people sign in with: Google, Entra ID, Okta, Keycloak. */
+export interface Provider {
+  /** Part of the callback address, so it must stay the same. */
+  id: string;
+  /** On the button: "Continue with …". */
+  label: string;
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  /**
+   * Only these addresses may come in. Naming them also says that the provider can be believed about
+   * them, for those that never mark an address as verified, such as Entra ID.
+   */
+  domains?: string[];
+  /** Whoever comes in through this provider for the first time joins it. Made when missing. */
+  organization?: string;
+}
+
+export interface Config {
+  /** Where the portal, the API and sign-in are, for example `https://access.example.com`. */
+  appOrigin: string;
+  /** At least 32 random bytes, base64. Signs sessions and encrypts the signing keys. */
+  masterKey: string;
+  /** Signs its holder in as the operator of this server. */
+  ownerKey: string;
+  /** `anyone`: a stranger gets an account by signing in with a provider, and may make organizations. */
+  signUp: "anyone" | "invited";
+  /** False: use is recorded and never refused for lack of credits. */
+  credits: boolean;
+  /** Without any, invited people choose a password. */
+  providers: Provider[];
+}
+
+export interface Context {
+  ports: Ports;
+  config: Config;
+}

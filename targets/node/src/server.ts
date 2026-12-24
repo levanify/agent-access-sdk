@@ -1,0 +1,63 @@
+import { mkdirSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { createAccess, migrate, type Sql } from "@agent-access/core";
+import { createHttpServer } from "./http.ts";
+import { createOutbound } from "./outbound.ts";
+import type { Settings } from "./settings.ts";
+import { openSqlite } from "./sqlite.ts";
+
+export interface RunningServer {
+  port: number;
+  /** Stop accepting, let running requests and deferred work finish, close the database. */
+  close(): Promise<void>;
+}
+
+export async function startServer(settings: Settings): Promise<RunningServer> {
+  mkdirSync(settings.dataDir, { recursive: true });
+  const db = await openDatabase(settings);
+  await migrate(db);
+
+  const deferred = new Set<Promise<unknown>>();
+  const access = createAccess(
+    {
+      db,
+      outbound: createOutbound(),
+      now: () => new Date(),
+      defer(work) {
+        const tracked = work
+          .catch((error) => console.error("Background work failed:", error))
+          .finally(() => deferred.delete(tracked));
+        deferred.add(tracked);
+      },
+    },
+    settings.config,
+  );
+  const server = createHttpServer(access, {
+    scheme: new URL(settings.config.appOrigin).protocol as "http:" | "https:",
+    trustProxy: settings.trustProxy,
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(settings.port, resolve);
+  });
+
+  return {
+    port: (server.address() as AddressInfo).port,
+    async close() {
+      // Otherwise a connection that has just been answered stays open for minutes, and so do we.
+      server.keepAliveTimeout = 1;
+      await new Promise((resolve) => server.close(resolve));
+      await Promise.all(deferred);
+      await db.close();
+    },
+  };
+}
+
+type Database = Sql & { close(): void | Promise<void> };
+
+// Loaded when used: many servers do not need a Postgres client.
+async function openDatabase({ databaseUrl, dataDir }: Settings): Promise<Database> {
+  if (!databaseUrl) return openSqlite(join(dataDir, "agent-access.db"));
+  return (await import("./postgres.ts")).openPostgres(databaseUrl);
+}

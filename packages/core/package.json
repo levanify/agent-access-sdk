@@ -1,0 +1,19 @@
+{
+  "name": "@agent-access/core",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "The Agent Access server, the same on every cloud.",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./test/conformance.ts"
+  },
+  "dependencies": {
+    "@agent-access/client": "workspace:*",
+    "@better-auth/oauth-provider": "1.7.31",
+    "better-auth": "1.7.31",
+    "hono": "5.0.5",
+    "zod": "4.6.7"
+  }
+}

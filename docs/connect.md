@@ -1,0 +1,204 @@
+# Connect a product
+
+What your product has to do, in the order that is easiest. [`examples/notes`](../examples/notes) is all
+of it in one small app.
+
+## Install the client
+
+It is not on npm yet. Make a package in this repository, and put the file into yours:
+
+```bash
+pnpm --filter @agent-access/client pack --pack-destination dist
+```
+
+```bash
+pnpm add ./vendor/agent-access-client-0.1.0.tgz
+```
+
+Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
+dependencies, and runs in Node, Workers and browsers.
+
+## 1. Register it
+
+Sign in to Agent Access as its operator, open *Projects*, and connect yours:
+
+| | |
+| --- | --- |
+| Address | `https://boards.example.com` |
+| Sign-in address | `https://boards.example.com/access/callback` |
+| MCP address | `https://boards.example.com/mcp`, or nothing if agents cannot use it |
+
+It shows `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Give them to your server.
+The secret lets its holder ask about any person, so it never goes to a browser.
+
+`readAccessSettings(process.env)` is `null` when none of them is set. Your product can then go on with
+sign-in of its own.
+
+## 2. Sign people in
+
+```ts
+const access = connectAccess(settings); // One for the whole process: it remembers who people are.
+const signIn = createSignIn({ access, origin: "https://boards.example.com" });
+
+async function handle(request: Request): Promise<Response> {
+  const answer = await signIn.handle(request); // /access/signin, /access/callback, /access/signout
+  if (answer) return answer;
+  const who = await signIn.who(request);
+  if (!who) return signIn.ask(request); // To sign in, and back to this page.
+  // ...
+}
+```
+
+`who` holds the person, the organizations they are in, and their **principals**: a list of texts that
+says everything that lets them in. Ask for it on every request and do not keep it: it is remembered for a
+minute, and that is how fast a removal reaches you.
+
+A product that already signs people in with OpenID Connect needs none of this. Set Agent Access as its
+provider, with the id and secret above.
+
+## 3. Store who may open what
+
+Keep one table next to your items, and never look inside a principal.
+
+```sql
+CREATE TABLE shares (
+  board TEXT NOT NULL, principal TEXT NOT NULL, role TEXT NOT NULL,
+  PRIMARY KEY (board, principal)
+);
+```
+
+- **Create**: `` `member:${organization}:${person}` `` as `owner`. An item belongs to an organization, so
+  it stays with it when its owner leaves.
+- **List**: `WHERE principal IN (…)` with `who.principals`.
+- **Open**: `await access.roleOf({ organization, shares }, who)`. Use this and not a comparison of your
+  own: it also knows whether the organization still allows public items. `who` may be `null`.
+
+Inside a transaction, where you cannot wait for an answer, use `roleFrom`. Ask first and read the shares in
+it:
+
+```ts
+const rules = await access.rules(organization);
+db.transaction(() => {
+  const role = roleFrom(shares(id), who, rules);
+  // ...
+});
+```
+
+Answer the same way for an item that is not there and one that is not shared.
+
+### Connections that stay open
+
+A live stream or a WebSocket was allowed when it opened, and a removal does not close it. Check it again
+while it is open, every ten seconds or so: `signIn.who(request)` with the request that opened it, then
+`roleOf` with the shares as they are now. Close it when either gives `null` or fails, and when the role
+no longer allows what the stream shows.
+
+This is cheap. Who somebody is comes from memory, and Agent Access is asked once a minute for each person,
+however many streams they have open in one process. Checking only once a minute would work too, but a
+removal could then take two minutes to arrive.
+
+## 4. Let people share
+
+Add the button to your page. It is a web component, so it works in React and without any framework.
+
+```ts
+import "@agent-access/client/share-element";
+```
+
+```html
+<agent-share src="/boards/1/sharing"></agent-share>
+```
+
+And answer it:
+
+```ts
+const { board, role } = await open(id, who);
+return answerSharing(access, request, who, {
+  name: board.title,
+  url: `https://boards.example.com/b/${id}`, // Where somebody lands who is invited to it.
+  organization: board.organization,
+  roles: role === "owner" ? ["viewer", "editor", "owner"] : [], // What this person may give.
+  list: () => shares(id),
+  put: (share) => saveShare(id, share),
+  remove: (principal) => deleteShare(id, principal),
+});
+```
+
+`answerSharing` checks that the request comes from your page, that whoever is added belongs to the
+organization or is allowed from outside, and that an owner remains. Somebody from outside the
+organization changes nothing and does not see who else has access, whatever `roles` says. Two changes at the same moment can
+still take away the last two owners: if that matters, check it in `put` and `remove` as well, inside the
+transaction, and throw an `AccessError("conflict", …)`.
+
+## 5. Let agents in
+
+```ts
+const agents = createAgents({ access, resource: "https://boards.example.com/mcp", scopes: ["read", "write"] });
+
+const metadata = agents.metadata(request); // /.well-known/oauth-protected-resource/mcp
+if (metadata) return metadata;
+
+const agent = await agents.who(request);
+if (agent instanceof Response) return agent; // Sends the agent to sign in.
+```
+
+`agent.principals` holds only what its person allowed: one organization, or their own things. Use it like
+a person's. Check `agent.scopes` before you change anything.
+
+A token or key belongs to the product and not to one path. If you also have a plain HTTP API, call
+`agents.who(request)` there too, with the same `agents`. Agents find out how to sign in from the MCP
+address, so whoever uses only the HTTP API is best off with a key. Each call asks Agent Access, so that a
+connection that was removed ends at once.
+
+## 6. Take credits
+
+Reserve before the work, settle after it.
+
+```ts
+const reference = crypto.randomUUID(); // Store it with the work before you start.
+
+const { id } = await access.call("reserve", {
+  organization, person: who.person.id,
+  reference, // The same one again gets the same reservation while it is open.
+  what: "Claude Opus 5.6",
+  credits: 20, // The most it is likely to cost.
+  minutes: 30, // After this the credits are free again, if you never settle.
+});
+// ... do the work ...
+await access.call("settle", { id, credits: 12.4 });
+```
+
+`reserve` fails with `no_credits` or `over_limit`, and the message can be shown to people. `conflict` means
+that too much happened at once: try again.
+
+- **The reference is yours**, made before the work. An id that the work itself returns comes too late.
+- **The work failed or was stopped**: settle with what it cost until then. Settle with 0 only when nothing
+  ran.
+- **You do not know what it cost**, because a process died or a model reported nothing: that is not 0.
+  Decide what your product charges then, such as what was reserved.
+- **Trying again**: the same reference holds credits anew when the work ran out of time or was settled with
+  0. After it was paid you get `already_paid`: show the result you have, or start over with a new reference.
+- **You do not know whether `settle` arrived**: send it again. The same reservation is charged once.
+- **You never settle**: nothing is charged, and the credits are free again after `minutes`.
+- Agent Access knows no prices. Turning tokens into credits, for every model that took part, is yours.
+
+## If you have accounts already
+
+Keep your own ids for people, so that history goes on pointing at the right person, and store the id from
+Agent Access next to them. **Never match by email address**: if you did not confirm it, whoever typed it
+first would be given somebody else's account.
+
+Let people link the two themselves. Somebody signed in with their old account signs in with Agent Access
+in the same browser, sees both names, and confirms. Take both from the two sessions and not from the form,
+accept each old account and each new one only once, and check in the transaction that neither is taken.
+Then replace their old shares with `member:` principals of the organization that the item now belongs to.
+Whoever is not in that organization has to be invited to the item.
+
+Agent Access has no part in this and no import. If nobody depends on the old accounts yet, starting again
+is simpler.
+
+## Errors
+
+Expected failures are an `AccessError` with a `code`, a `status` for HTTP and a `message` for people.
+`upstream` means that Agent Access cannot be reached. Who people are is then remembered for up to ten
+minutes, and everything else fails.

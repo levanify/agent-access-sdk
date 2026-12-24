@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, types and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24 # As in the Dockerfile.
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm exec playwright install chromium --only-shell
+      # Starts its own Postgres, the same way as on a laptop.
+      - run: pnpm --filter @agent-access/node test:containers packages targets examples
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag agent-access .
+      - name: It starts and answers
+        run: |
+          docker run --detach --name server --publish 8788:8788 \
+            --env APP_ORIGIN=https://access.test --env PORT=8788 \
+            --env MASTER_KEY="$(openssl rand -base64 32)" --env OWNER_KEY="$(openssl rand -hex 24)" \
+            agent-access
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+            http://localhost:8788/healthz || { docker logs server; exit 1; }

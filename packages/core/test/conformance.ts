@@ -1,0 +1,174 @@
+/** What must hold on every database. Each target runs it against its own `Sql`. */
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { all } from "../src/db/sql.ts";
+import { migrate, type Sql } from "../src/index.ts";
+import {
+  acceptAsNew,
+  type Browser,
+  connectAgent,
+  idOf,
+  join,
+  organization,
+  type Project,
+  World,
+} from "./support.ts";
+
+export interface Harness {
+  db: Sql;
+  /** Two connections to one database without tables. */
+  empty: [Sql, Sql];
+  close(): Promise<void>;
+}
+
+export function conformance(name: string, start: () => Promise<Harness>) {
+  describe(name, () => {
+    let harness: Harness;
+    let world: World;
+    let olive: Browser;
+    let mia: Browser;
+    let acme: string;
+    let boards: Project;
+    let miaId: string;
+    const reserve = (reference: string, credits: number, person = miaId) =>
+      world.ask(boards, "reserve", {
+        ...{ organization: acme, person, reference, credits },
+        ...{ what: "Agent work", minutes: 30 },
+      });
+
+    beforeAll(async () => {
+      harness = await start();
+      world = await World.start({}, harness.db);
+      olive = await world.operator();
+      acme = await organization(olive);
+      boards = await world.project(olive);
+      mia = await join(olive, acme, { name: "Mia Member", email: "mia@example.com" });
+      miaId = await idOf(mia, boards);
+    }, 60_000);
+    afterAll(() => harness?.close());
+
+    test("servers that start together on an empty database both get every table", async () => {
+      const [one, two] = harness.empty;
+      await Promise.all([migrate(one), migrate(two)]);
+      await migrate(one);
+      expect(await all(two, { sql: "SELECT COUNT(*) AS n FROM memberships" })).toEqual([{ n: 0 }]);
+    });
+
+    test("a colleague is found by any part of their name or address, and nobody else is", async () => {
+      const find = (text: string) =>
+        world.call(boards, "search", { person: miaId, organization: acme, text });
+      expect(await find("OLIVE@")).toEqual([
+        expect.objectContaining({
+          kind: "person",
+          name: "Olive Owner",
+          detail: "olive@example.com",
+        }),
+      ]);
+      expect((await find("")).map((row) => row.kind)).toEqual(["organization", "person", "person"]);
+      expect(await find("%")).toEqual([]);
+      const stranger = await organization(olive, "Other");
+      expect(
+        await world.call(boards, "search", { person: miaId, organization: stranger, text: "" }),
+      ).toEqual([]);
+    });
+
+    test("leaving an organization ends what was shared with a colleague, and the agent they connected", async () => {
+      const gus = await join(olive, acme, { name: "Gus", email: "gus@example.com" });
+      const id = await idOf(gus, boards);
+      const page = await olive.submit(`/organizations/${acme}/groups`, "create", {
+        name: "Design",
+      });
+      const group = /name="group" value="(grp_\w+)"/.exec(page)?.[1] ?? "";
+      await olive.submit(`/organizations/${acme}/groups`, "put-in", { group, person: id });
+      const { access_token: token } = await connectAgent(gus, boards, acme);
+      expect(await world.principals(boards, id)).toEqual([
+        ...[`person:${id}`, `member:${acme}:${id}`, `organization:${acme}`, `group:${group}`],
+      ]);
+      expect(await world.call(boards, "agent", { token })).toMatchObject({
+        organization: acme,
+        scopes: ["read", "write"],
+        principals: [`member:${acme}:${id}`, `organization:${acme}`, `group:${group}`],
+      });
+
+      await olive.submit(`/organizations/${acme}/people`, "remove", { person: id });
+      expect(await world.principals(boards, id)).toEqual([`person:${id}`]);
+      await expect(world.call(boards, "agent", { token })).rejects.toThrow("not_found");
+      expect(
+        await world.call(boards, "describe", {
+          principals: [`member:${acme}:${id}`, `member:${acme}:${miaId}`, "everyone"],
+        }),
+      ).toMatchObject([
+        { name: "Gus", detail: "No longer has access" },
+        { name: "Mia Member", detail: "mia@example.com" },
+        { kind: "everyone" },
+      ]);
+    });
+
+    test("someone from outside is let in by the invitation they accepted, until it is removed", async () => {
+      const { listed, url } = await world.call(boards, "invite", {
+        ...{ person: miaId, organization: acme, email: "Out@Else.example", about: "Roadmap" },
+        returnTo: `${boards.origin}/b/1`,
+      });
+      expect(listed).toMatchObject({ kind: "invite", waiting: true });
+      const guest = await acceptAsNew(world, url ?? "", "Oona Outside");
+      const id = await idOf(guest, boards);
+      expect(await world.principals(boards, id)).toEqual([`person:${id}`, listed.principal]);
+
+      // Turning the rule off closes it, and turning it on again opens it.
+      const settings = `/organizations/${acme}/settings`;
+      await olive.submit(settings, "rules", { public: "on" });
+      expect(await world.principals(boards, id)).toEqual([`person:${id}`]);
+      await olive.submit(settings, "rules", { public: "on", outside: "on" });
+      expect(await world.principals(boards, id)).toContain(listed.principal);
+
+      const invitation = listed.principal.replace("invite:", "");
+      await olive.submit(`/organizations/${acme}/people`, "withdraw", { id: invitation });
+      expect(await world.principals(boards, id)).toEqual([`person:${id}`]);
+    });
+
+    test("work that starts together cannot spend the same credits twice", async () => {
+      await olive.submit("/server/organizations", "credits", {
+        ...{ organization: acme, credits: "10", note: "Gift", reference: "gift-1" },
+      });
+      await expect(
+        olive.submit("/server/organizations", "credits", {
+          ...{ organization: acme, credits: "10", note: "Gift", reference: "gift-1" },
+        }),
+      ).rejects.toThrow(/added already/);
+
+      const answers = await Promise.all(
+        Array.from({ length: 8 }, (_, i) => reserve(`race-${i}`, 3)),
+      );
+      const codes = answers.map((answer) => answer.status).sort();
+      expect(codes.filter((code) => code === 200)).toHaveLength(3);
+      expect(codes.every((code) => [200, 402, 409].includes(code))).toBe(true);
+
+      const reserved: { id: string }[] = [];
+      for (const answer of answers)
+        if (answer.ok) reserved.push((await answer.json()) as { id: string });
+      const settle = (id: string, credits: number) => world.call(boards, "settle", { id, credits });
+      const [first, second, third] = reserved.map(({ id }) => id) as [string, string, string];
+      expect(await settle(first, 1.5)).toEqual({ available: 2.5 });
+      expect(await settle(first, 1.5)).toEqual({ available: 2.5 });
+      expect(await settle(second, 0)).toEqual({ available: 5.5 });
+      // It cost more than there was. The work is done, so it is charged.
+      expect(await settle(third, 9)).toEqual({ available: -0.5 });
+      const refused = await reserve("after", 0.001);
+      expect(refused.status).toBe(402);
+      expect(await refused.json()).toMatchObject({ error: { code: "no_credits" } });
+      expect(await olive.page(`/organizations/${acme}/usage`)).toContain("10.5");
+    });
+
+    test("the last admin cannot leave, whoever tries first", async () => {
+      const people = `/organizations/${acme}/people`;
+      const oliveId = await idOf(olive, boards);
+      await olive.submit(people, "role", { person: miaId, role: "admin" });
+      const answers = await Promise.all([
+        olive.post(people, { do: "role", person: miaId, role: "member" }),
+        mia.post(people, { do: "role", person: oliveId, role: "member" }),
+      ]);
+      expect(answers.map((answer) => answer.status).sort()).not.toEqual([303, 303]);
+      const page = await olive.page(people);
+      expect(page.match(/>Admin<\/span>/g)?.length).toBeGreaterThanOrEqual(1);
+    });
+  });
+}

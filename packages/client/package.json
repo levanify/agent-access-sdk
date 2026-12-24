@@ -1,0 +1,31 @@
+{
+  "name": "@agent-access/client",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Connects a project to Agent Access: sign-in, people, sharing and credits.",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./share-element": "./src/share-element.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./share-element": {
+        "types": "./dist/share-element.d.ts",
+        "default": "./dist/share-element.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "pnpm run build"
+  }
+}

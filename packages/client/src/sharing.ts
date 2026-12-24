@@ -1,0 +1,184 @@
+/**
+ * The server side of `<agent-share>`. The project says who asks and for which item, and stores the
+ * result. This checks everything in between.
+ */
+import type { Access, Share } from "./access.ts";
+import {
+  AccessError,
+  type Identity,
+  type Invited,
+  type Listed,
+  type Principal,
+  ROLES,
+  type Role,
+  type Rules,
+} from "./contracts.ts";
+
+export interface SharedItem {
+  name: string;
+  /** Full address, for whoever is invited to it. */
+  url: string;
+  /** The organization it belongs to. Something of one person alone cannot be shared. */
+  organization: string;
+  /** What this person may give and take away, weakest first. Empty when they may only look. */
+  roles: readonly Role[];
+  list(): Promise<Share[]>;
+  /** Adds the principal, or changes its role. */
+  put(share: Share): Promise<void>;
+  remove(principal: Principal): Promise<void>;
+}
+
+/** What `<agent-share>` reads. */
+export interface Sharing {
+  name: string;
+  roles: readonly Role[];
+  organization: { id: string; name: string } | null;
+  rules: Rules;
+  shares: (Listed & { role: Role })[];
+}
+export interface Added {
+  share: Listed & { role: Role };
+  /** To send to them, when they do not have it yet. */
+  url: string | null;
+}
+
+/** Answers one request about who can open an item. `by` has to be allowed to open it already. */
+export async function answerSharing(
+  access: Access,
+  request: Request,
+  by: Identity,
+  item: SharedItem,
+): Promise<Response> {
+  try {
+    return Response.json(await run(access, request, by, item), {
+      headers: { "cache-control": "no-store" },
+    });
+  } catch (error) {
+    if (!(error instanceof AccessError)) throw error;
+    const { code, message, status } = error;
+    return Response.json({ error: { code, message } }, { status });
+  }
+}
+
+async function run(
+  access: Access,
+  request: Request,
+  by: Identity,
+  item: SharedItem,
+): Promise<Sharing | Listed[] | Added | { removed: true }> {
+  if ("agent" in by)
+    throw new AccessError("forbidden", "Agents cannot see or change who has access. Ask a person.");
+  const { organization } = item;
+  if (request.method === "GET") {
+    const text = new URL(request.url).searchParams.get("search");
+    if (text !== null)
+      return item.roles.length === 0
+        ? []
+        : access.call("search", { person: by.person.id, organization, text });
+    return overview(access, by, item);
+  }
+
+  if (item.roles.length === 0)
+    throw new AccessError("forbidden", "You cannot change who has access. Ask an owner.");
+  if (!belongs(by, item))
+    throw new AccessError("forbidden", "Only members of its organization can share this.");
+  const input = await readChange(request, item);
+  const { role } = input;
+  if (request.method === "POST" && !(role && item.roles.includes(role)))
+    throw new AccessError("invalid", `Choose one of: ${item.roles.join(", ")}.`);
+  // An address can be that of somebody who is on the list already, so first find out who it is.
+  const { listed, url } =
+    request.method === "DELETE" ? { listed: null, url: null } : await whom(access, by, item, input);
+  const principal = listed?.principal ?? ("principal" in input ? input.principal : null);
+  const before = await item.list();
+  const now = before.find((share) => share.principal === principal);
+  // Somebody who may not give a role may not take it away either.
+  if (now && !item.roles.includes(now.role))
+    throw new AccessError("forbidden", "You cannot change their access. Ask an owner.");
+  const owners = before.filter((share) => share.role === "owner");
+  if (now && now.role === "owner" && owners.length === 1 && role !== "owner")
+    throw new AccessError("conflict", "Somebody has to own it. Make another person owner first.");
+
+  if (!listed || !role) {
+    if (now) await item.remove(now.principal);
+    return { removed: true };
+  }
+  if (listed.principal === "everyone" && role !== item.roles[0])
+    throw new AccessError("invalid", `Everyone on the internet can only be ${item.roles[0]}.`);
+  if (role === "owner" && listed.kind !== "person")
+    throw new AccessError("invalid", "Only one person at a time can be made owner.");
+  await item.put({ principal: listed.principal, role });
+  return { share: { ...listed, role }, url };
+}
+
+const belongs = (by: Identity, { organization }: SharedItem) =>
+  by.organizations.some(({ id }) => id === organization);
+
+async function overview(access: Access, by: Identity, item: SharedItem): Promise<Sharing> {
+  // Whoever is from elsewhere can open the item, and does not learn who else can.
+  const inside = belongs(by, item);
+  const shares = inside ? await item.list() : [];
+  const [listed, rules] = await Promise.all([
+    access.call("describe", { principals: shares.map((share) => share.principal) }),
+    access.rules(item.organization),
+  ]);
+  const roles = new Map(shares.map((share) => [share.principal, share.role]));
+  const mine = by.organizations.find(({ id }) => id === item.organization);
+  return {
+    name: item.name,
+    roles: inside ? item.roles : [],
+    organization: mine ? { id: mine.id, name: mine.name } : null,
+    rules,
+    shares: listed.map((each) => ({ ...each, role: roles.get(each.principal) as Role })),
+  };
+}
+
+type Change = { role?: Role } & ({ principal: Principal } | { email: string });
+
+async function readChange(request: Request, item: SharedItem): Promise<Change> {
+  // A form on another site can send neither this type nor our origin.
+  const json = /^application\/json\b/i.test(request.headers.get("content-type") ?? "");
+  const origin = request.headers.get("origin");
+  if (!json || (origin !== null && origin !== new URL(item.url).origin))
+    throw new AccessError("forbidden", "Open the page again and share from there.");
+  if (request.method !== "POST" && request.method !== "DELETE")
+    throw new AccessError("invalid", "Use GET, POST or DELETE.");
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const { principal, email } = body ?? {};
+  const role = ROLES.find((each) => each === body?.role);
+  if (typeof principal === "string") return { principal: principal as Principal, role };
+  if (typeof email === "string" && request.method === "POST") return { email, role };
+  throw new AccessError("invalid", "Say whom to share with.");
+}
+
+/** Only who belongs to the item's organization, or was invited by it from outside. */
+async function whom(
+  access: Access,
+  by: Identity,
+  item: SharedItem,
+  input: Change,
+): Promise<Invited> {
+  const { organization } = item;
+  if ("email" in input)
+    return access.call("invite", {
+      ...{ person: by.person.id, organization, email: input.email },
+      ...{ about: item.name, returnTo: item.url },
+    });
+  const { principal } = input;
+  const [listed] = await access.call("describe", { principals: [principal] });
+  if (!listed) throw new AccessError("not_found", "They are no longer here. Search again.");
+  const rules = await access.rules(organization);
+  if (principal === "everyone" ? !rules.sharePublicly : listed.organization !== organization)
+    throw new AccessError(
+      "forbidden",
+      principal === "everyone"
+        ? "Your organization does not allow opening things to the internet. Ask an admin."
+        : "They do not belong to the organization of this item. Type their email address instead.",
+    );
+  if (listed.kind === "invite" && !rules.shareOutside)
+    throw new AccessError(
+      "forbidden",
+      "Your organization does not allow sharing with people outside it. Ask an admin.",
+    );
+  return { listed, url: null };
+}
