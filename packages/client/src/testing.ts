@@ -24,6 +24,8 @@ export interface Pretend extends People {
   organization(name: string, rules?: Partial<Rules>): string;
   /** Somebody new, who is in these organizations from the start. */
   person(name: string, ...organizations: string[]): Pretender;
+  /** Signs somebody in once more, as in another browser. Gives the cookie. */
+  signIn(person: string): string;
   /** Lets somebody in, or changes their role. */
   join(person: string, organization: string, role?: OrganizationRole): void;
   leave(person: string, organization: string): void;
@@ -240,12 +242,15 @@ export function pretendPeople(options: ProjectOptions): Pretend {
       const email = `${name.toLowerCase().replaceAll(/\W+/g, ".")}@example.com`;
       accounts.set(id, { id, name, email, organizations: new Map(), signedOutAt: null });
       for (const organization of organizations) pretend.join(id, organization);
-      const session = newId("session");
-      sessions.set(session, id);
       return {
-        ...{ id, email, cookie: `${COOKIE}=${session}` },
+        ...{ id, email, cookie: pretend.signIn(id) },
         in: (organization) => `member:${organization}:${id}`,
       };
+    },
+    signIn(person) {
+      const session = newId("session");
+      sessions.set(session, person);
+      return `${COOKIE}=${session}`;
     },
     join: (person, organization, role = "member") =>
       void accounts.get(person)?.organizations.set(organizationAt(organization).id, role),
