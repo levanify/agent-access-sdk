@@ -14,8 +14,10 @@ const ROLE_NAMES: Record<Role, Words> = {
   owner: "Owner",
 };
 
+// Not on the host: a page that has an `--accent` too can then give it to `--agent-share-accent`.
 const STYLES = `
-:host { display: inline-block; --accent: var(--agent-share-accent, #274690); --accent-ink: var(--agent-share-accent-ink, #fff);
+:host { display: inline-block; }
+button, dialog { --accent: var(--agent-share-accent, #274690); --accent-ink: var(--agent-share-accent-ink, #fff);
   --paper: light-dark(#fff, #1b202b); --ink: light-dark(#171b26, #e8ebf2); --quiet: light-dark(#545c6e, #a5aec0);
   --line: light-dark(#d9dde5, #343c4d); --edge: light-dark(#7f889b, #7d879c); --bad: light-dark(#a8281a, #ff9d8f); }
 * { box-sizing: border-box; }

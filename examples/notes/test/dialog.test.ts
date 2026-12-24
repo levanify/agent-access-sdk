@@ -197,6 +197,20 @@ describe.runIf(browser)("the share dialog", () => {
     await page.reload();
   });
 
+  test("takes the colours of a page that has the same names for its own", async () => {
+    await page.addStyleTag({
+      content:
+        "body { --accent: rgb(1, 2, 3); } agent-share { --agent-share-accent: var(--accent); }",
+    });
+    await page.evaluate(() => document.querySelector("agent-share")?.open());
+    const colour = await page
+      .getByRole("button", { name: "Add" })
+      .evaluate((button) => getComputedStyle(button).backgroundColor);
+    expect(colour).toBe("rgb(1, 2, 3)");
+    await page.keyboard.press("Escape");
+    await page.reload();
+  });
+
   test("speaks the language of the page, and English where it does not know it", async () => {
     const speak = (lang: string) =>
       page.evaluate((lang) => {
