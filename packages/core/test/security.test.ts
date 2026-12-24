@@ -199,7 +199,8 @@ describe("a stranger cannot shut others out", () => {
     };
     await Promise.all(Array.from({ length: 120 }, (_, i) => from(i % 8, "wrong password")));
     expect((await from(99, PASSWORD)).status).toBe(303);
-  });
+    // Checking a password is slow on purpose, and this checks many.
+  }, 60_000);
 
   test("of connecting agents, by registering many", async () => {
     const world = await World.start();
@@ -286,4 +287,18 @@ describe("the same reference again", () => {
     // The answer to the first may have been lost.
     expect(await settle(reservation, 4)).toEqual({ available: 6 });
   });
+});
+
+test("two links for a new password made at once leave one that works", async () => {
+  const world = await World.start();
+  const olive = await world.operator();
+  const id = await organization(olive);
+  const boards = await world.project(olive);
+  const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+  const person = await idOf(mia, boards);
+  const links = await Promise.all(
+    [1, 2].map(async () => shown(await olive.submit("/server/people", "link", { person }))),
+  );
+  const answers = await Promise.all(links.map((link) => world.fetch(new URL(link).pathname)));
+  expect(answers.map(({ status }) => status).sort()).toEqual([200, 404]);
 });

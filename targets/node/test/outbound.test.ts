@@ -221,3 +221,10 @@ test("the body streams, and cancelling or aborting closes the connection", async
   const waiting = outbound(get("source.test", { signal: AbortSignal.timeout(50) }));
   await expect(waiting).rejects.toThrow();
 });
+
+test("a name server that does not answer holds nobody up", async () => {
+  vi.spyOn(dns, "lookup").mockReturnValue(new Promise(() => {}) as never);
+  await expect(outbound(get("source.test", { signal: AbortSignal.timeout(50) }))).rejects.toThrow(
+    /timeout/i,
+  );
+});

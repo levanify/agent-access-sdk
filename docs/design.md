@@ -65,9 +65,9 @@ connect without knowing about us.
 
 - **A project** sends the browser to `/oauth2/authorize`, gets a code, and trades it for the person's id.
   Its client is made by the server's operator, so nobody is asked to allow it.
-- **An agent** goes to a project's `/mcp`, is told that Agent Access gives out the tokens, and sends its
-  person there. The person picks the organization it works for and what it may do. A token works for one
-  project only. Tokens are looked up on every use, so removing a connection ends it at once.
+- **An agent** goes to a project's `/mcp`, or an address below it, is told that Agent Access gives out the
+  tokens, and sends its person there. The person picks the organization it works for and what it may do. A
+  token works for one project only. Tokens are looked up on every use, so removing a connection ends it at once.
 - **A key** does the same for agents that cannot open a browser.
 
 These two need different tokens from the same library: projects get signed identity tokens, agents get
@@ -76,8 +76,9 @@ tokens that can be taken back. So there are two instances of better-auth over on
 People sign in with the providers in the settings. A server without any has passwords instead, for those
 who were invited. The operator can always use the owner key.
 
-An address counts as confirmed when a provider says so, or when the operator made the invitation or a link
-to sign in. When
+An address counts as confirmed when a provider says so, when the operator made the invitation or a link
+to sign in, or when somebody opened a link for a new password that was emailed to it. An emailed
+invitation does not confirm it, because whoever invited has seen that link too. When
 someone confirms an address that an unconfirmed account already uses, they get that account, and
 everything its earlier holder was signed in to ends.
 
@@ -109,6 +110,9 @@ server died) ends by itself.
 - An admin can limit what each member spends in a month. Work that a project does by itself has no
   person, so only the balance limits it. A connected project is trusted with that.
 - A project never decides about money. It says what was done and what it cost.
+- Bought credits are added when Stripe says in a signed message that they are paid, and never because
+  somebody came back from its page. The id of the payment is the `reference` of the grant, so a message that
+  arrives twice adds nothing.
 
 ## Trust
 

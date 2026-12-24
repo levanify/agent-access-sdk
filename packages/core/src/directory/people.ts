@@ -203,13 +203,32 @@ export async function createSignInLink(ctx: Context, by: Account, id: string): P
     throw new AccessError("forbidden", "Only the operator of this server can do this.");
   if (!(await personById(ctx, id)))
     throw new AccessError("not_found", "That person is no longer here. Reload the list.");
+  return storeSignInLink(ctx, id, 7 * DAY, [
+    sql`DELETE FROM sign_in_links WHERE person_id = ${id}`,
+  ]);
+}
+async function storeSignInLink(
+  ctx: Context,
+  id: string,
+  lasts: number,
+  replacing: Statement[] = [],
+): Promise<string> {
   const token = newToken("signin");
   await ctx.ports.db.batch([
-    sql`DELETE FROM sign_in_links WHERE person_id = ${id}`,
+    ...replacing,
     sql`INSERT INTO sign_in_links (token_hash, person_id, expires_at)
-        VALUES (${await hashToken(token)}, ${id}, ${inMs(ctx, 7 * DAY)})`,
+        VALUES (${await hashToken(token)}, ${id}, ${inMs(ctx, lasts)})`,
   ]);
   return token;
+}
+/**
+ * For whoever says that an address is theirs, sent only to that address. Links from before go on
+ * working, or a stranger could end them by asking. The operator has the owner key, and a mailbox must
+ * not be another way to it.
+ */
+export async function signInLinkFor(ctx: Context, email: string): Promise<string | null> {
+  const person = await personByEmail(ctx, email);
+  return person && !person.operator ? storeSignInLink(ctx, person.id, 60 * MINUTE) : null;
 }
 export async function personOfLink(ctx: Context, token: string): Promise<Account | null> {
   const row = await first<PersonRow>(

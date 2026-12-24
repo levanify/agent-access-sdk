@@ -49,6 +49,8 @@ export interface Added {
   share: Listed & { role: Role };
   /** To send to them, when they do not have it yet. */
   url: string | null;
+  /** The link was sent to them by email as well. */
+  emailed?: boolean;
 }
 
 /** Answers one request about who can open an item. `by` has to be allowed to open it already. */
@@ -95,8 +97,11 @@ async function run(
   const { role } = input;
   if (request.method === "POST" && !(role && item.roles.includes(role)))
     throw new AccessError("invalid", `Choose one of: ${item.roles.join(", ")}.`);
+  // Before the invitation, which may be emailed.
+  if (role === "owner" && "email" in input)
+    throw new AccessError("invalid", "Pick the new owner from the list, not by their address.");
   // An address can be that of somebody who is on the list already, so first find out who it is.
-  const { listed, url } =
+  const { listed, url, emailed }: Omit<Invited, "listed"> & { listed: Listed | null } =
     request.method === "DELETE" ? { listed: null, url: null } : await whom(access, by, item, input);
   const principal = listed?.principal ?? ("principal" in input ? input.principal : null);
   const before = await item.list();
@@ -117,7 +122,7 @@ async function run(
   if (role === "owner" && listed.kind !== "person")
     throw new AccessError("invalid", "Only one person at a time can be made owner.");
   await item.put({ principal: listed.principal, role });
-  return { share: { ...listed, role }, url };
+  return { share: { ...listed, role }, url, emailed };
 }
 
 const belongs = (by: Identity, { organization }: SharedItem) =>

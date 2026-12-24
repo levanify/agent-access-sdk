@@ -63,7 +63,6 @@ const role = await access.roleOf(board, who); // "viewer" | "commenter" | "edito
 
 ## What is not here yet
 
-- Payments. The server's operator adds credits by hand.
-- Sending email. Whoever invites somebody copies the link and sends it.
+- Subscriptions, and taking credits back after a refund. People buy an amount of credits once at a time.
 - Company sign-in for each organization on one server. Today a server has one company provider.
 - SCIM and SAML.

@@ -2,7 +2,9 @@
 import { api } from "./api.ts";
 import { createAuth } from "./auth/index.ts";
 import { messagePage } from "./auth/pages.tsx";
+import { first, sql } from "./db/sql.ts";
 import { json } from "./http/respond.ts";
+import { stripeMessage } from "./payments.ts";
 import { portal } from "./portal/index.tsx";
 import type { Config, Context, Ports } from "./ports.ts";
 
@@ -22,6 +24,14 @@ export function createAccess(
   async function route(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === "/healthz") return json({ ok: true });
+    // For whatever sends people here: not while the database is away. Restarting us would not help it.
+    if (pathname === "/readyz") {
+      const ready = await first(ports.db, sql`SELECT COUNT(*) AS n FROM migrations`).catch(
+        () => null,
+      );
+      return json({ ok: ready !== null }, ready ? 200 : 503);
+    }
+    if (pathname === "/payments/stripe") return stripeMessage(ctx, request);
     if (pathname.startsWith("/v1/")) return api(ctx, request);
     return (await auth.handle(request)) ?? (await portal(ctx, auth, request));
   }

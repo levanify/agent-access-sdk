@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { createAccess, migrate, type Sql } from "@agent-access/core";
 import { createHttpServer } from "./http.ts";
+import { openMail } from "./mail.ts";
 import { createOutbound } from "./outbound.ts";
 import type { Settings } from "./settings.ts";
 import { openSqlite } from "./sqlite.ts";
@@ -23,6 +24,7 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
     {
       db,
       outbound: createOutbound(),
+      mail: settings.mail && openMail(settings.mail),
       now: () => new Date(),
       defer(work) {
         const tracked = work

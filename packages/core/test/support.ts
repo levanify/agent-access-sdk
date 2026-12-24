@@ -5,6 +5,7 @@ import { GuardFailed } from "../src/db/sql.ts";
 import {
   type Config,
   createAccess,
+  type Mail,
   migrate,
   type Ports,
   type Sql,
@@ -60,14 +61,18 @@ export class World {
   readonly ports: Ports & { clock: Date };
   /** Waits for work that was put off until after the response. */
   deferred: Promise<unknown>[] = [];
+  /** What was sent, when the world was started with `mail`. */
+  readonly mails: Mail[];
   #access: (request: Request) => Promise<Response>;
 
-  private constructor(db: Sql, config: Config, clock: Date) {
+  private constructor(db: Sql, config: Config, clock: Date, mails: Mail[] | null) {
     this.config = config;
+    this.mails = mails ?? [];
     const ports = {
       db,
       clock,
       outbound: async () => new Response("no network", { status: 500 }),
+      ...(mails && { mail: async (mail: Mail) => void mails.push(mail) }),
       now: () => ports.clock,
       defer: (work: Promise<unknown>) => void this.deferred.push(work),
     };
@@ -75,9 +80,13 @@ export class World {
     this.#access = createAccess(ports, config);
   }
 
-  static async start(options: Partial<Config> = {}, db: Sql = memorySql(), clock = new Date()) {
+  static async start(
+    { mail = false, ...options }: Partial<Config> & { mail?: boolean } = {},
+    db: Sql = memorySql(),
+    clock = new Date(),
+  ) {
     await migrate(db);
-    return new World(db, { ...testConfig, ...options }, clock);
+    return new World(db, { ...testConfig, ...options }, clock, mail ? [] : null);
   }
 
   fetch(path: string, init?: RequestInit): Promise<Response> {

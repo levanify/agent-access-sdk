@@ -62,7 +62,14 @@ export function createOutbound(options: { allowPrivateHostsForTests?: string[] }
     if (url.protocol !== "https:" || request.method !== "GET")
       throw new AccessError("upstream", "Only GET requests to https:// addresses are allowed.");
     const host = url.hostname.replace(/^\[|\]$/g, "");
-    const addresses = await dns.lookup(host, { all: true });
+    // The system decides how long a lookup takes, and it does not know the signal.
+    const addresses = await Promise.race([
+      dns.lookup(host, { all: true }),
+      new Promise<never>((_, reject) => {
+        if (request.signal.aborted) reject(request.signal.reason);
+        request.signal.addEventListener("abort", () => reject(request.signal.reason));
+      }),
+    ]);
     if (
       !options.allowPrivateHostsForTests?.includes(host) &&
       !addresses.every(({ address }) => isPublicAddress(address))

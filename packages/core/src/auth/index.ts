@@ -20,15 +20,25 @@ import {
   personByEmail,
   personById,
   personOfLink,
+  readEmail,
   readName,
+  signInLinkFor,
   tooMany,
   useSignInLink,
 } from "../directory/people.ts";
 import { isProjectId, projectAt, projectOf, projects } from "../directory/projects.ts";
 import { hashToken } from "../ids.ts";
+import { mailSignInLink } from "../mail.ts";
 import type { Context } from "../ports.ts";
 import { readRegistration } from "./clients.ts";
-import { consentPage, invitationPage, linkPage, messagePage, signInPage } from "./pages.tsx";
+import {
+  consentPage,
+  forgotPage,
+  invitationPage,
+  linkPage,
+  messagePage,
+  signInPage,
+} from "./pages.tsx";
 import { readForm, readText, redirect, returnUrl } from "./request.ts";
 import { AGENT_SCOPES, agentServer, authSecret, projectServer, providerServer } from "./server.ts";
 
@@ -136,6 +146,7 @@ export function createAuth(ctx: Context): Auth {
       firstUse: !(await hasOperator(ctx)),
       providers: buttons(path),
       open: config.signUp === "anyone",
+      canMail: Boolean(ports.mail),
       leadsTo: projectBehind(path),
       problem,
     });
@@ -182,6 +193,32 @@ export function createAuth(ctx: Context): Auth {
       if (await isStillPassword(ctx, found)) return response;
     }
     return showSignIn(returnTo, { text: "That address and password do not match.", status: 403 });
+  };
+
+  const askForLink: Handler = async (request) => {
+    const form = await readForm(request, appOrigin);
+    let email: string;
+    try {
+      email = readEmail(form.get("email") ?? "");
+    } catch (error) {
+      return forgotPage({ text: (error as AccessError).message, status: 400 });
+    }
+    if (await tooMany(ctx, "forgot", request, { each: 10, minutes: 60 }))
+      return forgotPage({ text: "Too many tries. Wait an hour, then try again.", status: 429 });
+    // After the answer, which is the same either way: neither it nor its delay says who has an account.
+    ports.defer(
+      (async () => {
+        if (await tooMany(ctx, "forgot-of", await hashToken(email), { each: 5, minutes: 60 }))
+          return;
+        const token = await signInLinkFor(ctx, email);
+        if (token) await mailSignInLink(ctx, email, `${appOrigin}/signin/link/${token}`);
+      })(),
+    );
+    return messagePage(
+      200,
+      "Look at your email",
+      "If there is an account with that address, a link to choose a new password is on its way. It works for an hour.",
+    );
   };
 
   const signInOutside = (id: string): Handler => {
@@ -505,6 +542,8 @@ export function createAuth(ctx: Context): Auth {
     routes[`/signin/with/${id}`] = { GET: signInOutside(id) };
     routes[`/callback/${id}`] = { GET: comeBack };
   }
+  if (passwords && ports.mail)
+    routes["/signin/forgot"] = { GET: async () => forgotPage(), POST: askForLink };
   const routeOf = (path: string): Route | undefined => {
     if (/^\/signin\/link\/[^/]+$/.test(path)) return { GET: showLink, POST: answerLink };
     if (/^\/invitations\/[^/]+$/.test(path))

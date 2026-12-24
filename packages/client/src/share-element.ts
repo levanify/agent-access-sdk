@@ -321,7 +321,7 @@ export class AgentShare extends HTMLElement {
       const again = this.#root.querySelector<HTMLInputElement>("#who");
       if (!added && again) again.value = typed;
       again?.focus();
-      if (added?.url) this.#showLink(added.share, added.url);
+      if (added?.url) this.#showLink(added.share, added.url, added.emailed);
     };
 
     input.addEventListener("input", () => {
@@ -367,8 +367,8 @@ export class AgentShare extends HTMLElement {
     return form;
   }
 
-  /** Agent Access sends no email, so whoever shares passes the link on. */
-  #showLink(share: Share, url: string) {
+  /** Whoever shares can pass the link on, and has to when no email was sent. */
+  #showLink(share: Share, url: string, emailed = false) {
     const box = this.#root.querySelector<HTMLElement>(".link");
     if (!box) return;
     const field = el("input", { readonly: true, value: url, "aria-label": "Link for them" });
@@ -382,7 +382,12 @@ export class AgentShare extends HTMLElement {
       copy.textContent = copied ? "Copied" : "Selected";
     });
     box.replaceChildren(
-      el("p", {}, `Send this link to ${share.name}. It works once, and only for them.`),
+      el(
+        "p",
+        {},
+        emailed ? `We emailed this link to ${share.name}.` : `Send this link to ${share.name}.`,
+        " It works once, and only for them.",
+      ),
       el("div", { class: "row" }, field, copy),
     );
     box.hidden = false;

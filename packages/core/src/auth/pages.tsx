@@ -43,11 +43,13 @@ export function signInPage(page: {
   providers: Button[];
   /** Strangers may make an account by signing in. */
   open: boolean;
+  /** People can ask for a new password themselves. */
+  canMail: boolean;
   /** Where the person ends up after signing in, when that is a project. */
   leadsTo: URL | null;
   problem?: { text: string; status: number };
 }): Promise<Response> {
-  const { returnTo, firstUse, providers, open, leadsTo, problem } = page;
+  const { returnTo, firstUse, providers, open, canMail, leadsTo, problem } = page;
   const passwords = providers.length === 0;
   const ownerForm = (
     <form method="post" action="/signin" class="stack">
@@ -113,12 +115,15 @@ export function signInPage(page: {
           </button>
         </form>
       )}
+      {passwords && canMail && <a href="/signin/forgot">Forgot your password?</a>}
       <p class="quiet">
-        {passwords
-          ? "New here? Open the invitation you were sent. If you forgot your password, ask whoever runs this server for a new link."
-          : open
-            ? "New here? Signing in makes your account."
-            : "You need an invitation, or an account of an organization that uses this server."}
+        {passwords && canMail
+          ? "New here? Open the invitation you were sent."
+          : passwords
+            ? "New here? Open the invitation you were sent. If you forgot your password, ask whoever runs this server for a new link."
+            : open
+              ? "New here? Signing in makes your account."
+              : "You need an invitation, or an account of an organization that uses this server."}
       </p>
       <details>
         <summary>I run this server</summary>
@@ -129,6 +134,22 @@ export function signInPage(page: {
     leadsTo,
   );
 }
+
+export const forgotPage = (problem?: { text: string; status: number }) =>
+  narrow(
+    "Forgot your password?",
+    <form method="post" class="stack">
+      <h1>Forgot your password?</h1>
+      <Problem text={problem?.text} />
+      <p>We send you a link to choose a new one.</p>
+      <Field label="Email" name="email" type="email" autocomplete="username" required />
+      <button type="submit" class="main">
+        Send the link
+      </button>
+      <a href="/signin">Back to sign in</a>
+    </form>,
+    problem?.status,
+  );
 
 export const linkPage = (link: { email: string; problem?: string }) =>
   narrow(

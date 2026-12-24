@@ -1,10 +1,12 @@
 /**
- * Invitations to an organization, and to single items from outside it. This server sends no email:
- * whoever invites passes the link on. It works once, for the address it was made for.
+ * Invitations to an organization, and to single items from outside it. The link is emailed where there
+ * is a mail server, and always shown to whoever invites, who can pass it on. It works once, for the
+ * address it was made for.
  */
 import { AccessError, type Invited, type OrganizationRole } from "@agent-access/client";
 import { all, first, guard, guarded, sql } from "../db/sql.ts";
 import { hashToken, newId, newToken } from "../ids.ts";
+import { mailInvitation } from "../mail.ts";
 import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
 import { memberPrincipal } from "./identity.ts";
@@ -53,8 +55,8 @@ export async function inviteMember(
   by: Account,
   organization: string,
   input: { email: string; role: OrganizationRole },
-): Promise<string> {
-  await administer(ctx, by, organization);
+): Promise<{ url: string; emailed: boolean }> {
+  const { name } = await administer(ctx, by, organization);
   const email = readEmail(input.email);
   const already = await first(
     ctx.ports.db,
@@ -71,7 +73,8 @@ export async function inviteMember(
           AND role IS NOT NULL AND accepted_by IS NULL`,
     ],
   );
-  return url;
+  const mail = { email, organizationName: name, about: "", url };
+  return { url, emailed: await mailInvitation(ctx, by, mail) };
 }
 
 /**
@@ -134,6 +137,7 @@ export async function inviteToItem(
     waiting ? [sql`DELETE FROM invitations WHERE id = ${waiting.id} AND accepted_by IS NULL`] : [],
     waiting?.id,
   );
+  const mail = { email, organizationName: organization.name, about, url };
   return {
     listed: {
       principal: `invite:${id}`,
@@ -141,6 +145,7 @@ export async function inviteToItem(
       organization: organization.id,
     },
     url,
+    emailed: await mailInvitation(ctx, by, mail),
   };
 }
 

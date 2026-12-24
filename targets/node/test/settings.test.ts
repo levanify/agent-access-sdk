@@ -21,6 +21,23 @@ const entra = {
   OIDC_CLIENT_SECRET: "secret",
 };
 
+const stripe = {
+  STRIPE_SECRET_KEY: "sk_test_x",
+  STRIPE_WEBHOOK_SECRET: "whsec_x",
+  CREDIT_PACKS: "1000 = 10.50 usd, 5000=6000 JPY,20=5 eur, 9=1500000 idr",
+};
+
+test("prices are read in the smallest unit of their currency", () => {
+  const { config } = readSettings({ ...production, ...stripe, CREDITS: "on" });
+  expect(config.payments?.packs).toEqual([
+    { credits: 1000, price: 1050, currency: "usd" },
+    { credits: 5000, price: 6000, currency: "jpy" },
+    { credits: 20, price: 500, currency: "eur" },
+    // Nobody pays in sen, and Stripe counts them all the same.
+    { credits: 9, price: 150_000_000, currency: "idr" },
+  ]);
+});
+
 test("an enterprise server and a consumer server differ only in settings", () => {
   const company = {
     ...entra,
@@ -59,6 +76,22 @@ test.each([
   ["plain http", { APP_ORIGIN: "http://access.example.com" }, /https/],
   ["a path", { APP_ORIGIN: "https://example.com/access" }, /only a scheme and host/],
   ["a short key", { OWNER_KEY: "short" }, /at least 24/],
+  ["half of the mail settings", { SMTP_URL: "smtps://me:pw@smtp.example.com" }, /MAIL_FROM/],
+  ["a mail server that is none", { SMTP_URL: "https://x", MAIL_FROM: "a@b.example" }, /smtps:/],
+  ["payments without credits", stripe, /CREDITS=on/],
+  ["half of Stripe's keys", { ...stripe, CREDITS: "on", STRIPE_SECRET_KEY: "" }, /STRIPE_SECRET/],
+  ...[
+    "1000",
+    "1000 = 10.5 usd",
+    "0 = 1.00 usd",
+    "10 = 10.50 jpy",
+    "10 = 1.00 isk",
+    "10 = 1 kwd",
+  ].map((packs): [string, Record<string, string>, RegExp] => [
+    `the pack "${packs}"`,
+    { ...stripe, CREDITS: "on", CREDIT_PACKS: packs },
+    /CREDIT_PACKS must be like/,
+  ]),
   ["a word it does not know", { CREDITS: "yes" }, /off or on/],
 ])("refuses %s", (_, change, message) => {
   expect(() => readSettings({ ...production, ...change })).toThrow(message);

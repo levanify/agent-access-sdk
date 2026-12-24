@@ -1,5 +1,6 @@
 /** Reads and checks `Config` from environment variables. */
-import type { Config, Provider } from "./ports.ts";
+import { decimals } from "./currency.ts";
+import type { Config, Pack, Provider } from "./ports.ts";
 
 export type Env = Record<string, string | undefined>;
 
@@ -45,14 +46,44 @@ export function readConfig(env: Env, options: { production: boolean }): Config {
       "SIGN_UP=anyone needs a sign-in provider, because this server cannot check addresses itself. " +
         "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, or OIDC_ISSUER and its two keys.",
     );
+  const credits = choice(env, "CREDITS", ["off", "on"]) === "on";
+  const payments = readPayments(env);
+  if (payments && !credits)
+    throw new ConfigError("Set CREDITS=on too, because without it nobody needs to buy credits.");
   return {
     appOrigin: app.origin,
     masterKey,
     ownerKey,
     signUp,
-    credits: choice(env, "CREDITS", ["off", "on"]) === "on",
+    credits,
+    ...(payments && { payments }),
     providers,
   };
+}
+
+function readPayments(env: Env): Config["payments"] | null {
+  if (!env.STRIPE_SECRET_KEY && !env.STRIPE_WEBHOOK_SECRET && !env.CREDIT_PACKS) return null;
+  const why = "payments need STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET and CREDIT_PACKS together";
+  return {
+    secretKey: need(env, "STRIPE_SECRET_KEY", why),
+    webhookSecret: need(env, "STRIPE_WEBHOOK_SECRET", why),
+    packs: need(env, "CREDIT_PACKS", why).split(",").map(readPack),
+  };
+}
+
+/** `1000 = 10.00 usd` */
+function readPack(text: string): Pack {
+  const [, credits = "", whole = "", cents, code = ""] =
+    /^\s*(\d{1,9})\s*=\s*(\d{1,7})(?:\.(\d{2}))?\s*([a-z]{3})\s*$/i.exec(text) ?? [];
+  const currency = code.toLowerCase();
+  const digits = currency ? decimals(currency) : null;
+  const price = digits === 0 ? Number(whole) : Number(whole) * 100 + Number(cents ?? 0);
+  if (!Number(credits) || !price || digits === null || (digits === 0 && cents))
+    throw new ConfigError(
+      `CREDIT_PACKS must be like "1000 = 10.00 usd, 5000 = 45.00 usd", and "${text.trim()}" is not. ` +
+        "Some currencies cannot be used.",
+    );
+  return { credits: Number(credits), price, currency };
 }
 
 function readGoogle(env: Env): Provider | null {

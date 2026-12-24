@@ -215,18 +215,33 @@ function readAmount(credits: number): number {
   return Math.ceil(Number((credits * 1000).toFixed(6)));
 }
 
-/**
- * Adds credits: bought, part of a subscription, or a gift. The same `reference` counts once, so a
- * payment message that arrives twice adds nothing.
- */
+interface Grant {
+  credits: number;
+  note: string;
+  reference: string;
+}
+/** By hand. */
 export async function addCredits(
   ctx: Context,
   by: Account,
   organization: string,
-  { credits, note, reference }: { credits: number; note: string; reference: string },
+  grant: Grant,
 ): Promise<void> {
   if (!by.operator)
     throw new AccessError("forbidden", "Only the operator of this server can add credits.");
+  await grantCredits(ctx, by.id, organization, grant);
+}
+
+/**
+ * Adds credits: bought, part of a subscription, or a gift. The same `reference` counts once, so a
+ * payment message that arrives twice adds nothing and fails with `conflict`.
+ */
+export async function grantCredits(
+  ctx: Context,
+  person: string,
+  organization: string,
+  { credits, note, reference }: Grant,
+): Promise<void> {
   if (!(credits > 0 && credits <= MOST))
     throw new AccessError("invalid", "Enter how many credits to add.");
   const amount = toStored(credits);
@@ -238,9 +253,15 @@ export async function addCredits(
       sql`INSERT INTO credit_grants (id, organization_id, credits, note, reference, at)
           VALUES (${newId("crd")}, ${organization}, ${amount}, ${note}, ${reference}, ${ctx.ports.now().toISOString()})`,
       sql`UPDATE organizations SET credits = credits + ${amount} WHERE id = ${organization}`,
-      logged(ctx, organization, by.id, "credits.added", { credits, note }),
+      logged(ctx, organization, person, "credits.added", { credits, note }),
     ],
-    () => new AccessError("conflict", "These credits were added already."),
+    async () =>
+      (await first(
+        ctx.ports.db,
+        sql`SELECT 1 AS found FROM credit_grants WHERE reference = ${reference}`,
+      ))
+        ? new AccessError("conflict", "These credits were added already.")
+        : new AccessError("not_found", "There is no such organization."),
   );
 }
 

@@ -13,9 +13,11 @@
   },
   "dependencies": {
     "@agent-access/core": "workspace:*",
+    "nodemailer": "11.1.0",
     "pg": "8.23.1"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.16"
   },

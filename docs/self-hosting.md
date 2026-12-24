@@ -24,6 +24,8 @@ starts it at http://localhost:8788 and prints the owner key. The data is in a vo
 | `CREDITS` | no | `off` (default): use is recorded and new organizations have no limit. `on`: each has a balance |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | [Google](#google) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no | [Company accounts](#company-accounts) |
+| `SMTP_URL`, `MAIL_FROM` | no | [Email](#email) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CREDIT_PACKS` | no | [Payments](#payments) |
 | `OIDC_LABEL` | no | Name on the button |
 | `OIDC_ORGANIZATION` | no | Whoever signs in with the company account joins this organization. It is made if it is not there |
 | `OIDC_DOMAINS` | with Google or `SIGN_UP=anyone` | Email domains that may use it, separated by commas. Without them, whoever runs that provider could sign in as anybody here |
@@ -64,7 +66,62 @@ Somebody whom an admin or the operator removed does not come back into the organ
 again. An admin has to invite them. Disable people at the provider as
 well: they keep a session here until it ends or an admin removes them.
 
+## Email
+
+```bash
+SMTP_URL=smtps://user:password@smtp.example.com
+MAIL_FROM="Agent Kit <hello@example.com>"
+```
+
+Any mail provider with SMTP. `smtp://` starts on port 587 and refuses to go on without encryption. Write
+special characters in the password as in a web address: `/` is `%2F`. Set up SPF and DKIM for the domain
+at the provider, or the emails end up as spam.
+
+It sends invitations, and links for a new password where people have passwords. Without it, or when an
+email cannot be sent, whoever invites passes the link on. Each person can have 50 invitations emailed a
+day, and each address gets at most 5; after that the links are only shown.
+
+## Payments
+
+Admins buy credits on *Usage*, and pay on a page of [Stripe](https://dashboard.stripe.com). No card
+details reach this server.
+
+```bash
+CREDITS=on
+CREDIT_PACKS="1000 = 10.00 usd, 5000 = 45.00 usd"
+STRIPE_SECRET_KEY=sk_live_…
+STRIPE_WEBHOOK_SECRET=whsec_…
+```
+
+In Stripe, add a webhook for `https://access.example.com/payments/stripe` with the events
+`checkout.session.completed` and `checkout.session.async_payment_succeeded`. It shows the second secret.
+Credits are added when that message arrives, once for each payment. Try it with the keys of Stripe's test
+mode first.
+
+Prices are written the way people say them, with two decimals or none. Currencies that Stripe counts in
+another way, such as HUF and KWD, are refused.
+
+A refund in Stripe does not take credits back. Give each Agent Access server a Stripe account of its own,
+or each will report errors for the payments of the other.
+
+## Before strangers use it
+
+- Sign in once with each provider you set up, with an account that was never here.
+- Set `TRUST_PROXY=1` if a proxy is in front, and make sure nobody can reach the server around it.
+- Let the platform ask `/healthz` whether to restart it, and `/readyz` whether to send people to it. The
+  second one fails while the database is away.
+- Restore a backup once.
+- Collect what it writes to its output, and keep that private: an error can quote what somebody sent.
+- Have a person review the security.
+
 ## Backups and updates
 
-Back up the database, and keep `MASTER_KEY` somewhere else. An update changes the database when it starts.
+With SQLite, in the folder of the database:
+
+```bash
+sqlite3 agent-access.db ".backup backup.db"
+```
+
+Copying the file alone can miss the last changes. With Postgres use `pg_dump`, or the backups of your
+provider. Keep `MASTER_KEY` somewhere else. An update changes the database when it starts.
 Several servers can share one Postgres database and start at the same time.

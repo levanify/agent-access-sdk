@@ -1,6 +1,8 @@
 /** The pages of one organization. Members see most of them, and only admins can change anything. */
 import { AccessError, type OrganizationRole } from "@agent-access/client";
 import type { Child } from "hono/jsx";
+import { redirect } from "../auth/request.ts";
+import { decimals } from "../currency.ts";
 import { type ActivityEntry, recentActivity } from "../directory/activity.ts";
 import { type UsageLine, usageReport } from "../directory/credits.ts";
 import {
@@ -26,6 +28,8 @@ import {
   setRules,
   takeOutOfGroup,
 } from "../directory/organizations.ts";
+import { CHECKOUT, packKey, startCheckout } from "../payments.ts";
+import type { Pack } from "../ports.ts";
 import { Field, type Inside, type OrganizationPlace, organizationPath } from "./layout.tsx";
 import {
   Act,
@@ -245,7 +249,10 @@ function people(id: string): PortalPage {
       switch (action) {
         case "invite": {
           const email = form.get("email") ?? "";
-          const url = await inviteMember(ctx, person, id, { email, role: readRole(form) });
+          const { url, emailed } = await inviteMember(ctx, person, id, {
+            email,
+            role: readRole(form),
+          });
           return once(visit, {
             title: "Invitation created",
             place: "people",
@@ -253,8 +260,16 @@ function people(id: string): PortalPage {
             copies: [["Link", url]],
             children: (
               <p>
-                Send this to <strong>{email}</strong> yourself. It works once, for 14 days, and only
-                for that address.
+                {emailed ? (
+                  <>
+                    We sent this to <strong>{email}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Send this to <strong>{email}</strong> yourself.
+                  </>
+                )}{" "}
+                It works once, for 14 days, and only for that address.
               </p>
             ),
           });
@@ -454,7 +469,10 @@ function usagePage(id: string): PortalPage {
       const organization = await openOrganization(ctx, person, id);
       const admin = organization.role === "admin";
       const report = await usageReport(ctx, id, admin ? null : person.id);
+      const packs =
+        admin && organization.credits !== null ? (ctx.config.payments?.packs ?? []) : [];
       return show(visit, {
+        ...(packs.length > 0 && { formsLeadTo: CHECKOUT }),
         title: "Usage",
         place: "usage",
         inside: insideOf(organization),
@@ -465,6 +483,21 @@ function usagePage(id: string): PortalPage {
               since the start of the month.
               {organization.credits !== null && ` ${amount(organization.credits)} are left.`}
             </p>
+            {packs.length > 0 && (
+              <section aria-labelledby="buy">
+                <h2 id="buy">Buy credits</h2>
+                <p>
+                  You pay on a page of Stripe. Your organization can use them as soon as it is paid.
+                </p>
+                <div class="row">
+                  {packs.map((pack) => (
+                    <Act action="buy" values={{ pack: packKey(pack) }}>
+                      {amount(pack.credits)} for {money(pack)}
+                    </Act>
+                  ))}
+                </div>
+              </section>
+            )}
             {report.byProject.length > 0 && <Lines title="Project" rows={report.byProject} />}
             {admin && report.byPerson.length > 0 && <Lines title="Person" rows={report.byPerson} />}
             <section aria-labelledby="latest">
@@ -496,8 +529,19 @@ function usagePage(id: string): PortalPage {
         ),
       });
     },
+    async act({ ctx, person }, _, form) {
+      return redirect(await startCheckout(ctx, person, id, form.get("pack") ?? ""));
+    },
   };
 }
+
+const money = ({ price, currency }: Pack) => {
+  const digits = decimals(currency) ?? 2;
+  return new Intl.NumberFormat("en", {
+    ...{ style: "currency", currency },
+    ...{ minimumFractionDigits: digits, maximumFractionDigits: digits },
+  }).format(price / 10 ** digits);
+};
 
 function settings(id: string): PortalPage {
   return {

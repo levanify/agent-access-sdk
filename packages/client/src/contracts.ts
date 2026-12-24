@@ -93,6 +93,8 @@ export interface Invited {
   listed: Listed;
   /** To send to them. Null when they already know: a colleague, or someone who accepted earlier. */
   url: string | null;
+  /** The link was sent to them by email as well. */
+  emailed?: boolean;
 }
 
 /** Credits, in steps of 0.001. */

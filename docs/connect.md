@@ -130,6 +130,9 @@ organization changes nothing and does not see who else has access, whatever `rol
 still take away the last two owners: if that matters, check it in `put` and `remove` as well, inside the
 transaction, and throw an `AccessError("conflict", …)`.
 
+Somebody from outside gets an email if Agent Access has a mail server. The dialog shows the link either
+way, and says whether it still has to be sent.
+
 Two more settings, for what is more than one page:
 
 - `warning: "They can read all 3,587 documents in it."` is shown before somebody new gets in, and they get

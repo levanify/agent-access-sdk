@@ -26,6 +26,7 @@ const DONE = {
   left: "You left the organization.",
   "signed-out": "Signed out everywhere else. Projects notice within a minute.",
   "credits-added": "Credits added.",
+  paid: "Thank you. The credits appear here once the payment is confirmed, usually within a minute.",
 } as const;
 
 export const done = (visit: Visit, message: keyof typeof DONE, path = visit.url.pathname) =>
@@ -33,10 +34,17 @@ export const done = (visit: Visit, message: keyof typeof DONE, path = visit.url.
 
 export function show(
   visit: Visit,
-  page: { title: string; heading?: Child; place: Place; inside?: Inside; children: Child },
+  page: {
+    title: string;
+    heading?: Child;
+    place: Place;
+    inside?: Inside;
+    children: Child;
+    formsLeadTo?: URL;
+  },
 ): Promise<Response> {
   const key = visit.url.searchParams.get("done") ?? "";
-  const { title, heading, place, inside, children } = page;
+  const { title, heading, place, inside, children, formsLeadTo } = page;
   return htmlPage(
     {
       title: inside ? `${title} | ${inside.name}` : title,
@@ -59,7 +67,7 @@ export function show(
         </>
       ),
     },
-    { status: visit.problem?.status },
+    { status: visit.problem?.status, formsLeadTo },
   );
 }
 

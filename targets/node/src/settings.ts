@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Config, ConfigError, type Env, isLocalHost, readConfig } from "@agent-access/core";
+import type { MailSettings } from "./mail.ts";
 
 export interface Settings {
   config: Config;
@@ -10,6 +11,8 @@ export interface Settings {
   dataDir: string;
   /** Postgres; SQLite in `dataDir` when absent. */
   databaseUrl?: string;
+  /** Links are shown and not sent when absent. */
+  mail?: MailSettings;
   /** Print the owner key at start: only for a server that only this machine can reach. */
   showOwnerKey: boolean;
 }
@@ -26,6 +29,7 @@ export function readSettings(env: Env): Settings {
     trustProxy: env.TRUST_PROXY === "1",
     dataDir,
     databaseUrl: env.DATABASE_URL || undefined,
+    mail: readMail(env),
     showOwnerKey: !production && isLocalHost(new URL(config.appOrigin).hostname),
   };
 }
@@ -49,6 +53,16 @@ function developmentDefaults(port: number, dataDir: string, env: Env): Env {
     return { ...defaults, ...(JSON.parse(readFileSync(file, "utf8")) as typeof keys) };
   }
   return { ...defaults, ...keys };
+}
+
+function readMail({ SMTP_URL: url, MAIL_FROM: from }: Env): MailSettings | undefined {
+  if (!url && !from) return undefined;
+  if (!url || !from) throw new ConfigError("Email needs SMTP_URL and MAIL_FROM together.");
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  // Says nothing of what was given, which holds a password.
+  if (!parsed?.hostname || !/^smtps?:$/.test(parsed.protocol))
+    throw new ConfigError("SMTP_URL must be like smtps://user:password@smtp.example.com.");
+  return { url, from };
 }
 
 /** One above the port of Agent Sites, so that both can run on one computer. */

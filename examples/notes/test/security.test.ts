@@ -10,8 +10,8 @@ import {
 } from "../../../packages/core/test/support.ts";
 import { ORIGIN, start } from "./support.ts";
 
-async function harbour() {
-  const all = await start();
+async function harbour(options: Parameters<typeof start>[0] = {}) {
+  const all = await start(options);
   const id = await organization(all.olive, "Harbour");
   const mia = await join(all.olive, id, { name: "Mia", email: "mia@example.com" });
   const owner = all.visitor(all.olive);
@@ -74,4 +74,12 @@ test("signing in never ends on another site, however the address is written", as
     expect(new URL(last, ORIGIN).origin, to).toBe(ORIGIN);
   }
   expect((await visitor(olive).open("/?a=b")).url).toBe(`${ORIGIN}/?a=b`);
+});
+
+test("a share that is refused sends no email", async () => {
+  const { world, owner, note } = await harbour({ mail: true });
+  const sent = world.mails.length;
+  const answer = await owner.share(note, "POST", { email: "leo@client.example", role: "owner" });
+  expect(answer).toMatchObject({ error: { code: "invalid" } });
+  expect(world.mails).toHaveLength(sent);
 });

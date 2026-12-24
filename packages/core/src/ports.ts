@@ -32,9 +32,19 @@ export interface Sql {
 /** Sends one outbound request without following redirects. Node checks DNS and pins the address. */
 export type Outbound = (request: Request) => Promise<Response>;
 
+/** Plain text only: nothing in it can be hidden, and names need no escaping. */
+export interface Mail {
+  to: string;
+  subject: string;
+  text: string;
+}
+export type SendMail = (mail: Mail) => Promise<void>;
+
 export interface Ports {
   db: Sql;
   outbound: Outbound;
+  /** Absent when there is no mail server: links are then shown, for people to pass on. */
+  mail?: SendMail;
   now(): Date;
   /** Run work after the response. */
   defer(work: Promise<unknown>): void;
@@ -58,6 +68,14 @@ export interface Provider {
   organization?: string;
 }
 
+/** An amount of credits that people can buy. */
+export interface Pack {
+  credits: number;
+  /** In the smallest unit of the currency: cents, or whole yen. */
+  price: number;
+  currency: string;
+}
+
 export interface Config {
   /** Where the portal, the API and sign-in are, for example `https://access.example.com`. */
   appOrigin: string;
@@ -69,6 +87,8 @@ export interface Config {
   signUp: "anyone" | "invited";
   /** False: use is recorded and never refused for lack of credits. */
   credits: boolean;
+  /** Absent: only the operator adds credits. */
+  payments?: { secretKey: string; webhookSecret: string; packs: Pack[] };
   /** Without any, invited people choose a password. */
   providers: Provider[];
 }
