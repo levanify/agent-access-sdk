@@ -46,6 +46,7 @@ small { display: block; font-size: 0.8125rem; color: var(--quiet); }
 ul.shares { margin: 0; padding: 0; list-style: none; }
 .shares li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.25rem; padding: 0.375rem 0; border-top: 1px solid var(--line); }
 .shares li > :first-child { flex: 1; min-width: 0; }
+.answer { justify-content: flex-end; margin-top: 1.25rem; }
 .link { margin: 0.75rem 0 0; padding: 0.75rem; border: 1px dashed var(--edge); border-radius: 0.375rem; }
 .link .row { margin-top: 0.5rem; }
 .bad { color: var(--bad); margin-top: 0.5rem; font-weight: 600; }
@@ -127,9 +128,14 @@ export class AgentShare extends HTMLElement {
     this.#problem.hidden = false;
   }
 
-  /** Makes one change, then shows the list as it is now. */
-  async #change(method: "POST" | "DELETE", body: object): Promise<Added | null> {
+  /** Makes one change, then shows the list as it is now. `newcomer` had no access until now. */
+  async #change(method: "POST" | "DELETE", body: object, newcomer?: string): Promise<Added | null> {
     this.#problem.hidden = true;
+    if (newcomer && this.#sharing?.warning) {
+      const agreed = await this.#agree(newcomer, this.#sharing.warning);
+      this.#draw();
+      if (!agreed) return null;
+    }
     try {
       const answer = await this.#ask<Added>(method, body);
       this.dispatchEvent(new CustomEvent("change", { bubbles: true }));
@@ -142,6 +148,25 @@ export class AgentShare extends HTMLElement {
       this.#fail(error);
       return null;
     }
+  }
+
+  /** Asks in place of the list. Closing the dialog is no answer, and opening it starts again. */
+  #agree(name: string, warning: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const button = (text: string, answer: boolean, look: string) => {
+        const made = el("button", { type: "button", class: look }, text);
+        made.addEventListener("click", () => resolve(answer));
+        return made;
+      };
+      const cancel = button("Cancel", false, "");
+      this.#dialog.replaceChildren(
+        this.#heading(`Share with ${name}?`),
+        el("p", {}, warning),
+        el("div", { class: "row answer" }, cancel, button("Share", true, "main")),
+      );
+      // Not on "Share": the key that brought us here may still be held down.
+      cancel.focus();
+    });
   }
 
   #heading(text: string) {
@@ -170,7 +195,7 @@ export class AgentShare extends HTMLElement {
       wide.push(
         this.#line(
           "Everyone on the internet",
-          rules.sharePublicly ? "Without signing in" : "Closed by your organization's admins",
+          rules.sharePublicly ? "Without signing in" : "Not allowed any more",
           "everyone",
           find("everyone")?.role,
           roles.slice(0, 1),
@@ -221,7 +246,7 @@ export class AgentShare extends HTMLElement {
     else choice.append(nothing);
     choice.addEventListener("change", () =>
       choice.value
-        ? this.#change("POST", { principal, role: choice.value })
+        ? this.#change("POST", { principal, role: choice.value }, role ? undefined : name)
         : this.#change("DELETE", { principal }),
     );
     return el("li", {}, who, choice);
@@ -290,7 +315,8 @@ export class AgentShare extends HTMLElement {
       add.disabled = true;
       const typed = input.value;
       const chosen = role.value;
-      const added = await this.#change("POST", { ...target, role: chosen });
+      const name = typeof who === "string" ? who : who.name;
+      const added = await this.#change("POST", { ...target, role: chosen }, name);
       // The dialog was drawn again meanwhile.
       const again = this.#root.querySelector<HTMLInputElement>("#who");
       if (!added && again) again.value = typed;

@@ -130,6 +130,13 @@ organization changes nothing and does not see who else has access, whatever `rol
 still take away the last two owners: if that matters, check it in `put` and `remove` as well, inside the
 transaction, and throw an `AccessError("conflict", …)`.
 
+Two more settings, for what is more than one page:
+
+- `warning: "They can read all 3,587 documents in it."` is shown before somebody new gets in, and they get
+  in only after a yes.
+- `publicly: false` takes "Everyone on the internet" out of the dialog and refuses it. Remove such shares
+  yourself if there are any from before.
+
 ## 5. Let agents in
 
 ```ts
@@ -144,6 +151,12 @@ if (agent instanceof Response) return agent; // Sends the agent to sign in.
 
 `agent.principals` holds only what its person allowed: one organization, or their own things. Use it like
 a person's. Check `agent.scopes` before you change anything.
+
+**An address for each workspace** needs no more registration: with `/mcp` registered, agents can also be
+given `/mcp/<workspace>`. Send those requests through the same `agents`, then check with `roleOf` that the
+person may open that workspace, and answer 404 if not. A token is good for every address below the
+registered one. One app can use several of them, as long as its person gives the same answer each time:
+connecting it for another organization ends the connection before, because an app has one per product.
 
 A token or key belongs to the product and not to one path. If you also have a plain HTTP API, call
 `agents.who(request)` there too, with the same `agents`. Agents find out how to sign in from the MCP
@@ -171,6 +184,9 @@ await access.call("settle", { id, credits: 12.4 });
 `reserve` fails with `no_credits` or `over_limit`, and the message can be shown to people. `conflict` means
 that too much happened at once: try again.
 
+- **Nobody is signed in**, such as for work every night: send `person: null`. It comes off the
+  organization's balance and nobody's monthly limit, and admins see it as "In the background". Use the
+  person whenever one asked for the work.
 - **The reference is yours**, made before the work. An id that the work itself returns comes too late.
 - **The work failed or was stopped**: settle with what it cost until then. Settle with 0 only when nothing
   ran.

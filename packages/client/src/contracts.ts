@@ -100,7 +100,11 @@ export type Credits = number;
 
 export interface UsageRequest {
   organization: string;
-  person: string;
+  /**
+   * Null for what the project does by itself, with nobody signed in. It counts towards no member's
+   * limit, so the project decides how much that may be.
+   */
+  person: string | null;
   /**
    * The project's own name for this piece of work. The same one again returns the same reservation
    * while it is open, and is refused with `already_paid` once the work was paid.

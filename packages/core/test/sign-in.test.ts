@@ -300,6 +300,36 @@ describe("an agent", () => {
     });
   });
 
+  test("reaches any address below the registered one, and one app keeps several of them", async () => {
+    const { world, olive, id, boards } = await acme();
+    const at = (path: string) => ({ ...boards, resource: `${boards.resource}${path}` });
+    const one = await connectAgent(olive, at("/one"), id);
+    const two = await connectAgent(olive, at("/two"), id, undefined, one.client);
+    const [first, second] = await Promise.all(
+      [one, two].map(({ access_token: token }) => world.call(boards, "agent", { token })),
+    );
+    expect(first).toEqual(second);
+    // Codex and others name the address again when they refresh.
+    const next = await agentTokens(world, one.client, {
+      ...{ grant_type: "refresh_token", refresh_token: one.refresh_token ?? "" },
+      resource: at("/one").resource,
+    });
+    expect(await world.call(boards, "agent", { token: next.access_token })).toEqual(first);
+
+    // Another organization is another answer, and so is not staying signed in.
+    const other = await organization(olive, "Second");
+    await connectAgent(olive, at("/three"), other, undefined, one.client);
+    await expect(world.call(boards, "agent", { token: next.access_token })).rejects.toThrow();
+    const still = await connectAgent(olive, boards, id);
+    await connectAgent(olive, boards, id, ["read", "write"], still.client);
+    await expect(world.call(boards, "agent", { token: still.access_token })).rejects.toThrow();
+
+    for (const resource of [`${boards.origin}/mcpx`, `${boards.origin}/mcp/../admin`, "mcp"]) {
+      const { page } = await askConsent(olive, one.client, { resource });
+      expect(page).not.toContain("Allow Claude");
+    }
+  });
+
   test("cannot be allowed for an organization its person is not in, or with a changed request", async () => {
     const { world, olive, id, boards } = await acme();
     const second = await organization(olive, "Second");

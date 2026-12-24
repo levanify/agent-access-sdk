@@ -11,18 +11,30 @@ export interface Agents {
 
 export function createAgents(options: {
   access: Access;
-  /** The full MCP address, exactly as it was registered. */
+  /**
+   * The full MCP address, exactly as it was registered. Addresses below it work too, such as one for
+   * each workspace: a token is good for all of them, and the project decides what each one shows.
+   */
   resource: string;
   scopes: readonly Scope[];
 }): Agents {
   const { access, resource, scopes } = options;
   const { origin, pathname } = new URL(resource);
   const document = `/.well-known/oauth-protected-resource${pathname === "/" ? "" : pathname}`;
+  /** What stands after `base` in the path of a request, or null when it is somewhere else. */
+  const below = (request: Request, base: string) => {
+    const { pathname: path } = new URL(request.url);
+    const rest = path.startsWith(base) ? path.slice(base.length) : null;
+    return rest === "" || rest?.startsWith("/") ? rest : null;
+  };
+  const root = pathname.replace(/\/$/, "");
   return {
     metadata(request) {
-      if (new URL(request.url).pathname !== document) return null;
+      const rest = below(request, document);
+      if (rest === null) return null;
       const body = {
-        resource,
+        // Clients may insist that this is the very address they were given.
+        resource: rest ? `${origin}${root}${rest}` : resource,
         authorization_servers: [access.settings.url],
         scopes_supported: scopes,
         bearer_methods_supported: ["header"],
@@ -40,9 +52,10 @@ export function createAgents(options: {
           const expected = error instanceof AccessError && /^(not_found|invalid)$/.test(error.code);
           if (!expected) throw error;
         }
+      const rest = below(request, root) ?? "";
       const challenge = [
         ...(token ? ['error="invalid_token"'] : []),
-        `resource_metadata="${origin}${document}"`,
+        `resource_metadata="${origin}${document}${rest === "/" ? "" : rest}"`,
         `scope="${scopes.join(" ")}"`,
       ];
       return Response.json(

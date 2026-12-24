@@ -29,7 +29,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     let acme: string;
     let boards: Project;
     let miaId: string;
-    const reserve = (reference: string, credits: number, person = miaId) =>
+    const reserve = (reference: string, credits: number, person: string | null = miaId) =>
       world.ask(boards, "reserve", {
         ...{ organization: acme, person, reference, credits },
         ...{ what: "Agent work", minutes: 30 },
@@ -156,6 +156,40 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       expect(refused.status).toBe(402);
       expect(await refused.json()).toMatchObject({ error: { code: "no_credits" } });
       expect(await olive.page(`/organizations/${acme}/usage`)).toContain("10.5");
+    });
+
+    test("work with nobody signed in uses the balance, and nobody's limit", async () => {
+      await olive.submit("/server/organizations", "credits", {
+        ...{ organization: acme, credits: "5.5", note: "Gift", reference: "gift-2" },
+      });
+      // Less than the work costs, and it is about members.
+      await olive.submit(`/organizations/${acme}/settings`, "limit", { limit: "1" });
+      const answer = await reserve("night-1", 4, null);
+      expect(answer.status).toBe(200);
+      const { id } = (await answer.json()) as { id: string };
+      expect(await (await reserve("night-1", 4, null)).json()).toMatchObject({ id });
+      // Neither may take over what the other started.
+      expect((await reserve("night-1", 4)).status).toBe(400);
+      expect(await (await reserve("night-2", 2, null)).json()).toMatchObject({
+        error: { code: "no_credits" },
+      });
+      expect(await world.call(boards, "settle", { id, credits: 3.25 })).toEqual({
+        available: 1.75,
+      });
+      expect(await (await reserve("night-1", 4, null)).json()).toMatchObject({
+        error: { code: "already_paid" },
+      });
+      const nowhere = await world.ask(boards, "reserve", {
+        ...{ organization: "org_none", person: null, reference: "night-3", credits: 1 },
+        ...{ what: "Agent work", minutes: 30 },
+      });
+      expect(nowhere.status).toBe(404);
+
+      const page = await olive.page(`/organizations/${acme}/usage`);
+      expect(page).toContain("In the background");
+      expect(page).toContain("3.25");
+      expect(await mia.page(`/organizations/${acme}/usage`)).not.toContain("3.25");
+      await olive.submit(`/organizations/${acme}/settings`, "limit", { limit: "" });
     });
 
     test("the last admin cannot leave, whoever tries first", async () => {

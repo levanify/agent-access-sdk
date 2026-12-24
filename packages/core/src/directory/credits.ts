@@ -23,11 +23,15 @@ export const monthStart = (now: Date) =>
 interface Balance {
   /** Null for no limit. */
   available: number | null;
-  /** What this person used since the start of the month, with what is reserved. */
+  /** What this person used since the start of the month, with what is reserved. 0 for nobody. */
   spent: number;
   limit: number | null;
 }
-async function balance(ctx: Context, organization: string, person: string): Promise<Balance> {
+async function balance(
+  ctx: Context,
+  organization: string,
+  person: string | null,
+): Promise<Balance> {
   const now = ctx.ports.now();
   const row = await first<{
     credits: number;
@@ -50,7 +54,7 @@ async function balance(ctx: Context, organization: string, person: string): Prom
   return {
     available: metered ? row.credits - row.reserved : null,
     spent: row.spent,
-    limit: row.member_limit,
+    limit: person === null ? null : row.member_limit,
   };
 }
 const shown = (stored: number | null) => (stored === null ? null : fromStored(stored));
@@ -75,7 +79,7 @@ export async function reserve(
     const found = await first<{
       id: string;
       organization_id: string;
-      person_id: string;
+      person_id: string | null;
       credits: number;
       reserved_until: string | null;
     }>(
@@ -102,11 +106,13 @@ export async function reserve(
   // because other work may have been reserved in between.
   const refuse = async (): Promise<AccessError | null> => {
     const { available, spent, limit } = await balance(ctx, organization, person);
-    const member = await first(
-      db,
-      sql`SELECT 1 AS found FROM memberships
-          WHERE organization_id = ${organization} AND person_id = ${person}`,
-    );
+    const member =
+      person === null ||
+      (await first(
+        db,
+        sql`SELECT 1 AS found FROM memberships
+            WHERE organization_id = ${organization} AND person_id = ${person}`,
+      ));
     if (!member)
       return new AccessError("forbidden", "Only members of the organization can use its credits.");
     if (available !== null && available < amount)
@@ -130,6 +136,17 @@ export async function reserve(
             WHERE u.organization_id = o.id AND u.reserved_until > ${at}) >= ${amount}))`),
       ]
     : [];
+  const allowed: Statement[] =
+    person === null
+      ? [guard(sql`EXISTS (SELECT 1 FROM organizations WHERE id = ${organization})`)]
+      : [
+          guard(sql`EXISTS (SELECT 1 FROM memberships
+                            WHERE organization_id = ${organization} AND person_id = ${person})`),
+          guard(sql`EXISTS (SELECT 1 FROM organizations o WHERE o.id = ${organization} AND (o.member_limit IS NULL
+            OR o.member_limit - (SELECT COALESCE(SUM(u.credits), 0) FROM usage u
+              WHERE u.organization_id = o.id AND u.person_id = ${person} AND u.at >= ${monthStart(now)}
+                AND (u.reserved_until IS NULL OR u.reserved_until > ${at})) >= ${amount}))`),
+        ];
   for (let attempt = 0; attempt < 3; attempt++) {
     const refused = await refuse();
     if (refused) throw refused;
@@ -137,16 +154,11 @@ export async function reserve(
     await guarded(
       db,
       [
-        guard(sql`EXISTS (SELECT 1 FROM memberships
-                          WHERE organization_id = ${organization} AND person_id = ${person})`),
+        ...allowed,
         guard(sql`NOT EXISTS (SELECT 1 FROM usage
                               WHERE project_id = ${project.id} AND reference = ${reference}
                                 AND (reserved_until > ${at} OR (reserved_until IS NULL AND credits > 0)))`),
         ...metered,
-        guard(sql`EXISTS (SELECT 1 FROM organizations o WHERE o.id = ${organization} AND (o.member_limit IS NULL
-          OR o.member_limit - (SELECT COALESCE(SUM(u.credits), 0) FROM usage u
-            WHERE u.organization_id = o.id AND u.person_id = ${person} AND u.at >= ${monthStart(now)}
-              AND (u.reserved_until IS NULL OR u.reserved_until > ${at})) >= ${amount}))`),
         sql`DELETE FROM usage WHERE project_id = ${project.id} AND reference = ${reference}`,
         sql`INSERT INTO usage (id, organization_id, person_id, project_id, reference, what, credits, reserved_until, at)
             VALUES (${id}, ${organization}, ${person}, ${project.id}, ${reference}, ${what}, ${amount}, ${until}, ${at})`,
@@ -176,7 +188,7 @@ export async function settle(
 ): Promise<{ available: Credits | null }> {
   const amount = readAmount(credits);
   const { db } = ctx.ports;
-  const row = await first<{ organization_id: string; person_id: string }>(
+  const row = await first<{ organization_id: string; person_id: string | null }>(
     db,
     sql`SELECT organization_id, person_id FROM usage WHERE id = ${id} AND project_id = ${project.id}`,
   );
@@ -246,6 +258,9 @@ export async function setUnlimited(
   ]);
 }
 
+/** Who did it, for people. */
+const WHO = `CASE WHEN u.person_id IS NULL THEN 'In the background' ELSE COALESCE(p.name, 'Removed') END`;
+
 export interface UsageLine {
   name: string;
   credits: Credits;
@@ -275,17 +290,17 @@ export async function usageReport(
   const [only, params] = person ? [" AND u.person_id = ?", [person]] : ["", []];
   const grouped = async (name: string, join: string) => {
     const rows = await all<UsageLine>(db, {
-      sql: `SELECT COALESCE(${name}, 'Removed') AS name, SUM(u.credits) AS credits, COUNT(*) AS times
+      sql: `SELECT ${name} AS name, SUM(u.credits) AS credits, COUNT(*) AS times
             FROM usage u ${join}
             WHERE u.organization_id = ? AND u.at >= ? AND u.reserved_until IS NULL${only}
-            GROUP BY COALESCE(${name}, 'Removed') ORDER BY credits DESC, name LIMIT 100`,
+            GROUP BY ${name} ORDER BY credits DESC, name LIMIT 100`,
       params: [organization, since, ...params],
     });
     return rows.map((row) => ({ ...row, credits: fromStored(row.credits) }));
   };
   const [byPerson, byProject, recent] = await Promise.all([
-    grouped("p.name", "LEFT JOIN auth_user p ON p.id = u.person_id"),
-    grouped("j.name", "LEFT JOIN projects j ON j.id = u.project_id"),
+    grouped(WHO, "LEFT JOIN auth_user p ON p.id = u.person_id"),
+    grouped("COALESCE(j.name, 'Removed')", "LEFT JOIN projects j ON j.id = u.project_id"),
     all<{
       at: string;
       person: string;
@@ -294,7 +309,7 @@ export async function usageReport(
       credits: number;
       open: number;
     }>(db, {
-      sql: `SELECT u.at, COALESCE(p.name, 'Removed') AS person, COALESCE(j.name, 'Removed') AS project,
+      sql: `SELECT u.at, ${WHO} AS person, COALESCE(j.name, 'Removed') AS project,
               u.what, u.credits, CASE WHEN u.reserved_until IS NULL THEN 0 ELSE 1 END AS open
             FROM usage u LEFT JOIN auth_user p ON p.id = u.person_id LEFT JOIN projects j ON j.id = u.project_id
             WHERE u.organization_id = ?${only} ORDER BY u.at DESC, u.id LIMIT 50`,

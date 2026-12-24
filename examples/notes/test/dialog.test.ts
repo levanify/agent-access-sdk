@@ -3,7 +3,7 @@
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
-import { connectAccess } from "@agent-access/client";
+import { answerSharing, connectAccess, type Share } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -38,6 +38,9 @@ describe.runIf(browser)("the share dialog", () => {
   let organizationId = "";
   let noteId = "";
   let origin = "";
+  let oliveId = "";
+  /** What a project shares that warns before it does, and is never public. */
+  const brain: Share[] = [];
   const problems: string[] = [];
   const listen = (handler: (request: Request) => Promise<Response>, port: number) =>
     servers.push(createHttpServer(handler, { scheme: "http:", trustProxy: false }).listen(port));
@@ -56,16 +59,31 @@ describe.runIf(browser)("the share dialog", () => {
     const access = connectAccess({ url: world.config.appOrigin, ...project });
     listen((request) => world.fetch(request.url, request), accessPort);
     const shareScript = await bundleShareElement();
-    listen(createNotes({ access, store, origin, shareScript }), notesPort);
+    const notes = createNotes({ access, store, origin, shareScript });
+    listen(async (request) => {
+      if (!request.url.includes("/brain/sharing")) return notes(request);
+      const by = await access.identity(oliveId);
+      if (!by) throw new Error("nobody");
+      return answerSharing(access, request, by, {
+        ...{ name: "Library", url: `${origin}/brain`, organization: organizationId },
+        ...{ roles: ["viewer", "owner"], warning: "They can read all 3,587 documents in it." },
+        publicly: false,
+        list: async () => brain,
+        put: async (share) => void brain.push(share),
+        remove: async () => {},
+      });
+    }, notesPort);
 
     const context = await browser?.newContext({ viewport: { width: 1000, height: 760 } });
     if (!context) return;
     await context.addCookies(
       [...olive.cookies].map(([name, value]) => ({ name, value, url: world.config.appOrigin })),
     );
+    oliveId = await idOf(olive, project);
+    brain.push({ principal: `member:${organizationId}:${oliveId}`, role: "owner" });
     const { id } = store.create(
       { organization: organizationId, title: "Launch plan", body: "Ship it." },
-      `member:${organizationId}:${await idOf(olive, project)}`,
+      `member:${organizationId}:${oliveId}`,
     );
     noteId = id;
     page = await context.newPage();
@@ -136,6 +154,46 @@ describe.runIf(browser)("the share dialog", () => {
     expect(await page.locator("dialog").isVisible()).toBe(false);
   });
 
+  test("says what somebody new will see, and shares only after a yes", async () => {
+    await page.evaluate(() =>
+      document.querySelector("agent-share")?.setAttribute("src", "/brain/sharing"),
+    );
+    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("heading", { name: "Share “Library”" }).waitFor();
+    expect(await line("Everyone on the internet").count()).toBe(0);
+
+    const everyone = page.getByLabel("What Everyone in Harbour Studio can do");
+    await everyone.selectOption("viewer");
+    await page.getByText("They can read all 3,587 documents in it.").waitFor();
+    await shoot("dialog-warning");
+    await page.getByRole("button", { name: "Cancel" }).click();
+    expect(await everyone.inputValue()).toBe("");
+    expect(brain).toHaveLength(1);
+
+    await page.getByLabel("Add people").fill("mia@harbour.example");
+    await page.keyboard.press("Enter");
+    await page.getByRole("heading", { name: "Share with mia@harbour.example?" }).waitFor();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    expect(await page.getByLabel("Add people").inputValue()).toBe("mia@harbour.example");
+    await page.getByRole("button", { name: "Add" }).click();
+    await page.locator("dialog").getByRole("button", { name: "Share" }).click();
+    await line("Mia Tan").waitFor();
+    expect(brain).toHaveLength(2);
+
+    // Not only left out of the dialog.
+    const answer = await page.evaluate(async () => {
+      const response = await fetch("/brain/sharing", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ principal: "everyone", role: "viewer" }),
+      });
+      return response.status;
+    });
+    expect(answer).toBe(403);
+    expect(brain).toHaveLength(2);
+    await page.reload();
+  });
+
   test("fits a phone, in the dark", async () => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.emulateMedia({ colorScheme: "dark" });
@@ -144,6 +202,6 @@ describe.runIf(browser)("the share dialog", () => {
     await shoot("dialog-phone");
     const inside = await page.locator("dialog").evaluate((el) => el.scrollWidth <= el.clientWidth);
     expect(inside).toBe(true);
-    expect(problems.filter((text) => !text.includes("409"))).toEqual([]);
+    expect(problems.filter((text) => !/40[39]/.test(text))).toEqual([]);
   });
 });

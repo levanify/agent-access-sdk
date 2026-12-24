@@ -88,7 +88,7 @@ const OPERATIONS: Record<
     "reserve",
     z.object({
       organization: Id,
-      person: Id,
+      person: Id.nullable(),
       reference: z.string().min(1).max(200),
       what: z.string().min(1).max(200),
       credits: z.number(),

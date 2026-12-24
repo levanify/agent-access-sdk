@@ -322,7 +322,7 @@ export async function connectAgent(
   const code = new URL(location(answer)).searchParams.get("code") ?? "";
   const tokens = await agentTokens(browser.world, id, {
     ...{ grant_type: "authorization_code", code, redirect_uri: AGENT_CALLBACK },
-    code_verifier: VERIFIER,
+    ...{ code_verifier: VERIFIER, resource: project.resource },
   });
   return { client: id, ...tokens };
 }

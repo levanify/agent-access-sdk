@@ -52,7 +52,9 @@ export function createNotes(options: {
     const answer = agents.metadata(c.req.raw) ?? (await signIn.handle(c.req.raw));
     return answer ?? next();
   });
-  app.all("/mcp", (c) => answerAgent(notes, agents, c.req.raw));
+  app.on(["GET", "POST", "DELETE"], ["/mcp", "/mcp/*"], (c) =>
+    answerAgent(notes, agents, c.req.raw),
+  );
   app.get("/share.js", (c) => c.body(shareScript, 200, { "content-type": "text/javascript" }));
 
   app.get("/", async (c) => {

@@ -49,6 +49,20 @@ export async function projectOf({ ports }: Context, resource: string): Promise<P
   return row && toProject(row);
 }
 
+/** The one whose MCP address this is, or is below: a project can have an address for each workspace. */
+export function projectAt(all: readonly Project[], address: string): Project | undefined {
+  const url = URL.canParse(address) ? new URL(address) : null;
+  const holds = ({ resource }: Project) => {
+    if (!url || !resource) return false;
+    const { origin, pathname } = new URL(resource);
+    return url.origin === origin && `${url.pathname}/`.startsWith(pathname.replace(/\/?$/, "/"));
+  };
+  return (
+    all.find(({ resource }) => resource === address) ??
+    all.filter(holds).sort((a, b) => (b.resource?.length ?? 0) - (a.resource?.length ?? 0))[0]
+  );
+}
+
 /** Each starts with this, which no client that registered itself has. */
 const PREFIX = "project";
 export const isProjectId = (clientId: string) => clientId.startsWith(`${PREFIX}_`);

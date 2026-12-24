@@ -77,33 +77,52 @@ const noted = (ctx: Context, person: Account, allowed: Allowed, agent: string): 
 const left = () => new AccessError("conflict", "Something changed meanwhile. Connect again.");
 
 /**
- * The person's answer for one client and one project. It replaces the one before, and tokens from
- * before stop working: otherwise one issued by a request under way would come back to life.
+ * The person's answer for one client and one project. A different answer replaces the one before, and
+ * tokens from before stop working: otherwise one issued by a request under way would come back to life.
+ * The same answer leaves them, so that one app can be connected to several addresses of a project.
  */
 export async function allow(
   ctx: Context,
   person: Account,
   client: { id: string; name: string | null },
-  allowed: Allowed,
+  allowed: Allowed & {
+    /** It may go on without the person, by refreshing. */
+    stays: boolean;
+  },
 ): Promise<Scope[]> {
   const scopes = await checked(ctx, person, allowed);
   const name = clientLabel(client.name);
+  const theirs = sql`person_id = ${person.id} AND client_id = ${client.id} AND project_id = ${allowed.project.id}`;
+  const same = sql`COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
+  const changed: Statement = {
+    sql: `NOT EXISTS (SELECT 1 FROM connections WHERE ${theirs.sql} AND ${same.sql})`,
+    params: [...(theirs.params ?? []), ...(same.params ?? [])],
+  };
+  const forgotten = forget(person.id, client.id, allowed.project.resource ?? "");
   await guarded(
     ctx.ports.db,
     [
       ...stillIn(person.id, allowed.organization),
-      ...forget(person.id, client.id, allowed.project.resource ?? ""),
-      sql`DELETE FROM connections WHERE person_id = ${person.id} AND client_id = ${client.id}
-          AND project_id = ${allowed.project.id}`,
+      ...(allowed.stays ? forgotten.map((statement) => only(statement, changed)) : forgotten),
+      {
+        sql: `DELETE FROM connections WHERE ${theirs.sql} AND NOT (${same.sql})`,
+        params: [...(theirs.params ?? []), ...(same.params ?? [])],
+      },
       sql`INSERT INTO connections (id, person_id, project_id, organization_id, client_id, name, scopes, created_at)
           VALUES (${newId("con")}, ${person.id}, ${allowed.project.id}, ${allowed.organization},
-                  ${client.id}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()})`,
+                  ${client.id}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()})
+          ON CONFLICT (person_id, client_id, project_id) DO NOTHING`,
       ...noted(ctx, person, allowed, name),
     ],
     left,
   );
   return scopes;
 }
+
+const only = ({ sql: text, params = [] }: Statement, condition: Statement): Statement => ({
+  sql: `${text} AND ${condition.sql}`,
+  params: [...params, ...(condition.params ?? [])],
+});
 
 /** Tokens and codes that a client got for one project. */
 function forget(person: string, client: string, resource: string): Statement[] {

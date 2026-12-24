@@ -106,7 +106,8 @@ server died) ends by itself.
   nothing. If it ran out or was settled with nothing, credits are held anew. If it was paid, it is refused.
 - Settling may come to more than was reserved. The work is done, so it is taken, and the balance can go a
   little below zero. The next reservation is refused.
-- An admin can limit what each member spends in a month.
+- An admin can limit what each member spends in a month. Work that a project does by itself has no
+  person, so only the balance limits it. A connected project is trusted with that.
 - A project never decides about money. It says what was done and what it cost.
 
 ## Trust

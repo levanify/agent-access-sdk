@@ -110,9 +110,10 @@ export const MIGRATIONS: string[][] = [
       client_id TEXT, key_hash TEXT UNIQUE, name TEXT NOT NULL, scopes TEXT NOT NULL,
       created_at TEXT NOT NULL, last_used_at TEXT, UNIQUE (person_id, client_id, project_id))`,
     `CREATE INDEX connections_by_organization ON connections (organization_id)`,
-    // `reserved_until` is null once the work has been settled.
+    // `person_id` is null for what a project does by itself. `reserved_until` is null once the work
+    // has been settled.
     `CREATE TABLE usage (
-      id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, person_id TEXT NOT NULL,
+      id TEXT PRIMARY KEY, organization_id TEXT NOT NULL, person_id TEXT,
       project_id TEXT NOT NULL, reference TEXT NOT NULL, what TEXT NOT NULL, credits BIGINT NOT NULL,
       reserved_until TEXT, at TEXT NOT NULL, UNIQUE (project_id, reference))`,
     `CREATE INDEX usage_by_organization ON usage (organization_id, at)`,

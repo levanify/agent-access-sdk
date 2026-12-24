@@ -24,7 +24,7 @@ import {
   tooMany,
   useSignInLink,
 } from "../directory/people.ts";
-import { isProjectId, projectOf, projects } from "../directory/projects.ts";
+import { isProjectId, projectAt, projectOf, projects } from "../directory/projects.ts";
 import { hashToken } from "../ids.ts";
 import type { Context } from "../ports.ts";
 import { readRegistration } from "./clients.ts";
@@ -294,7 +294,7 @@ export function createAuth(ctx: Context): Auth {
     } else {
       const all = (await projects(ctx)).filter((project) => project.resource);
       const wanted = query.get("resource") ?? (all.length === 1 ? all[0]?.resource : null);
-      const project = all.find(({ resource }) => resource === wanted);
+      const project = projectAt(all, wanted ?? "");
       if (!project?.resource)
         return messagePage(
           400,
@@ -387,6 +387,7 @@ export function createAuth(ctx: Context): Auth {
         project: asked.project,
         organization: form.get("organization") || null,
         scopes: chosen,
+        stays: chosen.includes("offline_access"),
       });
       scope = [...allowed, ...chosen.filter((s) => s === "offline_access")].join(" ");
     }
@@ -395,6 +396,18 @@ export function createAuth(ctx: Context): Auth {
       headers: request.headers,
     });
     return redirect(url);
+  };
+
+  /** Tokens are kept for the address a project registered, and a client may name one below it. */
+  const withRegisteredAddress = async (body: string) => {
+    const form = new URLSearchParams(body);
+    const asked = form.getAll("resource");
+    if (!asked.length) return body;
+    const all = await projects(ctx);
+    form.delete("resource");
+    for (const address of asked)
+      form.append("resource", projectAt(all, address)?.resource ?? address);
+    return form.toString();
   };
 
   /** For programs, which bring no cookie. */
@@ -413,6 +426,7 @@ export function createAuth(ctx: Context): Auth {
     let body = registering ? await readRegistration(request) : await readText(request);
     const forProject = isProjectId(clientOf(headers, body));
     if (forProject) body = secretAsHeader(headers, body);
+    else if (!registering) body = await withRegisteredAddress(body);
     const server = forProject ? await people() : await agents();
     const response = await server.handler(
       new Request(`${appOrigin}${url.pathname}`, { method: "POST", headers, body }),

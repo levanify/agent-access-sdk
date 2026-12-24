@@ -1,7 +1,13 @@
 import type { Added, Listed, Sharing } from "@agent-access/client";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import {
+  Client,
+  type OAuthClientInformationMixed,
+  type OAuthTokens,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import {
+  AGENT_CALLBACK,
   acceptAsNew,
   Browser,
   connectAgent,
@@ -262,6 +268,14 @@ test("an agent signs in by itself, sees what its person sees there, and shares n
     bearer_methods_supported: ["header"],
   });
 
+  // Each address below it describes itself, for clients that insist on the one they were given.
+  const below = await fetchNotes(`${ORIGIN}/mcp/plans`, { method: "POST", body: "{}" });
+  const described = /resource_metadata="([^"]+)"/.exec(below.headers.get("www-authenticate") ?? "");
+  expect(described?.[1]).toBe(`${ORIGIN}/.well-known/oauth-protected-resource/mcp/plans`);
+  expect(await (await fetchNotes(described?.[1] ?? "")).json()).toMatchObject({
+    resource: `${ORIGIN}/mcp/plans`,
+  });
+
   const connect = async (token: string) => {
     const client = new Client({ name: "test", version: "1" });
     await client.connect(
@@ -289,6 +303,59 @@ test("an agent signs in by itself, sees what its person sees there, and shares n
     ...{ method: "POST", body: "{}", headers: { authorization: `Bearer ${token}` } },
   });
   expect(refused.headers.get("www-authenticate")).toContain('error="invalid_token"');
+});
+
+test("the MCP client signs in by itself at an address below the registered one", async () => {
+  const { world, notes, id, mia } = await harbour();
+  const address = new URL(`${ORIGIN}/mcp/plans`);
+  const network = (input: string | URL | Request, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const { origin, pathname, search } = new URL(request.url);
+    return origin === ORIGIN ? notes(request) : world.fetch(pathname + search, request);
+  };
+  let sentTo: URL | null = null;
+  const kept: { client?: OAuthClientInformationMixed; tokens?: OAuthTokens; verifier: string } = {
+    verifier: "",
+  };
+  const transport = () =>
+    new StreamableHTTPClientTransport(address, {
+      fetch: network,
+      authProvider: {
+        redirectUrl: AGENT_CALLBACK,
+        clientMetadata: { client_name: "Claude", redirect_uris: [AGENT_CALLBACK] },
+        clientInformation: () => kept.client,
+        saveClientInformation: (client) => {
+          kept.client = client;
+        },
+        tokens: () => kept.tokens,
+        saveTokens: (tokens) => {
+          kept.tokens = tokens;
+        },
+        redirectToAuthorization: (url) => {
+          sentTo = url;
+        },
+        saveCodeVerifier: (verifier) => {
+          kept.verifier = verifier;
+        },
+        codeVerifier: () => kept.verifier,
+      },
+    });
+  const refused = transport();
+  await expect(new Client({ name: "test", version: "1" }).connect(refused)).rejects.toThrow();
+  const asked = sentTo as URL | null;
+  expect(asked?.searchParams.get("resource")).toBe(address.href);
+
+  const consent = await mia.page(location(await mia.send(`${asked?.pathname}${asked?.search}`)));
+  const request = /name="request" value="([^"]+)"/.exec(consent)?.[1]?.replaceAll("&amp;", "&");
+  const answer = await mia.post("/oauth2/consent", {
+    ...{ request: request ?? "", organization: id, answer: "allow" },
+    scope: ["read", "offline_access"],
+  });
+  await refused.finishAuth(new URL(location(answer)).searchParams);
+  const client = new Client({ name: "test", version: "1" });
+  await client.connect(transport());
+  const { tools } = await client.listTools();
+  expect(tools.map(({ name }) => name)).toContain("list_notes");
 });
 
 test("work is paid by the organization of the note", async () => {

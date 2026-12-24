@@ -22,6 +22,13 @@ export interface SharedItem {
   organization: string;
   /** What this person may give and take away, weakest first. Empty when they may only look. */
   roles: readonly Role[];
+  /** Shown before somebody new gets in, such as "They can read all 3,587 documents in it." */
+  warning?: string;
+  /**
+   * False for something that is never open to people who are not signed in. New shares are refused,
+   * and those from before are the project's to remove.
+   */
+  publicly?: boolean;
   list(): Promise<Share[]>;
   /** Adds the principal, or changes its role. */
   put(share: Share): Promise<void>;
@@ -33,7 +40,9 @@ export interface Sharing {
   name: string;
   roles: readonly Role[];
   organization: { id: string; name: string } | null;
+  /** What its organization allows, less what the project does not. */
   rules: Rules;
+  warning?: string;
   shares: (Listed & { role: Role })[];
 }
 export interface Added {
@@ -128,7 +137,8 @@ async function overview(access: Access, by: Identity, item: SharedItem): Promise
     name: item.name,
     roles: inside ? item.roles : [],
     organization: mine ? { id: mine.id, name: mine.name } : null,
-    rules,
+    rules: { ...rules, sharePublicly: rules.sharePublicly && item.publicly !== false },
+    warning: item.warning,
     shares: listed.map((each) => ({ ...each, role: roles.get(each.principal) as Role })),
   };
 }
@@ -165,6 +175,8 @@ async function whom(
       ...{ about: item.name, returnTo: item.url },
     });
   const { principal } = input;
+  if (principal === "everyone" && item.publicly === false)
+    throw new AccessError("forbidden", "This can only be shared with people who sign in.");
   const [listed] = await access.call("describe", { principals: [principal] });
   if (!listed) throw new AccessError("not_found", "They are no longer here. Search again.");
   const rules = await access.rules(organization);
