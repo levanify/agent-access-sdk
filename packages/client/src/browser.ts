@@ -51,7 +51,7 @@ export function createBrowser(options: {
     ownAddress(to) {
       const url = to?.startsWith("/") && URL.canParse(to, origin) ? new URL(to, origin) : null;
       if (url?.origin !== origin || url.pathname.startsWith(`${path}/`)) return `${origin}/`;
-      return origin + url.pathname + url.search;
+      return origin + url.pathname + url.search + url.hash;
     },
     ask(request) {
       const { pathname, search } = new URL(request.url);

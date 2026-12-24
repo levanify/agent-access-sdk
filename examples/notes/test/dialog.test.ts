@@ -197,6 +197,20 @@ describe.runIf(browser)("the share dialog", () => {
     await page.reload();
   });
 
+  test("speaks the language of the page, and English where it does not know it", async () => {
+    const speak = (lang: string) =>
+      page.evaluate((lang) => {
+        document.documentElement.lang = lang;
+        return document.querySelector("agent-share")?.open();
+      }, lang);
+    await speak("de-CH");
+    await page.getByRole("heading", { name: "„Launch plan“ teilen" }).waitFor();
+    await page.getByLabel("Was Olive Owner tun kann").waitFor();
+    await speak("xx");
+    await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
+    await page.keyboard.press("Escape");
+  });
+
   test("fits a phone, in the dark", async () => {
     await page.setViewportSize({ width: 375, height: 700 });
     await page.emulateMedia({ colorScheme: "dark" });

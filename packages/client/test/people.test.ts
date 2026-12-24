@@ -311,6 +311,8 @@ describe("just me", () => {
     expect((await enter(SECRET, "/", "https://evil.example"))?.status).toBe(403);
     for (const to of ["//evil.example", "https://evil.example", "/access/signin"])
       expect(location((await enter(SECRET, to)) as Response)).toBe(`${ORIGIN}/`);
+    // Some projects name the item there.
+    expect(location((await enter(SECRET, "/#b_1")) as Response)).toBe(`${ORIGIN}/#b_1`);
   });
 
   test("the agent's key is not the owner key and does not open the pages", async () => {
