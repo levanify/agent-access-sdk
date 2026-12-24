@@ -5,7 +5,7 @@ import {
   type OAuthTokens,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import {
   AGENT_CALLBACK,
   acceptAsNew,
@@ -173,6 +173,9 @@ test("inviting the same address to the same note again gives a new link, not a s
     owner.share<Added>(to, "POST", { email: "leo@client.example", role: "viewer" });
   const first = await invite();
   wait(15 * 24 * 60);
+  // The library that signs people in has no clock of its own to move.
+  vi.useFakeTimers({ toFake: ["Date"], now: world.ports.clock });
+  onTestFinished(() => void vi.useRealTimers());
   await owner.open("/");
   const second = await invite();
   expect(second.share.principal).toBe(first.share.principal);
@@ -186,7 +189,7 @@ test("inviting the same address to the same note again gives a new link, not a s
 });
 
 test("nothing is shared across organizations, or where the admins do not allow it", async () => {
-  const { world, olive, owner, note, id, wait, access } = await harbour();
+  const { world, olive, owner, note, id, wait, people } = await harbour();
   const other = await organization(olive, "Other");
   const stranger = await join(olive, other, { name: "Sam", email: "sam@example.com" });
   await stranger.page("/");
@@ -209,10 +212,10 @@ test("nothing is shared across organizations, or where the admins do not allow i
     error: { code: "invalid" },
   });
   const shares = (await owner.share<Sharing>(note, "GET")).shares;
-  expect(await access.roleOf({ organization: id, shares }, null)).toBe("viewer");
+  expect(await people.roleOf({ organization: id, shares }, null)).toBe("viewer");
   await olive.submit(`/organizations/${id}/settings`, "rules", {});
   wait(1);
-  expect(await access.roleOf({ organization: id, shares }, null)).toBeNull();
+  expect(await people.roleOf({ organization: id, shares }, null)).toBeNull();
   expect(await owner.share(note, "POST", { principal: "everyone", role: "viewer" })).toMatchObject({
     error: { code: "forbidden" },
   });

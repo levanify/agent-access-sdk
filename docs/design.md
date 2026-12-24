@@ -23,8 +23,7 @@ The difference is settings, not code: `SIGN_UP`, the sign-in providers, and `CRE
 connected, rules, credits.
 
 **Each project knows its items.** Who may open a board stands in the whiteboard's own database, next to
-the board. So opening one needs no second server, a share and its item change in one transaction, and a
-project without Agent Access goes on working with sharing of its own.
+the board. So opening one needs no second server, and a share and its item change in one transaction.
 
 Between them goes one small thing, the **principal**: a text such as `group:grp_x9…` that a project
 stores with a role, and never has to understand. To decide whether somebody may open an item, a project
@@ -49,6 +48,19 @@ Three things follow from it.
   principal, so what was shared with it stays shared.
 - **An address is not a person.** Typing `anna@example.com` finds a colleague, whom an admin let in, or
   makes an invitation. It never finds a stranger who merely claims that address.
+
+## One socket, three plugs
+
+A project asks who somebody is through one interface, `People` in the client, and chooses what stands behind
+it when it starts: Agent Access, an owner key for one person alone, or the app that the project is part of.
+All three give the same thing, an identity with principals, and pass the same tests.
+
+- **The project has one way to decide.** It never asks which kind it runs with, so there is no second path
+  that is tested less and forgets a check.
+- **They say who somebody is, and never what they may open.** Finer rules, such as who edits which column,
+  stay in the project that has columns.
+- **Agent Access does not know the projects.** One more project needs no change here.
+- **Alone means one person.** Passwords, invitations and teams exist once, here, and not in seven projects.
 
 ## How a removal reaches the projects
 
@@ -129,7 +141,7 @@ server died) ends by itself.
 
 | | |
 | --- | --- |
-| `packages/client` | What a project installs: types, sign-in, identity, sharing and its dialog, usage. No dependencies |
+| `packages/client` | What a project installs: types, the three kinds of people, sign-in, sharing and its dialog, usage. No dependencies |
 | `packages/core` | The server: accounts, organizations, credits, OAuth, portal. Web APIs only |
 | `targets/node` | Runs it on Node with SQLite or Postgres |
 | `examples/notes` | A small project that uses all of it |

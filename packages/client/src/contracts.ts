@@ -123,12 +123,23 @@ export interface Reservation {
   available: Credits | null;
 }
 
+/** The people whom a principal lets in at this moment. */
+export interface Members {
+  principal: Principal;
+  /** By name. Empty for `everyone`, an invitation nobody accepted, and whatever is gone. */
+  people: Person[];
+  /** There are more people than an answer holds. */
+  more: boolean;
+}
+
 /** The API for projects. Each is `POST /v1/{name}` with the project's id and secret as Basic auth. */
 export interface Api {
   identity: { input: { person: string }; output: Identity };
   agent: { input: { token: string }; output: AgentIdentity };
   search: { input: { person: string; organization: string; text: string }; output: Listed[] };
   describe: { input: { principals: Principal[] }; output: Listed[] };
+  /** For what needs people and not principals: whom one can mention, or assign something to. */
+  members: { input: { principals: Principal[] }; output: Members[] };
   /** For a public item: its visitor has no identity that would say. */
   rules: { input: { organization: string }; output: Rules };
   invite: {

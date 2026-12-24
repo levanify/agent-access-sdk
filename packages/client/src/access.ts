@@ -38,19 +38,29 @@ export interface Share {
   role: Role;
 }
 
-export interface Access {
+export interface Item {
+  organization: string | null;
+  shares: readonly Share[];
+}
+
+/** Whom something can be shared with. Every kind of `People` has one. */
+export interface Directory {
+  rules(organization: string): Promise<Rules>;
+  call<Name extends "search" | "describe" | "members" | "invite">(
+    operation: Name,
+    input: Api[Name]["input"],
+  ): Promise<Api[Name]["output"]>;
+}
+
+export interface Access extends Directory {
   readonly settings: AccessSettings;
   /** Null when there is no such person any more. `fresh` asks again now. */
   identity(person: string, options?: { fresh?: boolean }): Promise<Identity | null>;
-  rules(organization: string): Promise<Rules>;
   /**
    * What somebody may do with an item, or null for nothing. `identity` is null for a visitor who is
    * not signed in.
    */
-  roleOf(
-    item: { organization: string | null; shares: readonly Share[] },
-    identity: Identity | null,
-  ): Promise<Role | null>;
+  roleOf(item: Item, identity: Identity | null): Promise<Role | null>;
   /** Everything else, asked anew each time. */
   call<Name extends Exclude<Operation, "identity" | "rules">>(
     operation: Name,
@@ -121,16 +131,22 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
     settings: { ...settings, url },
     identity: (person, { fresh = false } = {}) => identities(person, fresh),
     rules: (organization) => rules(organization, false),
-    async roleOf({ organization, shares }, identity) {
-      const role = roleFrom(shares, identity, { sharePublicly: false });
-      const open = roleFrom(shares, identity, { sharePublicly: true });
-      if (role === open || !organization) return open;
-      // The admins of its organization may have closed public items since this one was shared.
-      return (await rules(organization, false)).sharePublicly ? open : role;
-    },
+    roleOf: (item, identity) => roleOf((id) => rules(id, false), item, identity),
     call: ask,
     fetch: send,
   };
+}
+
+export async function roleOf(
+  rules: Directory["rules"],
+  { organization, shares }: Item,
+  identity: Identity | null,
+): Promise<Role | null> {
+  const role = roleFrom(shares, identity, { sharePublicly: false });
+  const open = roleFrom(shares, identity, { sharePublicly: true });
+  if (role === open || !organization) return open;
+  // The admins of its organization may have closed public items since this one was shared.
+  return (await rules(organization)).sharePublicly ? open : role;
 }
 
 /**

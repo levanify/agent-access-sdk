@@ -10,7 +10,13 @@ import { z } from "zod";
 import { readText } from "./auth/request.ts";
 import { agentOf } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
-import { describe, identityOf, rulesOfOrganization, search } from "./directory/identity.ts";
+import {
+  describe,
+  identityOf,
+  membersOf,
+  rulesOfOrganization,
+  search,
+} from "./directory/identity.ts";
 import { inviteToItem } from "./directory/invitations.ts";
 import { personById } from "./directory/people.ts";
 import { authenticate, type Project } from "./directory/projects.ts";
@@ -62,6 +68,13 @@ const OPERATIONS: Record<
       principals: z.array(z.string().max(300).refine(isPrincipal, "Not a principal.")).max(500),
     }),
     (ctx, _, { principals }) => describe(ctx, principals),
+  ),
+  members: operation(
+    "members",
+    z.object({
+      principals: z.array(z.string().max(300).refine(isPrincipal, "Not a principal.")).max(200),
+    }),
+    (ctx, _, { principals }) => membersOf(ctx, principals),
   ),
   rules: operation("rules", z.object({ organization: Id }), (ctx, _, { organization }) =>
     rulesOfOrganization(ctx, organization),

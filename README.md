@@ -45,13 +45,17 @@ credits to Agent Access.
 ## Connect a product
 
 ```ts
-import { connectAccess, createSignIn } from "@agent-access/client";
+import { readPeople } from "@agent-access/client";
 
-const access = connectAccess(settings); // The three values shown when you connect it.
-const signIn = createSignIn({ access, origin: "https://boards.example.com" });
+const people = readPeople(process.env, {
+  project: "boards", // Where Agent Access, or one owner key, decides who comes in.
+  origin: "https://boards.example.com",
+  resource: "https://boards.example.com/mcp",
+  scopes: ["read", "write"],
+});
 
-const who = await signIn.who(request); // { person, organizations, principals }
-const role = await access.roleOf(board, who); // "viewer" | "commenter" | "editor" | "owner" | null
+const who = await people.who(request); // { person, organizations, principals }
+const role = await people.roleOf(board, who); // "viewer" | "commenter" | "editor" | "owner" | null
 ```
 
 ```html

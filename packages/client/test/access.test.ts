@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
-import {
-  connectAccess,
-  type Identity,
-  readAccessSettings,
-  roleFrom,
-  type Share,
-} from "../src/index.ts";
+import { connectAccess, readAccessSettings, roleFrom, type Share } from "../src/access.ts";
+import type { Identity } from "../src/index.ts";
 
 const settings = { url: "https://access.example.com/", id: "project_a", secret: "s" };
 const MINUTE = 60_000;

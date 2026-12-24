@@ -1,12 +1,20 @@
 export {
-  type Access,
   type AccessSettings,
-  connectAccess,
+  type Directory,
+  type Item,
   readAccessSettings,
   roleFrom,
   type Share,
 } from "./access.ts";
-export { type Agents, createAgents } from "./agents.ts";
+export { readPeople } from "./choose.ts";
 export * from "./contracts.ts";
+export { type HostOrganization, type HostPerson, hostApp, signHostPerson } from "./host-app.ts";
+export { justMe } from "./just-me.ts";
+export {
+  agentAccess,
+  type Billing,
+  type Connecting,
+  type People,
+  type ProjectOptions,
+} from "./people.ts";
 export { type Added, answerSharing, type SharedItem, type Sharing } from "./sharing.ts";
-export { createSignIn, type SignIn, type SignInOptions } from "./sign-in.ts";

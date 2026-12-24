@@ -2,7 +2,7 @@
 import {
   AccessError,
   type AgentIdentity,
-  type Agents,
+  type People,
   type Principal,
   type Scope,
 } from "@agent-access/client";
@@ -15,8 +15,8 @@ import {
 import { z } from "zod";
 import type { Notes } from "./app.tsx";
 
-export async function answerAgent(notes: Notes, agents: Agents, request: Request) {
-  const agent = await agents.who(request);
+export async function answerAgent(notes: Notes, people: People, request: Request) {
+  const agent = await people.agent(request);
   if (agent instanceof Response) return agent;
   if (!(await isLegacyRequest(request)))
     return createMcpHandler(() => toolsFor(notes, agent), { legacy: "reject" }).fetch(request);

@@ -3,6 +3,7 @@
  * cookie is signed, and who the person is comes from Agent Access.
  */
 import type { Access } from "./access.ts";
+import { base64url, bytes, createBrowser, fromJson, go, random } from "./browser.ts";
 import { AccessError, type Identity } from "./contracts.ts";
 
 export interface SignInOptions {
@@ -42,55 +43,9 @@ export function createSignIn(options: SignInOptions): SignIn {
   const { access, path = "/access", now = Date.now } = options;
   const { url: issuer, id, secret } = access.settings;
   const origin = new URL(options.origin).origin;
-  const secure = origin.startsWith("https:");
   const callback = `${origin}${path}/callback`;
-  // Projects on one computer share cookies whatever their port is, so each has a name of its own.
-  const cookieName = (kind: string) => `${secure ? "__Host-" : ""}${id}-${kind}`;
-  const key = crypto.subtle.importKey(
-    ...(["raw", bytes(`cookies of ${id}:${secret}`)] as const),
-    ...([{ name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]] as const),
-  );
-  // Reported where it is used.
-  key.catch(() => {});
-
-  /** `kind` is signed too, so that one cookie cannot be passed off as another. */
-  async function seal(kind: string, value: object, lifetime: number): Promise<string> {
-    const body = base64url(bytes(JSON.stringify({ ...value, kind, until: now() + lifetime })));
-    const signature = await crypto.subtle.sign("HMAC", await key, bytes(body));
-    return cookie(kind, `${body}.${base64url(new Uint8Array(signature))}`, lifetime / 1000);
-  }
-  async function open<Value>(kind: string, request: Request): Promise<Value | null> {
-    const name = `${cookieName(kind)}=`;
-    const found = request.headers.get("cookie")?.split(/;\s*/);
-    const [body, signature] =
-      found
-        ?.find((each) => each.startsWith(name))
-        ?.slice(name.length)
-        .split(".") ?? [];
-    const signed = fromBase64url(signature);
-    const text = fromBase64url(body);
-    if (!body || !signed || !text) return null;
-    if (!(await crypto.subtle.verify("HMAC", await key, signed, bytes(body)))) return null;
-    const value = JSON.parse(new TextDecoder().decode(text)) as { kind: string; until: number };
-    return value.kind === kind && value.until > now() ? (value as Value) : null;
-  }
-  const cookie = (kind: string, value: string, seconds: number) =>
-    `${cookieName(kind)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? "; Secure" : ""}`;
-
-  /**
-   * Only a place on this project, whatever the address says. In full, because a path such as
-   * `/.//evil.example` is harmless as part of an address and leads away when it is sent alone.
-   */
-  function ownAddress(to: string | null): string {
-    const url = to?.startsWith("/") && URL.canParse(to, origin) ? new URL(to, origin) : null;
-    if (url?.origin !== origin || url.pathname.startsWith(`${path}/`)) return `${origin}/`;
-    return origin + url.pathname + url.search;
-  }
-  const go = (location: string, cookies: string[]) => {
-    const headers = new Headers({ location, "cache-control": "no-store" });
-    for (const each of cookies) headers.append("set-cookie", each);
-    return new Response(null, { status: 303, headers });
-  };
+  const browser = createBrowser({ origin, path, name: id, secret, now });
+  const { seal, open } = browser;
 
   async function start(url: URL): Promise<Response> {
     const [state, nonce, verifier] = [random(), random(), random()];
@@ -109,7 +64,7 @@ export function createSignIn(options: SignInOptions): SignIn {
       state,
       nonce,
       verifier,
-      to: ownAddress(url.searchParams.get("return")),
+      to: browser.ownAddress(url.searchParams.get("return")),
     };
     return go(`${issuer}/oauth2/authorize?${query}`, [await seal("attempt", attempt, 15 * MINUTE)]);
   }
@@ -117,7 +72,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   async function finish(request: Request, url: URL): Promise<Response> {
     const attempt = await open<Attempt>("attempt", request);
     const code = url.searchParams.get("code");
-    const done = cookie("attempt", "", 0);
+    const done = browser.forget("attempt");
     if (!attempt || url.searchParams.get("state") !== attempt.state) {
       // An old tab, or an address that somebody sent.
       if (await who(request)) return go("/", [done]);
@@ -156,9 +111,8 @@ export function createSignIn(options: SignInOptions): SignIn {
     });
     if (!response.ok) throw failed;
     const { id_token: token } = (await response.json()) as { id_token?: string };
-    const payload = fromBase64url(token?.split(".")[1]);
-    if (!payload) throw failed;
-    const claims = JSON.parse(new TextDecoder().decode(payload)) as Record<string, unknown>;
+    const claims = fromJson(token?.split(".")[1]);
+    if (!claims) throw failed;
     // It came straight from Agent Access, so its signature adds nothing (OpenID Connect 3.1.3.7).
     const right =
       claims.iss === issuer &&
@@ -194,31 +148,11 @@ export function createSignIn(options: SignInOptions): SignIn {
           // Only our own pages: SameSite lets a neighbouring subdomain send our cookie.
           if (request.headers.get("origin") !== origin)
             throw new AccessError("forbidden", "Open the page again and sign out there.");
-          return go("/", [cookie("session", "", 0)]);
+          return go("/", [browser.forget("session")]);
         default:
           return null;
       }
     },
-    ask(request) {
-      const { pathname, search } = new URL(request.url);
-      const to = request.method === "GET" ? pathname + search : "/";
-      return go(`${path}/signin?return=${encodeURIComponent(to)}`, []);
-    },
+    ask: browser.ask,
   };
-}
-
-const bytes = (text: string) => new TextEncoder().encode(text);
-const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
-const base64url = (data: Uint8Array) =>
-  btoa(String.fromCharCode(...data))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-function fromBase64url(text = ""): Uint8Array<ArrayBuffer> | null {
-  try {
-    const binary = atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  } catch {
-    return null;
-  }
 }

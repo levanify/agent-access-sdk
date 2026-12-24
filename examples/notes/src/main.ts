@@ -1,23 +1,18 @@
-import { connectAccess, readAccessSettings } from "@agent-access/client";
+import { readPeople } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
 import { createNotes } from "./app.tsx";
 import { bundleShareElement } from "./share-script.ts";
 import { openStore } from "./store.ts";
 
-const settings = readAccessSettings(process.env);
-if (!settings) {
-  console.error(
-    "Start Agent Access, connect this project there (address http://localhost:8790, sign-in address http://localhost:8790/access/callback, MCP address http://localhost:8790/mcp), and set the three AGENT_ACCESS_ values it shows.",
-  );
-  process.exit(1);
-}
+// With OWNER_KEY it runs alone. To share, connect it in Agent Access: address http://localhost:8790,
+// sign-in address http://localhost:8790/access/callback, MCP address http://localhost:8790/mcp.
 const port = 8790;
-const notes = createNotes({
-  access: connectAccess(settings),
-  store: openStore(process.env.NOTES_FILE ?? "notes.db"),
-  origin: `http://localhost:${port}`,
-  shareScript: await bundleShareElement(),
+const origin = `http://localhost:${port}`;
+const people = readPeople(process.env, {
+  ...{ project: "notes", origin, resource: `${origin}/mcp`, scopes: ["read", "write"] },
 });
+const store = openStore(process.env.NOTES_FILE ?? "notes.db");
+const notes = createNotes({ people, store, origin, shareScript: await bundleShareElement() });
 createHttpServer(notes, { scheme: "http:", trustProxy: false }).listen(port, () => {
-  console.log(`Notes: http://localhost:${port}`);
+  console.log(`Notes: ${origin}`);
 });

@@ -2,7 +2,7 @@
  * The server side of `<agent-share>`. The project says who asks and for which item, and stores the
  * result. This checks everything in between.
  */
-import type { Access, Share } from "./access.ts";
+import type { Directory, Share } from "./access.ts";
 import {
   AccessError,
   type Identity,
@@ -55,13 +55,13 @@ export interface Added {
 
 /** Answers one request about who can open an item. `by` has to be allowed to open it already. */
 export async function answerSharing(
-  access: Access,
+  directory: Directory,
   request: Request,
   by: Identity,
   item: SharedItem,
 ): Promise<Response> {
   try {
-    return Response.json(await run(access, request, by, item), {
+    return Response.json(await run(directory, request, by, item), {
       headers: { "cache-control": "no-store" },
     });
   } catch (error) {
@@ -72,7 +72,7 @@ export async function answerSharing(
 }
 
 async function run(
-  access: Access,
+  directory: Directory,
   request: Request,
   by: Identity,
   item: SharedItem,
@@ -85,8 +85,8 @@ async function run(
     if (text !== null)
       return item.roles.length === 0
         ? []
-        : access.call("search", { person: by.person.id, organization, text });
-    return overview(access, by, item);
+        : directory.call("search", { person: by.person.id, organization, text });
+    return overview(directory, by, item);
   }
 
   if (item.roles.length === 0)
@@ -102,7 +102,9 @@ async function run(
     throw new AccessError("invalid", "Pick the new owner from the list, not by their address.");
   // An address can be that of somebody who is on the list already, so first find out who it is.
   const { listed, url, emailed }: Omit<Invited, "listed"> & { listed: Listed | null } =
-    request.method === "DELETE" ? { listed: null, url: null } : await whom(access, by, item, input);
+    request.method === "DELETE"
+      ? { listed: null, url: null }
+      : await whom(directory, by, item, input);
   const principal = listed?.principal ?? ("principal" in input ? input.principal : null);
   const before = await item.list();
   const now = before.find((share) => share.principal === principal);
@@ -128,13 +130,13 @@ async function run(
 const belongs = (by: Identity, { organization }: SharedItem) =>
   by.organizations.some(({ id }) => id === organization);
 
-async function overview(access: Access, by: Identity, item: SharedItem): Promise<Sharing> {
+async function overview(directory: Directory, by: Identity, item: SharedItem): Promise<Sharing> {
   // Whoever is from elsewhere can open the item, and does not learn who else can.
   const inside = belongs(by, item);
   const shares = inside ? await item.list() : [];
   const [listed, rules] = await Promise.all([
-    access.call("describe", { principals: shares.map((share) => share.principal) }),
-    access.rules(item.organization),
+    directory.call("describe", { principals: shares.map((share) => share.principal) }),
+    directory.rules(item.organization),
   ]);
   const roles = new Map(shares.map((share) => [share.principal, share.role]));
   const mine = by.organizations.find(({ id }) => id === item.organization);
@@ -168,23 +170,23 @@ async function readChange(request: Request, item: SharedItem): Promise<Change> {
 
 /** Only who belongs to the item's organization, or was invited by it from outside. */
 async function whom(
-  access: Access,
+  directory: Directory,
   by: Identity,
   item: SharedItem,
   input: Change,
 ): Promise<Invited> {
   const { organization } = item;
   if ("email" in input)
-    return access.call("invite", {
+    return directory.call("invite", {
       ...{ person: by.person.id, organization, email: input.email },
       ...{ about: item.name, returnTo: item.url },
     });
   const { principal } = input;
   if (principal === "everyone" && item.publicly === false)
     throw new AccessError("forbidden", "This can only be shared with people who sign in.");
-  const [listed] = await access.call("describe", { principals: [principal] });
+  const [listed] = await directory.call("describe", { principals: [principal] });
   if (!listed) throw new AccessError("not_found", "They are no longer here. Search again.");
-  const rules = await access.rules(organization);
+  const rules = await directory.rules(organization);
   if (principal === "everyone" ? !rules.sharePublicly : listed.organization !== organization)
     throw new AccessError(
       "forbidden",
