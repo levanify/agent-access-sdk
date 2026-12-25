@@ -13,7 +13,7 @@ export const ORIGIN = "https://notes.example.com";
 export async function start(options: Parameters<typeof World.start>[0] = {}) {
   const world = await World.start(options);
   const olive = await world.operator();
-  const project = await world.project(olive, "Notes");
+  const project = await world.project("Notes");
   let reachable = true;
   const people = agentAccess({
     ...{ origin: ORIGIN, resource: `${ORIGIN}/mcp`, scopes: ["read", "write"] },

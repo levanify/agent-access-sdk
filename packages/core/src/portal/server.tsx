@@ -3,9 +3,9 @@ import { AccessError } from "@agent-access/client";
 import { addCredits, setUnlimited } from "../directory/credits.ts";
 import { everyOrganization } from "../directory/organizations.ts";
 import { createSignInLink, everyPerson, removePerson } from "../directory/people.ts";
-import { connectProject, disconnectProject, projects } from "../directory/projects.ts";
+import { disconnectProject, projects } from "../directory/projects.ts";
 import { newId } from "../ids.ts";
-import { Field, organizationPath, Permission } from "./layout.tsx";
+import { Copy, Field, organizationPath } from "./layout.tsx";
 import {
   Act,
   amount,
@@ -220,40 +220,15 @@ export const serverProjects: PortalPage = {
           )}
           <section aria-labelledby="connect">
             <h2 id="connect">Connect a project</h2>
-            <form method="post" class="stack">
-              <Field label="Name" name="name" maxlength={60} required />
-              <Field
-                label="Address"
-                name="url"
-                type="url"
-                placeholder="https://boards.example.com"
-                required
-              />
-              <Field
-                label="Sign-in address"
-                name="callback"
-                type="url"
-                placeholder="https://boards.example.com/access/callback"
-                required
-                hint="Where it takes people back to. Its documentation says which."
-              />
-              <Field
-                label="MCP address"
-                name="resource"
-                type="url"
-                placeholder="https://boards.example.com/mcp"
-                hint="Leave it empty if agents cannot use it."
-              />
-              <fieldset>
-                <legend>Agents may be allowed to</legend>
-                {(["read", "write", "publish"] as const).map((scope) => (
-                  <Permission scope={scope} checked={scope !== "publish"} />
-                ))}
-              </fieldset>
-              <button type="submit" name="do" value="connect" class="main">
-                Connect
-              </button>
-            </form>
+            <p>
+              In a terminal, where you have Agent Access. The command asks for the owner key, and
+              says what to set in the project.
+            </p>
+            <Copy
+              text={`pnpm agent-access connect --server ${visit.ctx.config.appOrigin}`}
+              label="the command"
+            />
+            <p>It can also change a project, and replace a secret that was lost.</p>
           </section>
         </>
       ),
@@ -262,33 +237,8 @@ export const serverProjects: PortalPage = {
   async act(visit, action, form) {
     requireOperator(visit);
     const { ctx, person } = visit;
-    if (action === "disconnect") {
-      await disconnectProject(ctx, person, form.get("project") ?? "");
-      return done(visit, "removed");
-    }
-    const text = (name: string) => form.get(name) ?? "";
-    const { id, secret } = await connectProject(ctx, person, {
-      name: text("name"),
-      url: text("url"),
-      callback: text("callback"),
-      resource: text("resource"),
-      scopes: form.getAll("scope"),
-    });
-    return once(visit, {
-      title: "Project connected",
-      place: "server/projects",
-      copies: [
-        [
-          "Settings",
-          `AGENT_ACCESS_URL=${ctx.config.appOrigin}\nAGENT_ACCESS_ID=${id}\nAGENT_ACCESS_SECRET=${secret}`,
-        ],
-      ],
-      children: (
-        <p>
-          Put these in the project's settings now, because the secret is not shown again. A project
-          that only knows OpenID Connect uses them as issuer, client ID and client secret.
-        </p>
-      ),
-    });
+    if (action !== "disconnect") throw new AccessError("invalid", "This page cannot do that.");
+    await disconnectProject(ctx, person, form.get("project") ?? "");
+    return done(visit, "removed");
   },
 };

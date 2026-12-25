@@ -14,7 +14,8 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
-    "dev": "pnpm --filter @agent-access/node dev"
+    "dev": "pnpm --filter @agent-access/node dev",
+    "agent-access": "node --disable-warning=ExperimentalWarning packages/cli/src/main.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

@@ -1,0 +1,132 @@
+/** The API for whoever runs this server: `POST /v1/operator/{operation}`, with the owner key as Bearer. */
+import {
+  AccessError,
+  type OperatorApi,
+  type OperatorOperation,
+  SCOPES,
+} from "@agent-access/client";
+import { z } from "zod";
+import { inviteMember } from "./directory/invitations.ts";
+import { createOrganization, everyOrganization } from "./directory/organizations.ts";
+import {
+  type Account,
+  GUESSES,
+  operatorId,
+  operatorOf,
+  tooMany,
+  usedUp,
+} from "./directory/people.ts";
+import {
+  connectProject,
+  disconnectProject,
+  projectsInFull,
+  replaceSecret,
+  updateProject,
+} from "./directory/projects.ts";
+import { answer, refuse } from "./http/answer.ts";
+import { sameText } from "./ids.ts";
+import type { Context } from "./ports.ts";
+
+export const OPERATOR_PATH = "/v1/operator/";
+
+const Id = z.string().min(1).max(100);
+const Address = z.string().max(2_000);
+const Project = z.object({
+  name: z.string().max(300),
+  url: Address,
+  callback: Address,
+  resource: Address.nullable(),
+  scopes: z.array(z.enum(SCOPES)),
+});
+
+const operation = <Name extends OperatorOperation>(
+  _name: Name,
+  input: z.ZodType<OperatorApi[Name]["input"]>,
+  run: (ctx: Context, given: OperatorApi[Name]["input"]) => Promise<OperatorApi[Name]["output"]>,
+) => ({ run: (ctx: Context, body: unknown) => run(ctx, input.parse(body)) });
+
+/** What is done here is done by a person, whose name others see. */
+async function operator(ctx: Context): Promise<Account> {
+  const person = await operatorOf(ctx);
+  if (!person)
+    throw new AccessError(
+      "conflict",
+      `Nobody runs this server yet. Sign in at ${ctx.config.appOrigin} with the owner key first.`,
+    );
+  return person;
+}
+
+const OPERATIONS: Record<
+  OperatorOperation,
+  { run: (ctx: Context, body: unknown) => Promise<unknown> }
+> = {
+  server: operation("server", z.object({}), async (ctx) => {
+    const [person, organizations, projects] = await Promise.all([
+      operatorOf(ctx),
+      everyOrganization(ctx),
+      projectsInFull(ctx),
+    ]);
+    return {
+      url: ctx.config.appOrigin,
+      operator: person && { name: person.name, email: person.email },
+      organizations: organizations.map(({ id, name }) => ({ id, name })),
+      projects,
+    };
+  }),
+  begin: operation(
+    "begin",
+    z.object({ name: z.string().max(300), email: z.string().max(300) }),
+    async (ctx, given) => {
+      await operatorId(ctx, given);
+      const { name, email } = await operator(ctx);
+      return { name, email };
+    },
+  ),
+  organization: operation(
+    "organization",
+    z.object({ name: z.string().max(300) }),
+    async (ctx, { name }) => ({ id: await createOrganization(ctx, await operator(ctx), name) }),
+  ),
+  invite: operation(
+    "invite",
+    z.object({
+      organization: Id,
+      email: z.string().max(300),
+      role: z.enum(["admin", "member"]),
+    }),
+    async (ctx, { organization, ...person }) =>
+      inviteMember(ctx, await operator(ctx), organization, person),
+  ),
+  connect: operation("connect", Project, async (ctx, project) =>
+    connectProject(ctx, await operator(ctx), project),
+  ),
+  update: operation("update", Project.extend({ id: Id }), async (ctx, { id, ...project }) => {
+    await updateProject(ctx, await operator(ctx), id, project);
+    return {};
+  }),
+  secret: operation("secret", z.object({ id: Id }), async (ctx, { id }) => ({
+    secret: await replaceSecret(ctx, await operator(ctx), id),
+  })),
+  disconnect: operation("disconnect", z.object({ id: Id }), async (ctx, { id }) => {
+    await disconnectProject(ctx, await operator(ctx), id);
+    return {};
+  }),
+};
+
+export async function operatorApi(ctx: Context, request: Request): Promise<Response> {
+  const name = new URL(request.url).pathname.slice(OPERATOR_PATH.length);
+  if (!Object.hasOwn(OPERATIONS, name))
+    return refuse("not_found", "There is no such address.", 404);
+  if (request.method !== "POST") return refuse("invalid", "Use POST.", 405, { Allow: "POST" });
+  // Counted with the guesses on the sign-in page. Only wrong keys count, because one setup asks often.
+  if (await usedUp(ctx, "sign-in", request, GUESSES))
+    return refuse("too_many", "Too many tries. Wait 15 minutes, then try again.", 429);
+  const key = /^Bearer +(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
+  if (!(await sameText(key, ctx.config.ownerKey))) {
+    await tooMany(ctx, "sign-in", request, GUESSES);
+    return refuse("unauthorized", "That is not the owner key.", 401, {
+      "WWW-Authenticate": 'Bearer realm="agent-access"',
+    });
+  }
+  return answer(request, (body) => OPERATIONS[name as OperatorOperation].run(ctx, body));
+}

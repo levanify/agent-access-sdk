@@ -35,6 +35,32 @@ Without a provider, invited people choose a password. With one, passwords are of
 The first person who signs in with the owner key gives their name and address, and becomes the
 **operator**: they connect products, add credits, and see all organizations.
 
+## Connect products
+
+```bash
+pnpm agent-access connect --server https://access.example.com
+```
+
+asks for the owner key, which product it is and where people open it, and shows the three settings that the product
+needs. In the container the same command is there already, and knows the server and its key:
+
+```bash
+docker compose exec server agent-access connect tables --url https://tables.example.com
+```
+
+| | |
+| --- | --- |
+| `agent-access list` | What is connected |
+| `agent-access update tables --url https://new.example.com` | Another address, name, or what agents may do |
+| `agent-access new-secret tables --out tables.env` | When a secret was lost, or somebody saw it. The old one stops at once |
+| `agent-access disconnect tables` | Nobody can sign in to it any more. The page *Projects* can do this too |
+
+For scripts, set `AGENT_ACCESS_OWNER_KEY`. It is never an argument, because others on the computer can see those. The
+key is sent only over `https://`, or to this computer.
+
+Whoever has the owner key can do all of this from anywhere that reaches the server. After 20 wrong keys from one
+network, it answers nobody there for 15 minutes.
+
 ## Google
 
 In [Google Cloud](https://console.cloud.google.com/auth/clients) create an OAuth client of the type *Web

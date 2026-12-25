@@ -55,7 +55,7 @@ describe.runIf(browser)("the share dialog", () => {
     await join(olive, organizationId, { name: "<b>Raj</b>", email: "raj@harbour.example" });
     await olive.submit(`/organizations/${organizationId}/groups`, "create", { name: "Design" });
     origin = `http://localhost:${notesPort}`;
-    const project = await world.project(olive, "Notes", ["read"], origin);
+    const project = await world.project("Notes", ["read"], origin);
     const people = agentAccess({
       ...{ origin, resource: `${origin}/mcp`, scopes: ["read"] },
       settings: { url: world.config.appOrigin, id: project.id, secret: project.secret },

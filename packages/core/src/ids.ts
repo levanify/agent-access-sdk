@@ -21,5 +21,13 @@ export async function hashToken(token: string): Promise<string> {
   );
 }
 
+/** Compares hashes byte by byte to the end, so the time taken says nothing about the key. */
+export async function sameText(given: string, wanted: string): Promise<boolean> {
+  const [a, b] = await Promise.all([hashToken(given), hashToken(wanted)]);
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");

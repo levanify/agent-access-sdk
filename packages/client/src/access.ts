@@ -16,7 +16,7 @@ import {
 export interface AccessSettings {
   /** Address of Agent Access, such as https://access.example.com. */
   url: string;
-  /** From its page "Projects", when this project was connected. */
+  /** From the command `agent-access connect`. */
   id: string;
   secret: string;
 }

@@ -41,7 +41,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       world = await World.start({}, harness.db);
       olive = await world.operator();
       acme = await organization(olive);
-      boards = await world.project(olive);
+      boards = await world.project();
       mia = await join(olive, acme, { name: "Mia Member", email: "mia@example.com" });
       miaId = await idOf(mia, boards);
     }, 60_000);
@@ -90,7 +90,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         principals: [`member:${acme}:${id}`, `organization:${acme}`, `group:${group}`],
       });
 
-      const chat = await world.project(olive, "Chat");
+      const chat = await world.project("Chat");
       const asked = { person: id, resource: boards.resource };
       await expect(world.call(chat, "pass", asked)).rejects.toThrow("forbidden");
       const page = new URLSearchParams({ project: chat.id, resource: boards.resource });

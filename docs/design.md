@@ -130,6 +130,10 @@ server died) ends by itself.
 
 - **Connected projects are trusted.** They hold a secret and may ask about any person. Only the operator
   connects one.
+- **The owner key opens the API for the operator.** The command `agent-access` sends it as a Bearer token, never as
+  a cookie, so no page elsewhere can use it. Wrong keys count as guesses on the sign-in page do. It can connect
+  projects, and make organizations and invitations. It cannot act as a person, so what somebody allows an agent
+  stays their own answer.
 - **Pages of a project are not.** The browser never gets that secret. The share dialog talks to its own
   project, which checks that this person may share this item.
 - **An organization's admin has no power outside it.** They cannot confirm addresses, see other
