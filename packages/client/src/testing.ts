@@ -47,6 +47,8 @@ export interface Pretend extends People {
   project(name: string, resource: string, scopes?: readonly Scope[]): void;
   /** What happens when somebody allows this project to work in another. */
   letIn(person: string, resource: string, organization?: string | null): void;
+  /** What happens when they take that back. */
+  takeBack(person: string, resource: string): void;
   /** Agent Access cannot be reached while this is true. */
   away: boolean;
 }
@@ -292,6 +294,7 @@ export function pretendPeople(options: ProjectOptions): Pretend {
       const scopes = others.find((each) => each.resource === resource)?.scopes ?? [];
       letIn.set(place(person, resource), { organization, scopes });
     },
+    takeBack: (person, resource) => void letIn.delete(place(person, resource)),
     disallow: (token) => void agents.delete(token),
 
     handle: (request) =>
