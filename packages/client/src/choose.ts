@@ -1,5 +1,5 @@
 /** The one place where a project decides who its people are. */
-import { readAccessSettings } from "./access.ts";
+import { type Reaching, readAccessSettings } from "./access.ts";
 import { hostApp } from "./host-app.ts";
 import { justMe } from "./just-me.ts";
 import { agentAccess, type People, type ProjectOptions } from "./people.ts";
@@ -15,7 +15,7 @@ import { agentAccess, type People, type ProjectOptions } from "./people.ts";
  */
 export function readPeople(
   env: Record<string, string | undefined>,
-  options: ProjectOptions & { project: string; fetch?: typeof fetch },
+  options: ProjectOptions & Reaching & { project: string },
 ): People {
   const settings = readAccessSettings(env);
   const { HOST_APP_SECRET: secret, HOST_APP_URL: signInUrl, OWNER_KEY: ownerKey } = env;

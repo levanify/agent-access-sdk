@@ -236,6 +236,8 @@ ends its passes at once. The other project needs no change: your project is one 
 
 ## Without Agent Access
 
+On Cloudflare Workers, also give `readPeople` the `waitUntil` of `cloudflare:workers`. Requests share the questions that they ask Agent Access, and a Worker would drop one with the request that began it.
+
 `readPeople` gives one of three kinds of `People`, and your product does not have to know which:
 
 | Settings | Who comes in |

@@ -3,7 +3,13 @@
  * the same questions whichever it is. None of them knows the project's items: they say who somebody is
  * and what they belong to, and the project decides what that person may open.
  */
-import { type AccessSettings, connectAccess, type Directory, type Item } from "./access.ts";
+import {
+  type AccessSettings,
+  connectAccess,
+  type Directory,
+  type Item,
+  type Reaching,
+} from "./access.ts";
 import { createAgents } from "./agents.ts";
 import { escaped, page } from "./browser.ts";
 import {
@@ -87,10 +93,10 @@ export interface ProjectOptions {
 
 /** People, organizations and agents as Agent Access knows them. */
 export function agentAccess(
-  options: ProjectOptions & { settings: AccessSettings; fetch?: typeof fetch },
+  options: ProjectOptions & Reaching & { settings: AccessSettings },
 ): People {
-  const { resource, scopes, now } = options;
-  const access = connectAccess(options.settings, { now, fetch: options.fetch });
+  const { resource, scopes, now, waitUntil } = options;
+  const access = connectAccess(options.settings, { now, fetch: options.fetch, waitUntil });
   const signIn = createSignIn({ access, origin: options.origin, path: options.path, now });
   const agents = createAgents({ access, resource, scopes });
   return {

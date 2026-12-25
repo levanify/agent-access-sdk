@@ -44,6 +44,19 @@ test("asks once for everybody who wants to know at the same time, and again afte
   expect((await access.identity("usr_1", { fresh: true }))?.person.name).toBe("Mia Three");
 });
 
+test("tells a host that drops unfinished work to finish each question, also one that fails", async () => {
+  const kept: Promise<unknown>[] = [];
+  const answers = [Response.json(mia()), new Response("", { status: 500 })];
+  const access = connectAccess(settings, {
+    fetch: async () => answers.shift() ?? Response.error(),
+    waitUntil: (promise) => void kept.push(promise),
+  });
+  await Promise.all([access.identity("usr_1"), access.identity("usr_1")]);
+  expect(kept).toHaveLength(1);
+  await expect(access.identity("usr_2")).rejects.toThrow("cannot be reached");
+  expect(await Promise.all(kept)).toHaveLength(2);
+});
+
 test("an answer from before a fresh one does not replace it", async () => {
   const { world, access } = start();
   let finish = (_: Response) => {};

@@ -2,6 +2,7 @@ export {
   type AccessSettings,
   type Directory,
   type Item,
+  type Reaching,
   readAccessSettings,
   roleFrom,
   type Share,

@@ -81,14 +81,24 @@ const USABLE = 10 * 60 * SECOND;
 const PAUSE = 5 * SECOND;
 const MOST_REMEMBERED = 10_000;
 
-interface Options {
+/** How it reaches Agent Access. */
+export interface Reaching {
   fetch?: typeof fetch;
+  /**
+   * For hosts that drop what a request began when it ends, such as Cloudflare Workers: give the
+   * `waitUntil` of `cloudflare:workers`. One question answers all requests that ask it at that moment,
+   * so without this they could wait for one that was dropped.
+   */
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+interface Options extends Reaching {
   now?: () => number;
 }
 
 export function connectAccess(settings: AccessSettings, options: Options = {}): Access {
   const url = settings.url.replace(/\/+$/, "");
-  const now = options.now ?? Date.now;
+  const { now = Date.now, waitUntil } = options;
+  const keeping = { now, waitUntil };
   const authorization = `Basic ${btoa(`${settings.id}:${settings.secret}`)}`;
 
   async function send(path: string, init: RequestInit): Promise<Response> {
@@ -120,7 +130,7 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
     throw new AccessError(code as ErrorCode, message ?? "");
   }
 
-  const identities = remember(now, async (person) => {
+  const identities = remember(keeping, async (person) => {
     try {
       return await ask("identity", { person });
     } catch (error) {
@@ -128,11 +138,11 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
       throw error;
     }
   });
-  const passes = remember(now, (key) => {
+  const passes = remember(keeping, (key) => {
     const [person = "", resource = ""] = JSON.parse(key) as string[];
     return ask("pass", { person, resource });
   });
-  const rules = remember(now, (organization) => ask("rules", { organization }));
+  const rules = remember(keeping, (organization) => ask("rules", { organization }));
 
   return {
     settings: { ...settings, url },
@@ -189,7 +199,10 @@ const unreachable = (cause: unknown) =>
   });
 
 /** Keeps answers for a minute, and asks once for everybody who wants the same one meanwhile. */
-function remember<Value>(now: () => number, load: (key: string) => Promise<Value>) {
+function remember<Value>(
+  { now, waitUntil }: { now: () => number; waitUntil: Reaching["waitUntil"] },
+  load: (key: string) => Promise<Value>,
+) {
   interface Known {
     value: Value;
     at: number;
@@ -235,6 +248,7 @@ function remember<Value>(now: () => number, load: (key: string) => Promise<Value
       if (running.get(key) === promise) running.delete(key);
     });
     running.set(key, promise);
+    waitUntil?.(promise.catch(() => {}));
     return promise;
   };
 }
