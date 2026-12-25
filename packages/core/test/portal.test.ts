@@ -5,7 +5,7 @@ async function start(options: Parameters<typeof World.start>[0] = {}) {
   const world = await World.start(options);
   const olive = await world.operator();
   const id = await organization(olive, "Harbour");
-  const boards = await world.project(olive);
+  const boards = await world.project();
   const mia = await join(olive, id, { name: "Mia Tan", email: "mia@example.com" });
   return { world, olive, id, boards, mia, at: (page: string) => `/organizations/${id}/${page}` };
 }
@@ -154,4 +154,17 @@ test("removing a person from the server removes all of them", async () => {
   // The address is free again, for a new person who gets nothing of the old one.
   const again = await join(olive, id, { name: "Mia Two", email: "mia@example.com" });
   expect(await idOf(again, boards)).not.toBe(person);
+});
+
+test("the operator sees what is connected, and is told how to connect more", async () => {
+  const { olive, boards } = await start();
+  const page = await olive.page("/server/projects");
+  expect(page).toContain(boards.resource);
+  expect(page).toContain("agent-access connect --server http://localhost:8788");
+  const form = {
+    ...{ do: "connect", name: "Eve", url: "https://eve.example" },
+    callback: "https://eve.example/cb",
+  };
+  expect((await olive.post("/server/projects", form)).status).toBe(400);
+  expect(await olive.page("/server/projects")).not.toContain("eve.example");
 });

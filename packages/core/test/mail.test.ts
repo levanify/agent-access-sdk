@@ -25,7 +25,7 @@ test("an invitation is emailed, and its link is still shown", async () => {
 
 test("whoever shares an item hears whether an email went out, and names cannot carry links", async () => {
   const { world, olive, id } = await start();
-  const boards = await world.project(olive);
+  const boards = await world.project();
   const share = (about: string, email = "leo@client.example") =>
     world.call(boards, "invite", {
       ...{ person: olive.id, organization: id, email, about },
@@ -51,7 +51,7 @@ test("whoever shares an item hears whether an email went out, and names cannot c
 
 test("a mail server that never answers does not keep the link from whoever shares", async () => {
   const { world, olive, id } = await start();
-  const boards = await world.project(olive);
+  const boards = await world.project();
   await idOf(olive, boards);
   world.ports.mail = () => new Promise(() => {});
   const began = Date.now();

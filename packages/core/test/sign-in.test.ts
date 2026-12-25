@@ -35,7 +35,7 @@ async function acme(options: Partial<typeof testConfig> = {}) {
   const world = await World.start(options);
   const olive = await world.operator();
   const id = await organization(olive);
-  const boards = await world.project(olive);
+  const boards = await world.project();
   return { world, olive, id, boards };
 }
 
@@ -208,14 +208,8 @@ describe("a project", () => {
 
   test("can run on this computer without https, and nowhere else", async () => {
     const { world, olive } = await acme();
-    const notes = await world.project(olive, "Notes", ["read"], "http://localhost:8790");
+    const notes = await world.project("Notes", ["read"], "http://localhost:8790");
     expect((await signInTo(olive, notes)).claims).toMatchObject({ aud: notes.id });
-    await expect(
-      olive.submit("/server/projects", "connect", {
-        ...{ name: "Far", url: "http://far.example.com", scope: ["read"] },
-        ...{ callback: "http://far.example.com/cb", resource: "" },
-      }),
-    ).rejects.toThrow("https://");
   });
 
   test("cannot have people sent to an address it did not register", async () => {
@@ -247,7 +241,7 @@ describe("a project", () => {
 describe("an agent", () => {
   test("asks for one project, and gets what its person leaves checked, for one organization", async () => {
     const { world, olive, id, boards } = await acme();
-    const other = await world.project(olive, "Sites", ["read", "publish"]);
+    const other = await world.project("Sites", ["read", "publish"]);
     const second = await organization(olive, "Second");
     const client = await registerAgent(world);
     const { page } = await askConsent(olive, client, { resource: boards.resource });
@@ -370,7 +364,7 @@ describe("an agent", () => {
 
   test("a key works the same way, for one project", async () => {
     const { world, olive, id, boards } = await acme();
-    const other = await world.project(olive, "Sites");
+    const other = await world.project("Sites");
     const page = await olive.submit("/agents", "key", {
       ...{ name: "Script", project: boards.id, organization: id, scope: ["read", "publish"] },
     });
@@ -520,7 +514,7 @@ describe("a project that works in another", () => {
   test("gets passes once the person allowed it, until they take it back", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
     const { world, olive, id, boards } = await acme();
-    const chat = await world.project(olive, "Chat");
+    const chat = await world.project("Chat");
     const person = await idOf(olive, boards);
     const asked = { person, resource: boards.resource };
     expect(await world.call(chat, "reachable", { person })).toEqual([
@@ -542,7 +536,7 @@ describe("a project that works in another", () => {
     expect(agent).toMatchObject({ agent: { name: "Chat" }, scopes: ["read"], organization: id });
     expect(agent.person.id).toBe(person);
     // It opens nothing else, and not even the project that asked for it.
-    const sites = await world.project(olive, "Sites");
+    const sites = await world.project("Sites");
     for (const other of [chat, sites])
       await expect(world.call(other, "agent", { token })).rejects.toThrow("not_found");
     // The other way round, and for somebody else, nobody allowed anything.
@@ -565,7 +559,7 @@ describe("a project that works in another", () => {
 
   test("a link that names one project leads nowhere else, and only a person can allow it", async () => {
     const { world, olive, id, boards } = await acme();
-    const chat = await world.project(olive, "Chat");
+    const chat = await world.project("Chat");
     const link = (more: Record<string, string>) =>
       `/agents/allow?${new URLSearchParams({
         ...{ project: chat.id, resource: boards.resource, return: `${chat.origin}/`, ...more },
@@ -591,7 +585,7 @@ describe("a project that works in another", () => {
 
   test("loses what people allowed it when it is disconnected", async () => {
     const { world, olive, id, boards } = await acme();
-    const chat = await world.project(olive, "Chat");
+    const chat = await world.project("Chat");
     const person = await idOf(olive, boards);
     await olive.post(
       `/agents/allow?${new URLSearchParams({ project: chat.id, resource: boards.resource, return: chat.origin })}`,

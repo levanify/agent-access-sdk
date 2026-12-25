@@ -24,7 +24,7 @@ async function acme(options: Partial<typeof testConfig> = {}, db?: Sql) {
   const world = await World.start(options, db);
   const olive = await world.operator();
   const id = await organization(olive);
-  const boards = await world.project(olive);
+  const boards = await world.project();
   return { world, olive, id, boards };
 }
 const company: Provider = {
@@ -293,7 +293,7 @@ test("two links for a new password made at once leave one that works", async () 
   const world = await World.start();
   const olive = await world.operator();
   const id = await organization(olive);
-  const boards = await world.project(olive);
+  const boards = await world.project();
   const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
   const person = await idOf(mia, boards);
   const links = await Promise.all(

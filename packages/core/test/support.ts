@@ -104,21 +104,20 @@ export class World {
     return browser;
   }
 
-  /** Registers a project the way the operator does it. */
+  /** Registers a project the way the command `agent-access` does it. Somebody has to run the server. */
   async project(
-    operator: Browser,
     name = "Boards",
     scopes = ["read", "write"],
     origin = `https://${name.toLowerCase()}.example.com`,
   ): Promise<Project> {
     const callback = `${origin}/access/callback`;
     const resource = `${origin}/mcp`;
-    const page = await operator.submit("/server/projects", "connect", {
-      ...{ name, url: origin, callback, resource },
-      scope: scopes,
+    const response = await this.fetch("/v1/operator/connect", {
+      method: "POST",
+      headers: { authorization: `Bearer ${OWNER_KEY}` },
+      body: JSON.stringify({ name, url: origin, callback, resource, scopes }),
     });
-    const [, id = "", secret = ""] =
-      /AGENT_ACCESS_ID=(\S+)\s+AGENT_ACCESS_SECRET=(\w+)/.exec(page) ?? [];
+    const { id, secret } = (await response.json()) as { id: string; secret: string };
     return { id, secret, origin, callback, resource };
   }
 

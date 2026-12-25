@@ -57,7 +57,7 @@ const kinds: Record<string, () => Promise<Start>> = {
     const world = await World.start();
     const olive = await world.operator();
     const acme = await organization(olive);
-    const boards = await world.project(olive);
+    const boards = await world.project();
     const mia = await join(olive, acme, { name: "Mia", email: "mia@example.com" });
     const { access_token: token } = await connectAgent(mia, boards, acme);
     const people = agentAccess({
