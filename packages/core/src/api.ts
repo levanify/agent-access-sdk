@@ -1,13 +1,6 @@
 /** The API for projects: `POST /v1/{operation}`, with the project's id and secret as Basic auth. */
-import {
-  AccessError,
-  type Api,
-  type ErrorCode,
-  type Operation,
-  type Principal,
-} from "@agent-access/client";
+import { AccessError, type Api, type Operation, type Principal } from "@agent-access/client";
 import { z } from "zod";
-import { readText } from "./auth/request.ts";
 import { agentOf, passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
 import {
@@ -20,7 +13,8 @@ import {
 import { inviteToItem } from "./directory/invitations.ts";
 import { personById } from "./directory/people.ts";
 import { authenticate, type Project } from "./directory/projects.ts";
-import { json } from "./http/respond.ts";
+import { answer, refuse } from "./http/answer.ts";
+import { OPERATOR_PATH, operatorApi } from "./operator.ts";
 import type { Context } from "./ports.ts";
 
 const Id = z.string().min(1).max(100);
@@ -124,11 +118,10 @@ const OPERATIONS: Record<
   settle: operation("settle", z.object({ id: Id, credits: z.number() }), settle),
 };
 
-const refuse = (code: ErrorCode, message: string, status: number, headers = {}) =>
-  json({ error: { code, message } }, status, headers);
-
 export async function api(ctx: Context, request: Request): Promise<Response> {
-  const name = new URL(request.url).pathname.slice("/v1/".length);
+  const { pathname } = new URL(request.url);
+  if (pathname.startsWith(OPERATOR_PATH)) return operatorApi(ctx, request);
+  const name = pathname.slice("/v1/".length);
   if (!Object.hasOwn(OPERATIONS, name))
     return refuse("not_found", "There is no such address.", 404);
   if (request.method !== "POST") return refuse("invalid", "Use POST.", 405, { Allow: "POST" });
@@ -137,16 +130,5 @@ export async function api(ctx: Context, request: Request): Promise<Response> {
     return refuse("unauthorized", "Send the project's id and secret as Basic auth.", 401, {
       "WWW-Authenticate": 'Basic realm="agent-access"',
     });
-  try {
-    const body: unknown = JSON.parse(await readText(request));
-    return json(await OPERATIONS[name as Operation].run(ctx, project, body));
-  } catch (error) {
-    if (error instanceof AccessError) return refuse(error.code, error.message, error.status);
-    if (error instanceof SyntaxError) return refuse("invalid", "The body must be JSON.", 400);
-    if (error instanceof z.ZodError) {
-      const [issue] = error.issues;
-      return refuse("invalid", `${issue?.path.join(".") || "The body"}: ${issue?.message}`, 400);
-    }
-    throw error;
-  }
+  return answer(request, (body) => OPERATIONS[name as Operation].run(ctx, project, body));
 }

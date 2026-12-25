@@ -6,14 +6,17 @@ FROM base AS build
 WORKDIR /app
 RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile --filter agent-access-sdk --filter "@agent-access/node..." \
- && pnpm --filter @agent-access/node build
+RUN pnpm install --frozen-lockfile --filter agent-access-sdk --filter "@agent-access/node..." --filter "@agent-access/cli..." \
+ && pnpm --filter @agent-access/node --filter @agent-access/cli build
 
 FROM base
 ENV NODE_ENV=production \
     DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/targets/node/dist/main.js main.mjs
+# To connect products: docker exec -it <container> agent-access connect
+COPY --from=build --chmod=755 /app/packages/cli/dist/main.js agent-access.mjs
+RUN ln -s /app/agent-access.mjs /usr/local/bin/agent-access
 # Only this folder is written to, and only with SQLite. The rest can be read-only.
 RUN mkdir /data && chown node:node /data
 USER node

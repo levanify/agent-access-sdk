@@ -38,9 +38,15 @@ Every product of Agent Kit is connected in the same way:
 
 1. Start Agent Access as above, and sign in with the owner key. Give your name and email address. You now run this
    server.
-2. Open **Projects**, and fill in **Connect a project** with the addresses below.
+2. In a second terminal, connect the product. It asks which one and where it runs, and for the owner key:
+
+   ```bash
+   pnpm agent-access connect
+   ```
+
 3. It shows `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Set them in the product, and start it
-   again. Set no `OWNER_KEY` and no `HOST_APP_…` there.
+   again. Set no `OWNER_KEY` and no `HOST_APP_…` there. With `--out tables.env` it writes them to a file
+   for you.
 4. Make an organization here and invite people to it. In the product, they sign in with their account here.
 
 | Product | Address on your own computer | MCP address | Agents may | |
@@ -53,8 +59,11 @@ Every product of Agent Kit is connected in the same way:
 | Agent Memory | `http://127.0.0.1:7490` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-memory-sdk#set-up-agent-access) |
 | Agent Harness | `http://localhost:4710` | `/v1` | read, write | [Steps](https://github.com/levanify/agent-harness-sdk#set-up-agent-access) |
 
-The sign-in address is always the address with `/access/callback`. Write the MCP address in full, such as
-`http://localhost:4400/mcp`. On a server, use the `https://` address of the product.
+The command knows these. On a server, give it the `https://` address of the product. `pnpm agent-access` alone shows
+what else it can do: list, change and disconnect projects, and replace a lost secret.
+
+For a whole kit at once, the [setup of Agent Kit](https://github.com/levanify/agent-kit-demo-app/tree/main/kit) asks a
+few questions, then sets up Agent Access and the products you choose.
 
 ## The same server for a company or for the public
 

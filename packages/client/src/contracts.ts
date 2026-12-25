@@ -174,6 +174,54 @@ export interface Api {
 }
 export type Operation = keyof Api;
 
+/** What the operator says about a project when they connect it. */
+export interface ProjectInput {
+  name: string;
+  /** Where people open it, such as https://boards.example.com. */
+  url: string;
+  /** Where it takes people back to after they signed in. */
+  callback: string;
+  /** Address that agents use. Null when they cannot use it. */
+  resource: string | null;
+  scopes: Scope[];
+}
+export interface ConnectedProject extends ProjectInput {
+  id: string;
+}
+
+/**
+ * The API for whoever runs the server: `POST /v1/operator/{name}` with the owner key as Bearer token.
+ * The command `agent-access` uses it.
+ */
+export interface OperatorApi {
+  server: {
+    input: Record<string, never>;
+    output: {
+      /** Its address as people know it, which projects are given. */
+      url: string;
+      /** Null until somebody signed in with the owner key, or `begin` said who they are. */
+      operator: { name: string; email: string } | null;
+      organizations: { id: string; name: string }[];
+      projects: ConnectedProject[];
+    };
+  };
+  /** Says who runs this server. Changes nothing when somebody does already. */
+  begin: { input: { name: string; email: string }; output: { name: string; email: string } };
+  organization: { input: { name: string }; output: { id: string } };
+  invite: {
+    input: { organization: string; email: string; role: OrganizationRole };
+    output: { url: string; emailed: boolean };
+  };
+  /** The secret is not shown again. */
+  connect: { input: ProjectInput; output: { id: string; secret: string } };
+  /** Its secret stays, and so do agents that are connected, unless its MCP address is another one. */
+  update: { input: ConnectedProject; output: Record<string, never> };
+  /** Makes a new secret. The one before stops working at once. */
+  secret: { input: { id: string }; output: { secret: string } };
+  disconnect: { input: { id: string }; output: Record<string, never> };
+}
+export type OperatorOperation = keyof OperatorApi;
+
 export const ERROR_CODES = {
   invalid: 400,
   unauthorized: 401,

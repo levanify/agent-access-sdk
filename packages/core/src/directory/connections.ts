@@ -225,7 +225,7 @@ export async function reachableFor(
       allowed: row
         ? {
             organization: row.organization_id,
-            scopes: onlyScopes(JSON.parse(row.scopes) as string[]),
+            scopes: scopes.filter((scope) => (JSON.parse(row.scopes) as string[]).includes(scope)),
           }
         : null,
     };
@@ -305,13 +305,12 @@ export async function agentOf(
   // They left the organization the agent worked for.
   if (!identity || (row.organization_id && !identity.organizations.length)) return null;
   touch(ctx, row);
-  const asked = JSON.parse(row.asked) as string[];
+  const [allowed, asked] = [row.allowed, row.asked].map((text) => JSON.parse(text) as string[]);
   return {
     ...identity,
     agent: { id: row.id, name: row.name },
-    scopes: onlyScopes(JSON.parse(row.allowed) as string[]).filter((scope) =>
-      asked.includes(scope),
-    ),
+    // A project can offer less than when the person allowed it.
+    scopes: project.scopes.filter((scope) => allowed?.includes(scope) && asked?.includes(scope)),
     organization: row.organization_id,
   };
 }

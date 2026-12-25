@@ -20,15 +20,26 @@ dependencies, and runs in Node, Workers and browsers.
 
 ## 1. Register it
 
-Sign in to Agent Access as its operator, open *Projects*, and connect yours:
+In this repository, with the address of your Agent Access:
+
+```bash
+pnpm agent-access connect --server https://access.example.com
+```
+
+It asks for the owner key, and for the name and address of your product. Or say it all at once:
+
+```bash
+pnpm agent-access connect --server https://access.example.com \
+  --name Boards --url https://boards.example.com --scopes read,write --out boards.env
+```
 
 | | |
 | --- | --- |
-| Address | `https://boards.example.com` |
-| Sign-in address | `https://boards.example.com/access/callback` |
-| MCP address | `https://boards.example.com/mcp`, or nothing if agents cannot use it |
+| `--url` | `https://boards.example.com` |
+| `--callback` | Where people come back to after signing in. Otherwise the address with `/access/callback` |
+| `--agents` | Where agents reach it. Otherwise the address with `/mcp`. `none` if they cannot use it |
 
-It shows `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Give them to your server.
+It gives you `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Give them to your server.
 The secret lets its holder ask about any person, so it never goes to a browser.
 
 Nothing in your code changes with these settings. See [Without Agent Access](#without-agent-access).

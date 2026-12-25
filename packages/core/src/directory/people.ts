@@ -271,8 +271,11 @@ export async function operatorId(ctx: Context, person: { email: string; name: st
   ]);
   return (await find())?.id ?? id;
 }
-export const hasOperator = async ({ ports }: Context) =>
-  (await first(ports.db, sql`SELECT 1 AS found FROM auth_user WHERE is_admin = 1`)) !== null;
+export async function operatorOf({ ports }: Context): Promise<Account | null> {
+  const row = await first<PersonRow>(ports.db, sql`SELECT * FROM auth_user WHERE is_admin = 1`);
+  return row && toAccount(row);
+}
+export const hasOperator = async (ctx: Context) => (await operatorOf(ctx)) !== null;
 
 /** Off this server, out of every organization. What they used stays in the books. */
 export async function removePerson(ctx: Context, by: Account, id: string): Promise<void> {
@@ -319,6 +322,23 @@ export async function removePerson(ctx: Context, by: Account, id: string): Promi
   );
 }
 
+/** From one network, at signing in and at the owner key. */
+export const GUESSES = { each: 20, minutes: 15 };
+
+type Most = { each: number; minutes: number };
+function bucketOf({ ports }: Context, what: string, who: Request | string, { minutes }: Most) {
+  const window = Math.floor(ports.now().getTime() / (minutes * MINUTE));
+  return `${what}:${window}:${typeof who === "string" ? who : `from ${networkOf(who)}`}`;
+}
+/** Whether there were as many tries as are allowed, without counting one. */
+export async function usedUp(ctx: Context, what: string, who: Request | string, most: Most) {
+  const row = await first<{ count: number }>(
+    ctx.ports.db,
+    sql`SELECT count FROM attempts WHERE bucket = ${bucketOf(ctx, what, who, most)}`,
+  );
+  return (row?.count ?? 0) >= most.each;
+}
+
 /**
  * Counts a try and says whether it was one too many. There is no limit for the whole server, because
  * a stranger could use it up and shut everybody out.
@@ -327,14 +347,12 @@ export async function tooMany(
   ctx: Context,
   what: string,
   who: Request | string,
-  most: { each: number; minutes: number },
+  most: Most,
 ): Promise<boolean> {
-  const window = Math.floor(ctx.ports.now().getTime() / (most.minutes * MINUTE));
-  const bucket = typeof who === "string" ? who : `from ${networkOf(who)}`;
   const row = await first<{ count: number }>(
     ctx.ports.db,
     sql`INSERT INTO attempts (bucket, count, expires_at)
-        VALUES (${`${what}:${window}:${bucket}`}, 1, ${inMs(ctx, most.minutes * MINUTE)})
+        VALUES (${bucketOf(ctx, what, who, most)}, 1, ${inMs(ctx, most.minutes * MINUTE)})
         ON CONFLICT (bucket) DO UPDATE SET count = attempts.count + 1 RETURNING count`,
   );
   return (row?.count ?? 0) > most.each;

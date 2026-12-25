@@ -14,6 +14,7 @@ import {
   checkPassword,
   createWithPassword,
   expiredRows,
+  GUESSES,
   hasOperator,
   isStillPassword,
   operatorId,
@@ -27,7 +28,7 @@ import {
   useSignInLink,
 } from "../directory/people.ts";
 import { isProjectId, projectAt, projectOf, projects } from "../directory/projects.ts";
-import { hashToken } from "../ids.ts";
+import { hashToken, sameText } from "../ids.ts";
 import { mailSignInLink } from "../mail.ts";
 import type { Context } from "../ports.ts";
 import { readRegistration } from "./clients.ts";
@@ -165,7 +166,7 @@ export function createAuth(ctx: Context): Auth {
    * limit for an address is high: whoever reaches it from many networks keeps its owner out too.
    */
   const guessing = async (request: Request, email?: string) =>
-    (await tooMany(ctx, "sign-in", request, { each: 20, minutes: 15 })) ||
+    (await tooMany(ctx, "sign-in", request, GUESSES)) ||
     (email !== undefined &&
       (await tooMany(ctx, "sign-in-to", await hashToken(email), { each: 1000, minutes: 60 })));
   const wait = { text: "Too many tries. Wait 15 minutes, then try again.", status: 429 };
@@ -611,14 +612,6 @@ function clientOf(headers: Headers, body: string): string {
   } catch {
     return "";
   }
-}
-
-/** Compares hashes byte by byte to the end, so the time taken says nothing about the key. */
-async function sameText(given: string, wanted: string): Promise<boolean> {
-  const [a, b] = await Promise.all([hashToken(given), hashToken(wanted)]);
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return difference === 0;
 }
 
 /** Turns an error into something to show, or throws it on if it is a bug. */

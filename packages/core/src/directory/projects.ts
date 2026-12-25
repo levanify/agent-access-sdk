@@ -1,10 +1,16 @@
 /** Projects connected to this server: Whiteboard, Sites and so on. Only the operator connects one. */
 
-import { AccessError, SCOPES, type Scope } from "@agent-access/client";
+import {
+  AccessError,
+  type ConnectedProject,
+  type ProjectInput,
+  SCOPES,
+  type Scope,
+} from "@agent-access/client";
 import { isLocalHost } from "../config.ts";
 import { all, first, sql } from "../db/sql.ts";
 import { hashToken, newId, newToken } from "../ids.ts";
-import type { Context } from "../ports.ts";
+import type { Context, Statement } from "../ports.ts";
 import { type Account, readName } from "./people.ts";
 
 export interface Project {
@@ -75,12 +81,20 @@ function readAddress(text: string, what: string): URL {
   return url;
 }
 
-export async function connectProject(
-  ctx: Context,
-  by: Account,
-  input: { name: string; url: string; callback: string; resource: string; scopes: string[] },
-): Promise<{ id: string; secret: string }> {
-  requireOperator(by);
+/** With where each takes people back to, which only the operator needs to see. */
+export async function projectsInFull({ ports }: Context): Promise<ConnectedProject[]> {
+  const rows = await all<ProjectRow & { redirect_uris: string }>(
+    ports.db,
+    sql`SELECT p.*, c.redirect_uris FROM projects p JOIN auth_oauth_client c ON c.client_id = p.id
+        ORDER BY LOWER(p.name), p.id`,
+  );
+  return rows.map((row) => ({
+    ...toProject(row),
+    callback: (JSON.parse(row.redirect_uris) as string[])[0] ?? "",
+  }));
+}
+
+function readProject(input: ProjectInput) {
   const name = readName(input.name, "the project", 60);
   const url = readAddress(input.url, "Its address");
   const callback = readAddress(input.callback, "Its sign-in address");
@@ -89,36 +103,99 @@ export async function connectProject(
       "invalid",
       "Its sign-in address must be on the same host as the project.",
     );
-  const resource = input.resource.trim()
+  const resource = input.resource?.trim()
     ? readAddress(input.resource, "Its MCP address").href
     : null;
   const scopes = onlyScopes(input.scopes);
   if (resource && !scopes.length)
     throw new AccessError("invalid", "Choose what agents may be allowed to do in it.");
+  return { name, url: url.href, callback: callback.href, resource, scopes };
+}
+const addResource = (resource: string, name: string, scopes: Scope[], at: string) =>
+  sql`INSERT INTO auth_oauth_resource (id, identifier, name, allowed_scopes, disabled, created_at, updated_at)
+      VALUES (${newId("res")}, ${resource}, ${name}, ${JSON.stringify([...scopes, "offline_access"])}, 0, ${at}, ${at})`;
+const taken = () => new AccessError("conflict", "Another project has this MCP address.");
+
+export async function connectProject(
+  ctx: Context,
+  by: Account,
+  input: ProjectInput,
+): Promise<{ id: string; secret: string }> {
+  requireOperator(by);
+  const { name, url, callback, resource, scopes } = readProject(input);
   const id = newId(PREFIX);
   const secret = newToken("secret");
   const hash = await hashToken(secret);
   const at = ctx.ports.now().toISOString();
   // better-auth's rows go by the real clock.
   const real = new Date().toISOString();
-  if (resource && (await projectOf(ctx, resource)))
-    throw new AccessError("conflict", "Another project has this MCP address.");
+  if (resource && (await projectOf(ctx, resource))) throw taken();
   await ctx.ports.db.batch([
     sql`INSERT INTO projects (id, name, url, resource, scopes, secret_hash, created_at)
-        VALUES (${id}, ${name}, ${url.href}, ${resource}, ${JSON.stringify(scopes)}, ${hash}, ${at})`,
+        VALUES (${id}, ${name}, ${url}, ${resource}, ${JSON.stringify(scopes)}, ${hash}, ${at})`,
     sql`INSERT INTO auth_oauth_client (id, client_id, client_secret, name, redirect_uris, scopes, grant_types,
           response_types, application_type, skip_consent, require_pkce, disabled, created_at, updated_at)
-        VALUES (${newId("cli")}, ${id}, ${hash}, ${name}, ${JSON.stringify([callback.href])},
+        VALUES (${newId("cli")}, ${id}, ${hash}, ${name}, ${JSON.stringify([callback])},
           ${JSON.stringify(["openid", "profile", "email"])}, ${JSON.stringify(["authorization_code"])},
           ${JSON.stringify(["code"])}, 'web', 1, 1, 0, ${real}, ${real})`,
-    ...(resource
-      ? [
-          sql`INSERT INTO auth_oauth_resource (id, identifier, name, allowed_scopes, disabled, created_at, updated_at)
-              VALUES (${newId("res")}, ${resource}, ${name}, ${JSON.stringify([...scopes, "offline_access"])}, 0, ${real}, ${real})`,
-        ]
-      : []),
+    ...(resource ? [addResource(resource, name, scopes, real)] : []),
   ]);
   return { id, secret };
+}
+
+async function projectById({ ports }: Context, id: string): Promise<Project> {
+  const row = await first<ProjectRow>(ports.db, sql`SELECT * FROM projects WHERE id = ${id}`);
+  if (!row) throw new AccessError("not_found", "There is no such project.");
+  return toProject(row);
+}
+
+/**
+ * Agents stay connected, and can do no more than the project now offers. Tokens are for one address, so
+ * with another MCP address they connect again.
+ */
+export async function updateProject(
+  ctx: Context,
+  by: Account,
+  id: string,
+  input: ProjectInput,
+): Promise<void> {
+  requireOperator(by);
+  const before = await projectById(ctx, id);
+  const { name, url, callback, resource, scopes } = readProject(input);
+  const holder = resource && (await projectOf(ctx, resource));
+  if (holder && holder.id !== id) throw taken();
+  const real = new Date().toISOString();
+  const allowed = JSON.stringify([...scopes, "offline_access"]);
+  const address: Statement[] =
+    before.resource && resource
+      ? [
+          sql`UPDATE auth_oauth_resource SET identifier = ${resource}, name = ${name},
+                allowed_scopes = ${allowed}, updated_at = ${real} WHERE identifier = ${before.resource}`,
+        ]
+      : [
+          sql`DELETE FROM auth_oauth_resource WHERE identifier = ${before.resource ?? ""}`,
+          ...(resource ? [addResource(resource, name, scopes, real)] : []),
+        ];
+  await ctx.ports.db.batch([
+    sql`UPDATE projects SET name = ${name}, url = ${url}, resource = ${resource},
+          scopes = ${JSON.stringify(scopes)} WHERE id = ${id}`,
+    sql`UPDATE auth_oauth_client SET name = ${name}, redirect_uris = ${JSON.stringify([callback])},
+          updated_at = ${real} WHERE client_id = ${id}`,
+    ...address,
+  ]);
+}
+
+/** For a secret that was lost, or that somebody saw. The one before stops working at once. */
+export async function replaceSecret(ctx: Context, by: Account, id: string): Promise<string> {
+  requireOperator(by);
+  await projectById(ctx, id);
+  const secret = newToken("secret");
+  const hash = await hashToken(secret);
+  await ctx.ports.db.batch([
+    sql`UPDATE projects SET secret_hash = ${hash} WHERE id = ${id}`,
+    sql`UPDATE auth_oauth_client SET client_secret = ${hash} WHERE client_id = ${id}`,
+  ]);
+  return secret;
 }
 
 /** Nobody can sign in to it any more, and agents lose their connections. Its own data stays. */

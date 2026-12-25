@@ -3,7 +3,7 @@ import { AccessError } from "@agent-access/client";
 import { addCredits, setUnlimited } from "../directory/credits.ts";
 import { everyOrganization } from "../directory/organizations.ts";
 import { createSignInLink, everyPerson, removePerson } from "../directory/people.ts";
-import { connectProject, disconnectProject, projects } from "../directory/projects.ts";
+import { connectProject, disconnectProject, onlyScopes, projects } from "../directory/projects.ts";
 import { newId } from "../ids.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
 import {
@@ -272,7 +272,7 @@ export const serverProjects: PortalPage = {
       url: text("url"),
       callback: text("callback"),
       resource: text("resource"),
-      scopes: form.getAll("scope"),
+      scopes: onlyScopes(form.getAll("scope")),
     });
     return once(visit, {
       title: "Project connected",
