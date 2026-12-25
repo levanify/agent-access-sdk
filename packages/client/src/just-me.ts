@@ -118,6 +118,7 @@ export function justMe(
   return {
     kind: "me",
     credits: null,
+    passes: null,
     handle: (request) =>
       explained(async () => {
         const url = new URL(request.url);

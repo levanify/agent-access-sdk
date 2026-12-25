@@ -11,6 +11,8 @@ import {
   type AgentIdentity,
   type Api,
   type Identity,
+  type Pass,
+  type Reachable,
   type Role,
   type Scope,
 } from "./contracts.ts";
@@ -38,6 +40,8 @@ export interface People extends Directory {
   connecting(by: Identity): Promise<Connecting>;
   /** Null where work costs nothing. */
   readonly credits: Billing | null;
+  /** Null where no other project knows the same people. */
+  readonly passes: Passes | null;
 }
 
 export interface Connecting {
@@ -53,6 +57,19 @@ export interface Connecting {
 export interface Billing {
   reserve(input: Api["reserve"]["input"]): Promise<Api["reserve"]["output"]>;
   settle(input: Api["settle"]["input"]): Promise<Api["settle"]["output"]>;
+}
+
+/** Lets this project work in others on behalf of a person, such as an assistant that edits their boards. */
+export interface Passes {
+  /** The other projects, and which of them this person lets this one use. */
+  reachable(person: string): Promise<Reachable[]>;
+  /**
+   * For the next request to that MCP address, or null when the person does not allow it. Ask before
+   * every request: the same pass comes back for a minute, and lasts longer than that.
+   */
+  get(person: string, resource: string): Promise<Pass | null>;
+  /** The page where the person allows it. It sends them back to `returnTo`, an address of this project. */
+  page(resource: string, returnTo: string): string;
 }
 
 /** What every kind needs to know about the project. */
@@ -90,6 +107,14 @@ export function agentAccess(
     credits: {
       reserve: (input) => access.call("reserve", input),
       settle: (input) => access.call("settle", input),
+    },
+    passes: {
+      reachable: (person) => access.call("reachable", { person }),
+      get: access.pass,
+      page: (resource, returnTo) =>
+        `${access.settings.url}/agents/allow?${new URLSearchParams({
+          ...{ project: access.settings.id, resource, return: returnTo },
+        })}`,
     },
   };
 }

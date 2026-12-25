@@ -8,7 +8,7 @@ import {
 } from "@agent-access/client";
 import { z } from "zod";
 import { readText } from "./auth/request.ts";
-import { agentOf } from "./directory/connections.ts";
+import { agentOf, passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
 import {
   describe,
@@ -96,6 +96,14 @@ const OPERATIONS: Record<
         throw new AccessError("invalid", "returnTo must be a full address on the project's host.");
       return inviteToItem(ctx, by, { ...input, returnTo: to.href });
     },
+  ),
+  reachable: operation("reachable", z.object({ person: Id }), (ctx, project, { person }) =>
+    reachableFor(ctx, project, person),
+  ),
+  pass: operation(
+    "pass",
+    z.object({ person: Id, resource: z.string().max(2_000) }),
+    (ctx, project, input) => passFor(ctx, project, input),
   ),
   reserve: operation(
     "reserve",

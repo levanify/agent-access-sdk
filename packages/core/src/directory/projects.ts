@@ -125,7 +125,7 @@ export async function connectProject(
 export async function disconnectProject(ctx: Context, by: Account, id: string): Promise<void> {
   requireOperator(by);
   await ctx.ports.db.batch([
-    sql`DELETE FROM connections WHERE project_id = ${id}`,
+    sql`DELETE FROM connections WHERE project_id = ${id} OR client_id = ${id}`,
     sql`DELETE FROM auth_oauth_resource
         WHERE identifier = (SELECT resource FROM projects WHERE id = ${id})`,
     sql`DELETE FROM auth_oauth_client WHERE client_id = ${id}`,

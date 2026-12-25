@@ -14,6 +14,7 @@ export {
   agentAccess,
   type Billing,
   type Connecting,
+  type Passes,
   type People,
   type ProjectOptions,
 } from "./people.ts";

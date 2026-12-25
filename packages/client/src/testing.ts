@@ -13,6 +13,7 @@ import {
   type Listed,
   type OrganizationRole,
   type Principal,
+  type Reachable,
   type Rules,
   type Scope,
 } from "./contracts.ts";
@@ -42,6 +43,10 @@ export interface Pretend extends People {
   ): string;
   /** Ends a token. */
   disallow(token: string): void;
+  /** Another project that this one could work in. */
+  project(name: string, resource: string, scopes?: readonly Scope[]): void;
+  /** What happens when somebody allows this project to work in another. */
+  letIn(person: string, resource: string, organization?: string | null): void;
   /** Agent Access cannot be reached while this is true. */
   away: boolean;
 }
@@ -91,6 +96,9 @@ export function pretendPeople(options: ProjectOptions): Pretend {
   const invitations = new Map<string, Invitation>();
   const agents = new Map<string, Allowed>();
   const sessions = new Map<string, string>();
+  const others: Omit<Reachable, "allowed">[] = [];
+  const letIn = new Map<string, NonNullable<Reachable["allowed"]>>();
+  const place = (person: string, resource: string) => `${person} ${resource}`;
   let made = 0;
   const newId = (prefix: string) => `${prefix}_${String(++made).padStart(4, "0")}`;
 
@@ -278,6 +286,12 @@ export function pretendPeople(options: ProjectOptions): Pretend {
       });
       return token;
     },
+    project: (name, resource, scopes = options.scopes) =>
+      void others.push({ name, resource, scopes: [...scopes] }),
+    letIn(person, resource, organization = null) {
+      const scopes = others.find((each) => each.resource === resource)?.scopes ?? [];
+      letIn.set(place(person, resource), { organization, scopes });
+    },
     disallow: (token) => void agents.delete(token),
 
     handle: (request) =>
@@ -323,6 +337,23 @@ export function pretendPeople(options: ProjectOptions): Pretend {
       present(pretend);
       return directory[operation](input);
     }) as Directory["call"],
+    passes: {
+      async reachable(person) {
+        present(pretend);
+        return others.map((each) => ({
+          ...each,
+          allowed: letIn.get(place(person, each.resource)) ?? null,
+        }));
+      },
+      async get(person, resource) {
+        present(pretend);
+        if (!letIn.has(place(person, resource))) return null;
+        const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+        return { token: `pass-of-${person}`, expiresAt };
+      },
+      page: (resource, returnTo) =>
+        `https://access.example.com/agents/allow?${new URLSearchParams({ resource, return: returnTo })}`,
+    },
     connecting: async () => ({
       ...{ address: resource, page: "https://access.example.com/agents", key: null },
     }),

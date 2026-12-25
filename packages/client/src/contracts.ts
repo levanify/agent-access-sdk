@@ -132,6 +132,23 @@ export interface Members {
   more: boolean;
 }
 
+/** Another project that this one could work in, on behalf of a person. */
+export interface Reachable {
+  name: string;
+  /** Its MCP address. */
+  resource: string;
+  scopes: Scope[];
+  /** What the person lets this project do there. Null until they were asked and said yes. */
+  allowed: { organization: string | null; scopes: Scope[] } | null;
+}
+
+/** Opens another project's MCP address for a few minutes, as an agent of the person. */
+export interface Pass {
+  /** Send it as `Authorization: Bearer`. */
+  token: string;
+  expiresAt: string;
+}
+
 /** The API for projects. Each is `POST /v1/{name}` with the project's id and secret as Basic auth. */
 export interface Api {
   identity: { input: { person: string }; output: Identity };
@@ -146,6 +163,10 @@ export interface Api {
     input: { person: string; organization: string; email: string; about: string; returnTo: string };
     output: Invited;
   };
+  /** Every other project that agents can use. */
+  reachable: { input: { person: string }; output: Reachable[] };
+  /** Refused with `forbidden` until the person allowed it on the page `/agents/allow`. */
+  pass: { input: { person: string; resource: string }; output: Pass };
   /** Holds credits before the work starts. Refused with `no_credits`, `over_limit` or `already_paid`. */
   reserve: { input: UsageRequest & { minutes: number }; output: Reservation };
   /** What it really came to. Zero gives everything back. */

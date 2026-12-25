@@ -6,6 +6,7 @@ import {
   type ErrorCode,
   type Identity,
   type Operation,
+  type Pass,
   type Principal,
   ROLES,
   type Role,
@@ -61,8 +62,10 @@ export interface Access extends Directory {
    * not signed in.
    */
   roleOf(item: Item, identity: Identity | null): Promise<Role | null>;
+  /** Null when the person does not allow it. */
+  pass(person: string, resource: string): Promise<Pass | null>;
   /** Everything else, asked anew each time. */
-  call<Name extends Exclude<Operation, "identity" | "rules">>(
+  call<Name extends Exclude<Operation, "identity" | "rules" | "pass">>(
     operation: Name,
     input: Api[Name]["input"],
   ): Promise<Api[Name]["output"]>;
@@ -125,6 +128,10 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
       throw error;
     }
   });
+  const passes = remember(now, (key) => {
+    const [person = "", resource = ""] = JSON.parse(key) as string[];
+    return ask("pass", { person, resource });
+  });
   const rules = remember(now, (organization) => ask("rules", { organization }));
 
   return {
@@ -132,6 +139,12 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
     identity: (person, { fresh = false } = {}) => identities(person, fresh),
     rules: (organization) => rules(organization, false),
     roleOf: (item, identity) => roleOf((id) => rules(id, false), item, identity),
+    // Nothing remembers a refusal, so it works as soon as the person comes back from allowing it.
+    pass: (person, resource) =>
+      passes(JSON.stringify([person, resource]), false).catch((error) => {
+        if (error instanceof AccessError && error.code === "forbidden") return null;
+        throw error;
+      }),
     call: ask,
     fetch: send,
   };

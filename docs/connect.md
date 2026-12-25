@@ -57,6 +57,9 @@ async function handle(request: Request): Promise<Response> {
 says everything that lets them in. Ask for it on every request and do not keep it: it is remembered for a
 minute, and that is how fast a removal reaches you.
 
+Do not send `Referrer-Policy: no-referrer` with your pages. Browsers then hide where a form was sent from, so
+signing out is refused. `same-origin` tells other sites just as little.
+
 A product that already signs people in with OpenID Connect needs none of this. Set Agent Access as its
 provider, with the id and secret above.
 
@@ -214,6 +217,22 @@ const found = await people.call("members", { principals: shares.map((share) => s
 
 Each has up to 1,000 people, and `more` says that there are others. `everyone` has none. Somebody who left is
 not in it, so keep the name with whatever they wrote.
+
+## Working in other projects
+
+An assistant is of use when it can edit the person's boards and sites, and not only its own. `people.passes`
+gives your project a way into another one, as an agent of a person who allowed it. It is `null` without Agent
+Access.
+
+```ts
+const others = await people.passes.reachable(by.person.id); // names, MCP addresses, and what is allowed
+people.passes.page(resource, returnTo); // send the browser here to allow one
+const pass = await people.passes.get(by.person.id, resource); // before each request; null when not allowed
+```
+
+Send `pass.token` as `Authorization: Bearer` to that MCP address. It lasts ten minutes, so ask for it when a
+request is sent and do not store it. The person sees your project under "Agents" and can remove it there, which
+ends its passes at once. The other project needs no change: your project is one more agent to it.
 
 ## Without Agent Access
 

@@ -157,6 +157,7 @@ export function hostApp(
   return {
     kind: "host",
     credits: null,
+    passes: null,
     handle: (request) =>
       explained(async () => {
         const url = new URL(request.url);

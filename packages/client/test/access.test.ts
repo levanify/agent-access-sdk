@@ -142,3 +142,19 @@ test("no settings means without Agent Access, and half of them is a mistake", ()
     "Set AGENT_ACCESS_SECRET too",
   );
 });
+
+test("a pass is asked for once a minute, and a refusal is not remembered", async () => {
+  const { world, access } = start();
+  const boards = "https://boards.example.com/mcp";
+  world.answer = async () =>
+    Response.json({ error: { code: "forbidden", message: "" } }, { status: 403 });
+  expect(await access.pass("usr_1", boards)).toBeNull();
+  world.answer = async () => Response.json({ token: "pass_1", expiresAt: "" });
+  for (let i = 0; i < 3; i++)
+    expect(await access.pass("usr_1", boards)).toMatchObject({ token: "pass_1" });
+  expect(world.asked).toHaveLength(2);
+  await access.pass("usr_2", boards);
+  world.at = MINUTE;
+  await access.pass("usr_1", boards);
+  expect(world.asked).toHaveLength(4);
+});

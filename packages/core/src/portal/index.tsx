@@ -6,13 +6,14 @@ import { readForm, redirect } from "../auth/request.ts";
 import type { Context } from "../ports.ts";
 import type { OrganizationPlace } from "./layout.tsx";
 import { organizationPages } from "./organization.tsx";
-import { account, agents, home } from "./personal.tsx";
+import { account, agents, allowProject, home } from "./personal.tsx";
 import { serverOrganizations, serverPeople, serverProjects } from "./server.tsx";
 import type { PortalPage, Visit } from "./shared.tsx";
 
 const PAGES: Record<string, PortalPage> = {
   "/": home,
   "/agents": agents,
+  "/agents/allow": allowProject,
   "/account": account,
   "/server/organizations": serverOrganizations,
   "/server/people": serverPeople,

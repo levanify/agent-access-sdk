@@ -1,7 +1,8 @@
 /** What everybody has: the start page, the agents they connected, their account. */
 import { AccessError } from "@agent-access/client";
 import { WorksFor } from "../auth/pages.tsx";
-import { connectionsOf, createKey, removeConnection } from "../directory/connections.ts";
+import { redirect } from "../auth/request.ts";
+import { allow, connectionsOf, createKey, removeConnection } from "../directory/connections.ts";
 import {
   createOrganization,
   mayCreateOrganizations,
@@ -10,7 +11,17 @@ import {
 import { changePassword, signOutEverywhere } from "../directory/people.ts";
 import { projects } from "../directory/projects.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
-import { Act, amount, done, once, type PortalPage, show, Table, When } from "./shared.tsx";
+import {
+  Act,
+  amount,
+  done,
+  once,
+  type PortalPage,
+  show,
+  Table,
+  type Visit,
+  When,
+} from "./shared.tsx";
 
 export const home: PortalPage = {
   async view(visit) {
@@ -209,6 +220,70 @@ export const agents: PortalPage = {
         </p>
       ),
     });
+  },
+};
+
+/** Which project asks, for which other one, and where the person goes afterwards. */
+async function readAsked({ ctx, url }: Visit) {
+  const all = await projects(ctx);
+  const asked = (name: string) => url.searchParams.get(name) ?? "";
+  const from = all.find(({ id }) => id === asked("project"));
+  const to = all.find(({ resource }) => resource === asked("resource"));
+  const back = URL.canParse(asked("return")) ? new URL(asked("return")) : null;
+  // Anyone can write this link, so it leads nowhere but to the project that it names.
+  if (!from || !to || from === to || back?.origin !== new URL(from.url).origin)
+    throw new AccessError(
+      "invalid",
+      "This link is not complete. Go back and try again from there.",
+    );
+  return { from, to, back };
+}
+
+/** One project asks to work in another: Harness in Whiteboard, say. */
+export const allowProject: PortalPage = {
+  async view(visit) {
+    const { ctx, person } = visit;
+    const { from, to, back } = await readAsked(visit);
+    return show(visit, {
+      title: `Allow ${from.name} to use ${to.name}?`,
+      place: "agents",
+      formsLeadTo: back,
+      children: (
+        <form method="post" class="stack">
+          <p>
+            Agents in {from.name} will work in {to.name} on your behalf. You can end it at any time
+            under Agents.
+          </p>
+          <WorksFor organizations={await organizationsOf(ctx, person.id)} />
+          <fieldset>
+            <legend>It will be able to</legend>
+            {to.scopes.map((scope) => (
+              <Permission scope={scope} checked />
+            ))}
+          </fieldset>
+          <p class="quiet">
+            Never more than you can do yourself. You are signed in as {person.email}.
+          </p>
+          <div class="row">
+            <button type="submit" name="do" value="allow" class="main">
+              Allow
+            </button>
+            <a class="button" href={back.href}>
+              Cancel
+            </a>
+          </div>
+        </form>
+      ),
+    });
+  },
+  async act(visit, _, form) {
+    const { from, to, back } = await readAsked(visit);
+    await allow(visit.ctx, visit.person, from, {
+      ...{ project: to, stays: true },
+      organization: form.get("organization") || null,
+      scopes: form.getAll("scope"),
+    });
+    return redirect(back.href);
   },
 };
 
