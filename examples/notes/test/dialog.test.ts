@@ -3,7 +3,7 @@
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import { type AddressInfo, createServer } from "node:net";
-import { answerSharing, connectAccess, type Share } from "@agent-access/client";
+import { agentAccess, answerSharing, type Share } from "@agent-access/client";
 import { createHttpServer } from "@agent-access/node/http";
 import { type Browser, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -56,15 +56,18 @@ describe.runIf(browser)("the share dialog", () => {
     await olive.submit(`/organizations/${organizationId}/groups`, "create", { name: "Design" });
     origin = `http://localhost:${notesPort}`;
     const project = await world.project(olive, "Notes", ["read"], origin);
-    const access = connectAccess({ url: world.config.appOrigin, ...project });
+    const people = agentAccess({
+      ...{ origin, resource: `${origin}/mcp`, scopes: ["read"] },
+      settings: { url: world.config.appOrigin, id: project.id, secret: project.secret },
+    });
     listen((request) => world.fetch(request.url, request), accessPort);
     const shareScript = await bundleShareElement();
-    const notes = createNotes({ access, store, origin, shareScript });
+    const notes = createNotes({ people, store, origin, shareScript });
     listen(async (request) => {
       if (!request.url.includes("/brain/sharing")) return notes(request);
-      const by = await access.identity(oliveId);
+      const by = await people.identity(oliveId);
       if (!by) throw new Error("nobody");
-      return answerSharing(access, request, by, {
+      return answerSharing(people, request, by, {
         ...{ name: "Library", url: `${origin}/brain`, organization: organizationId },
         ...{ roles: ["viewer", "owner"], warning: "They can read all 3,587 documents in it." },
         publicly: false,
@@ -192,6 +195,34 @@ describe.runIf(browser)("the share dialog", () => {
     expect(answer).toBe(403);
     expect(brain).toHaveLength(2);
     await page.reload();
+  });
+
+  test("takes the colours of a page that has the same names for its own", async () => {
+    await page.addStyleTag({
+      content:
+        "body { --accent: rgb(1, 2, 3); } agent-share { --agent-share-accent: var(--accent); }",
+    });
+    await page.evaluate(() => document.querySelector("agent-share")?.open());
+    const colour = await page
+      .getByRole("button", { name: "Add" })
+      .evaluate((button) => getComputedStyle(button).backgroundColor);
+    expect(colour).toBe("rgb(1, 2, 3)");
+    await page.keyboard.press("Escape");
+    await page.reload();
+  });
+
+  test("speaks the language of the page, and English where it does not know it", async () => {
+    const speak = (lang: string) =>
+      page.evaluate((lang) => {
+        document.documentElement.lang = lang;
+        return document.querySelector("agent-share")?.open();
+      }, lang);
+    await speak("de-CH");
+    await page.getByRole("heading", { name: "„Launch plan“ teilen" }).waitFor();
+    await page.getByLabel("Was Olive Owner tun kann").waitFor();
+    await speak("xx");
+    await page.getByRole("heading", { name: "Share “Launch plan”" }).waitFor();
+    await page.keyboard.press("Escape");
   });
 
   test("fits a phone, in the dark", async () => {

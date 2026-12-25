@@ -32,6 +32,30 @@ It prints its address (http://localhost:8788) and an owner key to sign in with. 
 work together: [`examples/notes`](examples/notes) is a small notes app that leaves people, sharing and
 credits to Agent Access.
 
+## Set up a product with it
+
+Every product of Agent Kit is connected in the same way:
+
+1. Start Agent Access as above, and sign in with the owner key. Give your name and email address. You now run this
+   server.
+2. Open **Projects**, and fill in **Connect a project** with the addresses below.
+3. It shows `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Set them in the product, and start it
+   again. Set no `OWNER_KEY` and no `HOST_APP_…` there.
+4. Make an organization here and invite people to it. In the product, they sign in with their account here.
+
+| Product | Address on your own computer | MCP address | Agents may | |
+| --- | --- | --- | --- | --- |
+| Agent Office | `http://localhost:4100` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-office-sdk#set-up-agent-access) |
+| Agent Whiteboard | `http://localhost:4400` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-whiteboard-sdk#set-up-agent-access) |
+| Agent Tables | `http://localhost:4500` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-tables-sdk#set-up-agent-access) |
+| Agent Sites | `http://localhost:8787` | `/mcp` | read, write, publish | [Steps](https://github.com/levanify/agent-sites-sdk#set-up-agent-access) |
+| Agent Brain | `http://127.0.0.1:4747` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-brain-sdk#set-up-agent-access) |
+| Agent Memory | `http://127.0.0.1:7490` | `/mcp` | read, write | [Steps](https://github.com/levanify/agent-memory-sdk#set-up-agent-access) |
+| Agent Harness | `http://localhost:4710` | `/v1` | read, write | [Steps](https://github.com/levanify/agent-harness-sdk#set-up-agent-access) |
+
+The sign-in address is always the address with `/access/callback`. Write the MCP address in full, such as
+`http://localhost:4400/mcp`. On a server, use the `https://` address of the product.
+
 ## The same server for a company or for the public
 
 | | A company | A service for the public |
@@ -45,13 +69,17 @@ credits to Agent Access.
 ## Connect a product
 
 ```ts
-import { connectAccess, createSignIn } from "@agent-access/client";
+import { readPeople } from "@agent-access/client";
 
-const access = connectAccess(settings); // The three values shown when you connect it.
-const signIn = createSignIn({ access, origin: "https://boards.example.com" });
+const people = readPeople(process.env, {
+  project: "boards", // Where Agent Access, or one owner key, decides who comes in.
+  origin: "https://boards.example.com",
+  resource: "https://boards.example.com/mcp",
+  scopes: ["read", "write"],
+});
 
-const who = await signIn.who(request); // { person, organizations, principals }
-const role = await access.roleOf(board, who); // "viewer" | "commenter" | "editor" | "owner" | null
+const who = await people.who(request); // { person, organizations, principals }
+const role = await people.roleOf(board, who); // "viewer" | "commenter" | "editor" | "owner" | null
 ```
 
 ```html

@@ -6,6 +6,7 @@ import {
   type ErrorCode,
   type Identity,
   type Operation,
+  type Pass,
   type Principal,
   ROLES,
   type Role,
@@ -38,21 +39,33 @@ export interface Share {
   role: Role;
 }
 
-export interface Access {
+export interface Item {
+  organization: string | null;
+  shares: readonly Share[];
+}
+
+/** Whom something can be shared with. Every kind of `People` has one. */
+export interface Directory {
+  rules(organization: string): Promise<Rules>;
+  call<Name extends "search" | "describe" | "members" | "invite">(
+    operation: Name,
+    input: Api[Name]["input"],
+  ): Promise<Api[Name]["output"]>;
+}
+
+export interface Access extends Directory {
   readonly settings: AccessSettings;
   /** Null when there is no such person any more. `fresh` asks again now. */
   identity(person: string, options?: { fresh?: boolean }): Promise<Identity | null>;
-  rules(organization: string): Promise<Rules>;
   /**
    * What somebody may do with an item, or null for nothing. `identity` is null for a visitor who is
    * not signed in.
    */
-  roleOf(
-    item: { organization: string | null; shares: readonly Share[] },
-    identity: Identity | null,
-  ): Promise<Role | null>;
+  roleOf(item: Item, identity: Identity | null): Promise<Role | null>;
+  /** Null when the person does not allow it. */
+  pass(person: string, resource: string): Promise<Pass | null>;
   /** Everything else, asked anew each time. */
-  call<Name extends Exclude<Operation, "identity" | "rules">>(
+  call<Name extends Exclude<Operation, "identity" | "rules" | "pass">>(
     operation: Name,
     input: Api[Name]["input"],
   ): Promise<Api[Name]["output"]>;
@@ -68,14 +81,24 @@ const USABLE = 10 * 60 * SECOND;
 const PAUSE = 5 * SECOND;
 const MOST_REMEMBERED = 10_000;
 
-interface Options {
+/** How it reaches Agent Access. */
+export interface Reaching {
   fetch?: typeof fetch;
+  /**
+   * For hosts that drop what a request began when it ends, such as Cloudflare Workers: give the
+   * `waitUntil` of `cloudflare:workers`. One question answers all requests that ask it at that moment,
+   * so without this they could wait for one that was dropped.
+   */
+  waitUntil?: (promise: Promise<unknown>) => void;
+}
+interface Options extends Reaching {
   now?: () => number;
 }
 
 export function connectAccess(settings: AccessSettings, options: Options = {}): Access {
   const url = settings.url.replace(/\/+$/, "");
-  const now = options.now ?? Date.now;
+  const { now = Date.now, waitUntil } = options;
+  const keeping = { now, waitUntil };
   const authorization = `Basic ${btoa(`${settings.id}:${settings.secret}`)}`;
 
   async function send(path: string, init: RequestInit): Promise<Response> {
@@ -107,7 +130,7 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
     throw new AccessError(code as ErrorCode, message ?? "");
   }
 
-  const identities = remember(now, async (person) => {
+  const identities = remember(keeping, async (person) => {
     try {
       return await ask("identity", { person });
     } catch (error) {
@@ -115,22 +138,38 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
       throw error;
     }
   });
-  const rules = remember(now, (organization) => ask("rules", { organization }));
+  const passes = remember(keeping, (key) => {
+    const [person = "", resource = ""] = JSON.parse(key) as string[];
+    return ask("pass", { person, resource });
+  });
+  const rules = remember(keeping, (organization) => ask("rules", { organization }));
 
   return {
     settings: { ...settings, url },
     identity: (person, { fresh = false } = {}) => identities(person, fresh),
     rules: (organization) => rules(organization, false),
-    async roleOf({ organization, shares }, identity) {
-      const role = roleFrom(shares, identity, { sharePublicly: false });
-      const open = roleFrom(shares, identity, { sharePublicly: true });
-      if (role === open || !organization) return open;
-      // The admins of its organization may have closed public items since this one was shared.
-      return (await rules(organization, false)).sharePublicly ? open : role;
-    },
+    roleOf: (item, identity) => roleOf((id) => rules(id, false), item, identity),
+    // Nothing remembers a refusal, so it works as soon as the person comes back from allowing it.
+    pass: (person, resource) =>
+      passes(JSON.stringify([person, resource]), false).catch((error) => {
+        if (error instanceof AccessError && error.code === "forbidden") return null;
+        throw error;
+      }),
     call: ask,
     fetch: send,
   };
+}
+
+export async function roleOf(
+  rules: Directory["rules"],
+  { organization, shares }: Item,
+  identity: Identity | null,
+): Promise<Role | null> {
+  const role = roleFrom(shares, identity, { sharePublicly: false });
+  const open = roleFrom(shares, identity, { sharePublicly: true });
+  if (role === open || !organization) return open;
+  // The admins of its organization may have closed public items since this one was shared.
+  return (await rules(organization)).sharePublicly ? open : role;
 }
 
 /**
@@ -160,7 +199,10 @@ const unreachable = (cause: unknown) =>
   });
 
 /** Keeps answers for a minute, and asks once for everybody who wants the same one meanwhile. */
-function remember<Value>(now: () => number, load: (key: string) => Promise<Value>) {
+function remember<Value>(
+  { now, waitUntil }: { now: () => number; waitUntil: Reaching["waitUntil"] },
+  load: (key: string) => Promise<Value>,
+) {
   interface Known {
     value: Value;
     at: number;
@@ -206,6 +248,7 @@ function remember<Value>(now: () => number, load: (key: string) => Promise<Value
       if (running.get(key) === promise) running.delete(key);
     });
     running.set(key, promise);
+    waitUntil?.(promise.catch(() => {}));
     return promise;
   };
 }

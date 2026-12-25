@@ -31,20 +31,24 @@ Sign in to Agent Access as its operator, open *Projects*, and connect yours:
 It shows `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID` and `AGENT_ACCESS_SECRET` once. Give them to your server.
 The secret lets its holder ask about any person, so it never goes to a browser.
 
-`readAccessSettings(process.env)` is `null` when none of them is set. Your product can then go on with
-sign-in of its own.
+Nothing in your code changes with these settings. See [Without Agent Access](#without-agent-access).
 
 ## 2. Sign people in
 
 ```ts
-const access = connectAccess(settings); // One for the whole process: it remembers who people are.
-const signIn = createSignIn({ access, origin: "https://boards.example.com" });
+// One for the whole process: it remembers who people are.
+const people = readPeople(process.env, {
+  project: "boards", // Part of the names of cookies.
+  origin: "https://boards.example.com",
+  resource: "https://boards.example.com/mcp",
+  scopes: ["read", "write"], // What agents can be allowed to do.
+});
 
 async function handle(request: Request): Promise<Response> {
-  const answer = await signIn.handle(request); // /access/signin, /access/callback, /access/signout
+  const answer = await people.handle(request); // /access/signin, /access/callback, /access/signout
   if (answer) return answer;
-  const who = await signIn.who(request);
-  if (!who) return signIn.ask(request); // To sign in, and back to this page.
+  const who = await people.who(request);
+  if (!who) return people.ask(request); // To sign in, and back to this page.
   // ...
 }
 ```
@@ -52,6 +56,9 @@ async function handle(request: Request): Promise<Response> {
 `who` holds the person, the organizations they are in, and their **principals**: a list of texts that
 says everything that lets them in. Ask for it on every request and do not keep it: it is remembered for a
 minute, and that is how fast a removal reaches you.
+
+Do not send `Referrer-Policy: no-referrer` with your pages. Browsers then hide where a form was sent from, so
+signing out is refused. `same-origin` tells other sites just as little.
 
 A product that already signs people in with OpenID Connect needs none of this. Set Agent Access as its
 provider, with the id and secret above.
@@ -70,14 +77,14 @@ CREATE TABLE shares (
 - **Create**: `` `member:${organization}:${person}` `` as `owner`. An item belongs to an organization, so
   it stays with it when its owner leaves.
 - **List**: `WHERE principal IN (…)` with `who.principals`.
-- **Open**: `await access.roleOf({ organization, shares }, who)`. Use this and not a comparison of your
+- **Open**: `await people.roleOf({ organization, shares }, who)`. Use this and not a comparison of your
   own: it also knows whether the organization still allows public items. `who` may be `null`.
 
 Inside a transaction, where you cannot wait for an answer, use `roleFrom`. Ask first and read the shares in
 it:
 
 ```ts
-const rules = await access.rules(organization);
+const rules = await people.rules(organization);
 db.transaction(() => {
   const role = roleFrom(shares(id), who, rules);
   // ...
@@ -89,7 +96,7 @@ Answer the same way for an item that is not there and one that is not shared.
 ### Connections that stay open
 
 A live stream or a WebSocket was allowed when it opened, and a removal does not close it. Check it again
-while it is open, every ten seconds or so: `signIn.who(request)` with the request that opened it, then
+while it is open, every ten seconds or so: `people.who(request)` with the request that opened it, then
 `roleOf` with the shares as they are now. Close it when either gives `null` or fails, and when the role
 no longer allows what the stream shows.
 
@@ -113,7 +120,7 @@ And answer it:
 
 ```ts
 const { board, role } = await open(id, who);
-return answerSharing(access, request, who, {
+return answerSharing(people, request, who, {
   name: board.title,
   url: `https://boards.example.com/b/${id}`, // Where somebody lands who is invited to it.
   organization: board.organization,
@@ -143,26 +150,24 @@ Two more settings, for what is more than one page:
 ## 5. Let agents in
 
 ```ts
-const agents = createAgents({ access, resource: "https://boards.example.com/mcp", scopes: ["read", "write"] });
-
-const metadata = agents.metadata(request); // /.well-known/oauth-protected-resource/mcp
-if (metadata) return metadata;
-
-const agent = await agents.who(request);
+const agent = await people.agent(request);
 if (agent instanceof Response) return agent; // Sends the agent to sign in.
 ```
+
+`people.handle` also answers `/.well-known/oauth-protected-resource/mcp`, where agents learn how to. Show
+people what `people.connecting(who)` gives: the address, and the page or the key they need.
 
 `agent.principals` holds only what its person allowed: one organization, or their own things. Use it like
 a person's. Check `agent.scopes` before you change anything.
 
 **An address for each workspace** needs no more registration: with `/mcp` registered, agents can also be
-given `/mcp/<workspace>`. Send those requests through the same `agents`, then check with `roleOf` that the
+given `/mcp/<workspace>`. Send those requests through `people.agent` too, then check with `roleOf` that the
 person may open that workspace, and answer 404 if not. A token is good for every address below the
 registered one. One app can use several of them, as long as its person gives the same answer each time:
 connecting it for another organization ends the connection before, because an app has one per product.
 
 A token or key belongs to the product and not to one path. If you also have a plain HTTP API, call
-`agents.who(request)` there too, with the same `agents`. Agents find out how to sign in from the MCP
+`people.agent(request)` there too. Agents find out how to sign in from the MCP
 address, so whoever uses only the HTTP API is best off with a key. Each call asks Agent Access, so that a
 connection that was removed ends at once.
 
@@ -173,7 +178,7 @@ Reserve before the work, settle after it.
 ```ts
 const reference = crypto.randomUUID(); // Store it with the work before you start.
 
-const { id } = await access.call("reserve", {
+const held = await people.credits?.reserve({
   organization, person: who.person.id,
   reference, // The same one again gets the same reservation while it is open.
   what: "Claude Opus 5.6",
@@ -181,10 +186,10 @@ const { id } = await access.call("reserve", {
   minutes: 30, // After this the credits are free again, if you never settle.
 });
 // ... do the work ...
-await access.call("settle", { id, credits: 12.4 });
+if (held) await people.credits?.settle({ id: held.id, credits: 12.4 });
 ```
 
-`reserve` fails with `no_credits` or `over_limit`, and the message can be shown to people. `conflict` means
+`people.credits` is `null` where work costs nothing. `reserve` fails with `no_credits` or `over_limit`, and the message can be shown to people. `conflict` means
 that too much happened at once: try again.
 
 - **Nobody is signed in**, such as for work every night: send `person: null`. It comes off the
@@ -200,6 +205,79 @@ that too much happened at once: try again.
 - **You do not know whether `settle` arrived**: send it again. The same reservation is charged once.
 - **You never settle**: nothing is charged, and the credits are free again after `minutes`.
 - Agent Access knows no prices. Turning tokens into credits, for every model that took part, is yours.
+
+## Whom one can mention
+
+Principals say what lets people in, and not who they are. To list the people who can open something, such as
+for mentions or to assign a task, ask who is behind its shares:
+
+```ts
+const found = await people.call("members", { principals: shares.map((share) => share.principal) });
+```
+
+Each has up to 1,000 people, and `more` says that there are others. `everyone` has none. Somebody who left is
+not in it, so keep the name with whatever they wrote.
+
+## Working in other projects
+
+An assistant is of use when it can edit the person's boards and sites, and not only its own. `people.passes`
+gives your project a way into another one, as an agent of a person who allowed it. It is `null` without Agent
+Access.
+
+```ts
+const others = await people.passes.reachable(by.person.id); // names, MCP addresses, and what is allowed
+people.passes.page(resource, returnTo); // send the browser here to allow one
+const pass = await people.passes.get(by.person.id, resource); // before each request; null when not allowed
+```
+
+Send `pass.token` as `Authorization: Bearer` to that MCP address. It lasts ten minutes, so ask for it when a
+request is sent and do not store it. The person sees your project under "Agents" and can remove it there, which
+ends its passes at once. The other project needs no change: your project is one more agent to it.
+
+## Without Agent Access
+
+On Cloudflare Workers, also give `readPeople` the `waitUntil` of `cloudflare:workers`. Requests share the questions that they ask Agent Access, and a Worker would drop one with the request that began it.
+
+`readPeople` gives one of three kinds of `People`, and your product does not have to know which:
+
+| Settings | Who comes in |
+| --- | --- |
+| `AGENT_ACCESS_URL`, `AGENT_ACCESS_ID`, `AGENT_ACCESS_SECRET` | Everybody whom Agent Access lets in |
+| `OWNER_KEY` | One person, who types it once a month. Agents get a key of their own that is made from it |
+| `HOST_APP_SECRET`, `HOST_APP_URL` | The people of the app that your product is part of |
+
+With an owner key there is one person, `me`, in one organization, `home`. Items get the same kind of
+principals as everywhere, so listing, opening and sharing are the same code. The only thing left to share with
+is the internet, where your product allows it.
+
+**An app of your own** says who somebody is in a short signed message, a JSON Web Token (HS256). Its server
+makes one with `signHostPerson(secret, origin, person)`, and sends the browser to
+`/access/enter?token=…&return=/b/1`, or sends it with every request as `Authorization: Bearer`. It is good for
+at most an hour, and that is how long somebody stays whom the app removed. `HOST_APP_URL` is the page of the
+app that makes a new one. Any library for tokens can do it: `sub`, `name`, `aud` (your product's address),
+`iat`, `exp`, and if there are any `email`, `organizations: [{ id, name, role, groups }]` and, in a message
+for an agent, `agent: { id, name, scopes, organization }`.
+
+These kinds answer who somebody is and what they belong to. What that person may open is decided in one
+place, in your product. That is why another kind is a small thing to add: implement `People`, and run it
+through `packages/client/test/people.test.ts`.
+
+## Test it
+
+`@agent-access/client/testing` stands in for Agent Access, in memory:
+
+```ts
+import { pretendPeople } from "@agent-access/client/testing";
+
+const people = pretendPeople({ origin, resource, scopes: ["read", "write"] });
+const acme = people.organization("Acme");
+const mia = people.person("Mia", acme);
+await app(new Request(url, { headers: { cookie: mia.cookie } }));
+people.leave(mia.id, acme); // From now on nothing of Acme may open.
+```
+
+Test at least that somebody who left loses access, also on a connection that is open, and that an agent
+cannot do more than its person allowed.
 
 ## If you have accounts already
 

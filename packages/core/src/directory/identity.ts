@@ -3,8 +3,10 @@ import {
   AccessError,
   type Identity,
   type Listed,
+  type Members,
   type Membership,
   type OrganizationRole,
+  type Person,
   type Principal,
   type Rules,
 } from "@agent-access/client";
@@ -266,4 +268,53 @@ export async function describe(ctx: Context, principals: Principal[]): Promise<L
       }
     }
   });
+}
+
+const MOST_MEMBERS = 1_000;
+
+/** The people behind principals, by the same rules as `identityOf`: who would have it right now. */
+export async function membersOf(ctx: Context, principals: Principal[]): Promise<Members[]> {
+  const { db } = ctx.ports;
+  const from = (rest: Statement): Promise<(Omit<Person, "confirmed"> & { confirmed: number })[]> =>
+    all(db, {
+      sql: `SELECT p.id, p.name, p.email, p.email_verified AS confirmed FROM auth_user p ${rest.sql}
+            ORDER BY LOWER(p.name), p.id LIMIT ${MOST_MEMBERS + 1}`,
+      params: rest.params,
+    });
+  const behind = (principal: Principal): Statement | null => {
+    const [kind, first = "", second = ""] = principal.split(":");
+    switch (kind) {
+      case "person":
+        return sql`WHERE p.id = ${first}`;
+      case "member":
+        return sql`JOIN memberships m ON m.person_id = p.id
+                   WHERE m.organization_id = ${first} AND p.id = ${second}`;
+      case "organization":
+        return sql`JOIN memberships m ON m.person_id = p.id WHERE m.organization_id = ${first}`;
+      case "group":
+        return sql`JOIN group_members g ON g.person_id = p.id
+                   JOIN people_groups l ON l.id = g.group_id
+                   JOIN memberships m ON m.organization_id = l.organization_id AND m.person_id = p.id
+                   WHERE l.id = ${first}`;
+      case "invite":
+        return sql`JOIN invitations i ON i.accepted_by = p.id
+                   JOIN organizations o ON o.id = i.organization_id
+                   WHERE i.id = ${first} AND i.role IS NULL AND o.share_outside = 1`;
+      default:
+        return null;
+    }
+  };
+  return Promise.all(
+    principals.map(async (principal): Promise<Members> => {
+      const rest = behind(principal);
+      const rows = rest ? await from(rest) : [];
+      return {
+        principal,
+        people: rows
+          .slice(0, MOST_MEMBERS)
+          .map((row) => ({ ...row, confirmed: Boolean(row.confirmed) })),
+        more: rows.length > MOST_MEMBERS,
+      };
+    }),
+  );
 }

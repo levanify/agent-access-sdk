@@ -1,20 +1,23 @@
 /**
  * `<agent-share src="/boards/1/sharing">`: a button that opens the share dialog, in any framework or
  * none. `src` answers with `answerSharing`. Set `--agent-share-accent` and `--agent-share-accent-ink`
- * for the project's own colours.
+ * for the project's own colours. It speaks the language of the page (`lang`), if it knows it.
  */
 import type { Failure, Listed, Principal, Role } from "./contracts.ts";
+import { say, type Words } from "./share-words.ts";
 import type { Added, Sharing } from "./sharing.ts";
 
-const ROLE_NAMES: Record<Role, string> = {
+const ROLE_NAMES: Record<Role, Words> = {
   viewer: "Can view",
   commenter: "Can comment",
   editor: "Can edit",
   owner: "Owner",
 };
 
+// Not on the host: a page that has an `--accent` too can then give it to `--agent-share-accent`.
 const STYLES = `
-:host { display: inline-block; --accent: var(--agent-share-accent, #274690); --accent-ink: var(--agent-share-accent-ink, #fff);
+:host { display: inline-block; }
+button, dialog { --accent: var(--agent-share-accent, #274690); --accent-ink: var(--agent-share-accent-ink, #fff);
   --paper: light-dark(#fff, #1b202b); --ink: light-dark(#171b26, #e8ebf2); --quiet: light-dark(#545c6e, #a5aec0);
   --line: light-dark(#d9dde5, #343c4d); --edge: light-dark(#7f889b, #7d879c); --bad: light-dark(#a8281a, #ff9d8f); }
 * { box-sizing: border-box; }
@@ -81,7 +84,11 @@ export class AgentShare extends HTMLElement {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLES);
     this.#root.adoptedStyleSheets = [sheet];
-    const button = el("button", { type: "button", part: "button" }, el("slot", {}, "Share"));
+    const button = el(
+      "button",
+      { type: "button", part: "button" },
+      el("slot", {}, this.#say("Share")),
+    );
     button.addEventListener("click", () => this.open());
     this.#root.append(button, this.#dialog);
     this.#dialog.addEventListener("click", (event) => {
@@ -92,9 +99,16 @@ export class AgentShare extends HTMLElement {
   /** Opens the dialog, also from a menu of the project's own. */
   async open(): Promise<void> {
     this.#sharing = null;
-    this.#dialog.replaceChildren(this.#heading("Share"), el("p", {}, "Loading…"));
+    this.#dialog.replaceChildren(
+      this.#heading(this.#say("Share")),
+      el("p", {}, this.#say("Loading…")),
+    );
     if (!this.#dialog.open) this.#dialog.showModal();
     await this.#load();
+  }
+
+  #say(words: Words, name?: string): string {
+    return say(this.closest<HTMLElement>("[lang]")?.lang ?? "", words, name);
   }
 
   async #load() {
@@ -102,7 +116,7 @@ export class AgentShare extends HTMLElement {
       this.#sharing = await this.#ask<Sharing>("GET");
       this.#draw();
     } catch (error) {
-      this.#dialog.replaceChildren(this.#heading("Share"), this.#problem);
+      this.#dialog.replaceChildren(this.#heading(this.#say("Share")), this.#problem);
       this.#fail(error);
     }
   }
@@ -119,7 +133,7 @@ export class AgentShare extends HTMLElement {
     if (response?.ok) return answer as Answer;
     throw new Error(
       (answer as Partial<Failure> | null)?.error?.message ??
-        "This did not work. Check your connection and try again.",
+        this.#say("This did not work. Check your connection and try again."),
     );
   }
 
@@ -153,14 +167,14 @@ export class AgentShare extends HTMLElement {
   /** Asks in place of the list. Closing the dialog is no answer, and opening it starts again. */
   #agree(name: string, warning: string): Promise<boolean> {
     return new Promise((resolve) => {
-      const button = (text: string, answer: boolean, look: string) => {
-        const made = el("button", { type: "button", class: look }, text);
+      const button = (text: Words, answer: boolean, look: string) => {
+        const made = el("button", { type: "button", class: look }, this.#say(text));
         made.addEventListener("click", () => resolve(answer));
         return made;
       };
       const cancel = button("Cancel", false, "");
       this.#dialog.replaceChildren(
-        this.#heading(`Share with ${name}?`),
+        this.#heading(this.#say("Share with {name}?", name)),
         el("p", {}, warning),
         el("div", { class: "row answer" }, cancel, button("Share", true, "main")),
       );
@@ -170,7 +184,7 @@ export class AgentShare extends HTMLElement {
   }
 
   #heading(text: string) {
-    const close = el("button", { type: "button", class: "text" }, "Close");
+    const close = el("button", { type: "button", class: "text" }, this.#say("Close"));
     close.addEventListener("click", () => this.#dialog.close());
     return el("header", {}, el("h2", { id: "title" }, text), close);
   }
@@ -189,13 +203,20 @@ export class AgentShare extends HTMLElement {
     const narrow = roles.filter((role) => role !== "owner");
     if (whole && organization)
       wide.push(
-        this.#line(`Everyone in ${organization.name}`, "", whole, find(whole)?.role, narrow, true),
+        this.#line(
+          this.#say("Everyone in {name}", organization.name),
+          "",
+          whole,
+          find(whole)?.role,
+          narrow,
+          true,
+        ),
       );
     if (rules.sharePublicly || find("everyone"))
       wide.push(
         this.#line(
-          "Everyone on the internet",
-          rules.sharePublicly ? "Without signing in" : "Not allowed any more",
+          this.#say("Everyone on the internet"),
+          this.#say(rules.sharePublicly ? "Without signing in" : "Not allowed any more"),
           "everyone",
           find("everyone")?.role,
           roles.slice(0, 1),
@@ -203,24 +224,26 @@ export class AgentShare extends HTMLElement {
         ),
       );
     this.#dialog.replaceChildren(
-      this.#heading(`Share “${sharing.name}”`),
+      this.#heading(this.#say("Share “{name}”", sharing.name)),
       ...(roles.length && organization ? [this.#adding(narrow)] : []),
       this.#problem,
-      el("h3", {}, "People with access"),
+      el("h3", {}, this.#say("People with access")),
       el(
         "ul",
         { class: "shares" },
         ...people.map((share) =>
           this.#line(
             share.name,
-            share.waiting ? "Invited. Add the address again for a new link." : share.detail,
+            share.waiting
+              ? this.#say("Invited. Add the address again for a new link.")
+              : share.detail,
             ...([share.principal, share.role, roles, false] as const),
           ),
         ),
-        ...(people.length ? [] : [el("li", {}, "Nobody yet.")]),
+        ...(people.length ? [] : [el("li", {}, this.#say("Nobody yet."))]),
       ),
       ...(wide.length
-        ? [el("h3", {}, "Wider access"), el("ul", { class: "shares" }, ...wide)]
+        ? [el("h3", {}, this.#say("Wider access")), el("ul", { class: "shares" }, ...wide)]
         : []),
     );
     this.#problem.hidden = true;
@@ -236,11 +259,11 @@ export class AgentShare extends HTMLElement {
     always: boolean,
   ) {
     const who = el("div", {}, name, ...(detail ? [el("small", {}, detail)] : []));
-    const none = always ? "No access" : "Remove";
+    const none = this.#say(always ? "No access" : "Remove");
     // Something this person may not give, they may not change either.
     if (!roles.length || (role && !roles.includes(role)))
-      return el("li", {}, who, el("span", {}, role ? ROLE_NAMES[role] : none));
-    const choice = this.#choice(roles, role, `What ${name} can do`);
+      return el("li", {}, who, el("span", {}, role ? this.#say(ROLE_NAMES[role]) : none));
+    const choice = this.#choice(roles, role, this.#say("What {name} can do", name));
     const nothing = el("option", { value: "", selected: !role }, none);
     if (always) choice.prepend(nothing);
     else choice.append(nothing);
@@ -257,7 +280,7 @@ export class AgentShare extends HTMLElement {
       "select",
       { "aria-label": label },
       ...roles.map((role) =>
-        el("option", { value: role, selected: role === chosen }, ROLE_NAMES[role]),
+        el("option", { value: role, selected: role === chosen }, this.#say(ROLE_NAMES[role])),
       ),
     );
   }
@@ -268,9 +291,14 @@ export class AgentShare extends HTMLElement {
       ...{ id: "who", type: "text", role: "combobox", autocomplete: "off", autocapitalize: "none" },
       ...{ "aria-expanded": "false", "aria-controls": "found", "aria-autocomplete": "list" },
     });
-    const list = el("ul", { id: "found", role: "listbox", "aria-label": "Found", hidden: true });
-    const role = this.#choice(roles, roles[0], "What they can do");
-    const add = el("button", { type: "submit", class: "main" }, "Add");
+    const list = el("ul", {
+      id: "found",
+      role: "listbox",
+      "aria-label": this.#say("Found"),
+      hidden: true,
+    });
+    const role = this.#choice(roles, roles[0], this.#say("What they can do"));
+    const add = el("button", { type: "submit", class: "main" }, this.#say("Add"));
     const link = el("div", { class: "link", role: "status", hidden: true });
     let found: Listed[] = [];
     let at = -1;
@@ -350,9 +378,9 @@ export class AgentShare extends HTMLElement {
     const form = el(
       "form",
       {},
-      el("label", { for: "who" }, "Add people"),
+      el("label", { for: "who" }, this.#say("Add people")),
       el("div", { class: "find" }, el("div", { class: "row" }, input, role, add), list),
-      el("small", {}, "A name, a group, or the email address of somebody outside."),
+      el("small", {}, this.#say("A name, a group, or the email address of somebody outside.")),
       link,
     );
     form.addEventListener("submit", (event) => {
@@ -362,7 +390,9 @@ export class AgentShare extends HTMLElement {
       const picked = found[at] ?? only;
       if (picked || typed.includes("@")) void share(picked ?? typed);
       else if (typed)
-        this.#fail(new Error("Pick somebody from the list, or type a full email address."));
+        this.#fail(
+          new Error(this.#say("Pick somebody from the list, or type a full email address.")),
+        );
     });
     return form;
   }
@@ -371,22 +401,30 @@ export class AgentShare extends HTMLElement {
   #showLink(share: Share, url: string, emailed = false) {
     const box = this.#root.querySelector<HTMLElement>(".link");
     if (!box) return;
-    const field = el("input", { readonly: true, value: url, "aria-label": "Link for them" });
-    const copy = el("button", { type: "button" }, "Copy");
+    const field = el("input", {
+      readonly: true,
+      value: url,
+      "aria-label": this.#say("Link for them"),
+    });
+    const copy = el("button", { type: "button" }, this.#say("Copy"));
     copy.addEventListener("click", async () => {
       field.select();
       const copied = await navigator.clipboard.writeText(url).then(
         () => true,
         () => false,
       );
-      copy.textContent = copied ? "Copied" : "Selected";
+      copy.textContent = this.#say(copied ? "Copied" : "Selected");
     });
     box.replaceChildren(
       el(
         "p",
         {},
-        emailed ? `We emailed this link to ${share.name}.` : `Send this link to ${share.name}.`,
-        " It works once, and only for them.",
+        this.#say(
+          emailed
+            ? "We emailed this link to {name}. It works once, and only for them."
+            : "Send this link to {name}. It works once, and only for them.",
+          share.name,
+        ),
       ),
       el("div", { class: "row" }, field, copy),
     );

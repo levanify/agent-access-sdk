@@ -515,3 +515,90 @@ test("every field that better-auth knows has a column", async () => {
       ).toEqual(expect.arrayContaining(Object.keys(fields).map(snake)));
     }
 });
+
+describe("a project that works in another", () => {
+  test("gets passes once the person allowed it, until they take it back", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
+    const { world, olive, id, boards } = await acme();
+    const chat = await world.project(olive, "Chat");
+    const person = await idOf(olive, boards);
+    const asked = { person, resource: boards.resource };
+    expect(await world.call(chat, "reachable", { person })).toEqual([
+      { name: "Boards", resource: boards.resource, scopes: ["read", "write"], allowed: null },
+    ]);
+    await expect(world.call(chat, "pass", asked)).rejects.toThrow("forbidden");
+
+    const back = `${chat.origin}/chat/1`;
+    const page = `/agents/allow?${new URLSearchParams({ project: chat.id, resource: boards.resource, return: back })}`;
+    expect(await olive.page(page)).toContain("Allow Chat to use Boards?");
+    const answer = await olive.post(page, { do: "allow", organization: id, scope: ["read"] });
+    expect(location(answer)).toBe(back);
+    expect(await world.call(chat, "reachable", { person })).toMatchObject([
+      { allowed: { organization: id, scopes: ["read"] } },
+    ]);
+
+    const { token } = await world.call(chat, "pass", asked);
+    const agent = await world.call(boards, "agent", { token });
+    expect(agent).toMatchObject({ agent: { name: "Chat" }, scopes: ["read"], organization: id });
+    expect(agent.person.id).toBe(person);
+    // It opens nothing else, and not even the project that asked for it.
+    const sites = await world.project(olive, "Sites");
+    for (const other of [chat, sites])
+      await expect(world.call(other, "agent", { token })).rejects.toThrow("not_found");
+    // The other way round, and for somebody else, nobody allowed anything.
+    await expect(world.call(boards, "pass", { person, resource: chat.resource })).rejects.toThrow(
+      "forbidden",
+    );
+    const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+    await expect(
+      world.call(chat, "pass", { ...asked, person: await idOf(mia, boards) }),
+    ).rejects.toThrow("forbidden");
+
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await expect(world.call(boards, "agent", { token })).rejects.toThrow("not_found");
+    const next = await world.call(chat, "pass", asked);
+    const connection = /name="id" value="(con_\w+)"/.exec(await olive.page("/agents"))?.[1] ?? "";
+    await olive.submit("/agents", "remove", { id: connection });
+    await expect(world.call(boards, "agent", { token: next.token })).rejects.toThrow("not_found");
+    await expect(world.call(chat, "pass", asked)).rejects.toThrow("forbidden");
+  });
+
+  test("a link that names one project leads nowhere else, and only a person can allow it", async () => {
+    const { world, olive, id, boards } = await acme();
+    const chat = await world.project(olive, "Chat");
+    const link = (more: Record<string, string>) =>
+      `/agents/allow?${new URLSearchParams({
+        ...{ project: chat.id, resource: boards.resource, return: `${chat.origin}/`, ...more },
+      })}`;
+    const wrongs: Record<string, string>[] = [
+      { return: "https://evil.example.com/" },
+      { return: "javascript:alert(1)" },
+      { project: boards.id, return: `${boards.origin}/` },
+      { project: "project_unknown" },
+      { resource: `${boards.resource}/x` },
+    ];
+    for (const wrong of wrongs) {
+      const form = { do: "allow", organization: id, scope: ["read"] };
+      expect((await olive.send(link(wrong))).status).toBe(400);
+      expect((await olive.post(link(wrong), form)).status).toBe(400);
+      expect((await olive.post(link({}), form, "https://evil.example.com")).status).toBe(403);
+    }
+    const person = await idOf(olive, boards);
+    await expect(world.call(chat, "pass", { person, resource: boards.resource })).rejects.toThrow(
+      "forbidden",
+    );
+  });
+
+  test("loses what people allowed it when it is disconnected", async () => {
+    const { world, olive, id, boards } = await acme();
+    const chat = await world.project(olive, "Chat");
+    const person = await idOf(olive, boards);
+    await olive.post(
+      `/agents/allow?${new URLSearchParams({ project: chat.id, resource: boards.resource, return: chat.origin })}`,
+      { do: "allow", organization: id, scope: ["read"] },
+    );
+    const { token } = await world.call(chat, "pass", { person, resource: boards.resource });
+    await olive.submit("/server/projects", "disconnect", { project: chat.id });
+    await expect(world.call(boards, "agent", { token })).rejects.toThrow("not_found");
+  });
+});

@@ -1,4 +1,4 @@
-import { type Access, connectAccess } from "@agent-access/client";
+import { agentAccess } from "@agent-access/client";
 import {
   type Browser as AccessBrowser,
   location,
@@ -15,21 +15,20 @@ export async function start(options: Parameters<typeof World.start>[0] = {}) {
   const olive = await world.operator();
   const project = await world.project(olive, "Notes");
   let reachable = true;
-  const access: Access = connectAccess(
-    { url: world.config.appOrigin, id: project.id, secret: project.secret },
-    {
-      now: () => world.ports.clock.getTime(),
-      fetch: (input, init) => {
-        if (!reachable) return Promise.reject(new TypeError("fetch failed"));
-        const { pathname, search } = new URL(String(input));
-        return world.fetch(pathname + search, init);
-      },
+  const people = agentAccess({
+    ...{ origin: ORIGIN, resource: `${ORIGIN}/mcp`, scopes: ["read", "write"] },
+    settings: { url: world.config.appOrigin, id: project.id, secret: project.secret },
+    now: () => world.ports.clock.getTime(),
+    fetch: (input, init) => {
+      if (!reachable) return Promise.reject(new TypeError("fetch failed"));
+      const { pathname, search } = new URL(String(input));
+      return world.fetch(pathname + search, init);
     },
-  );
+  });
   const store = openStore(":memory:");
-  const notes = createNotes({ access, store, origin: ORIGIN, shareScript: "" });
+  const notes = createNotes({ people, store, origin: ORIGIN, shareScript: "" });
   return {
-    ...{ world, olive, project, access, store, notes },
+    ...{ world, olive, project, people, store, notes },
     wait(minutes: number) {
       world.ports.clock = new Date(world.ports.clock.getTime() + minutes * 60_000);
     },

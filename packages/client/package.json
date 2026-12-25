@@ -7,7 +7,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./share-element": "./src/share-element.ts"
+    "./share-element": "./src/share-element.ts",
+    "./testing": "./src/testing.ts"
   },
   "files": [
     "dist"
@@ -21,6 +22,10 @@
       "./share-element": {
         "types": "./dist/share-element.d.ts",
         "default": "./dist/share-element.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
       }
     }
   },

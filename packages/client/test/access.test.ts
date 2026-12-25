@@ -1,11 +1,6 @@
 import { expect, test } from "vitest";
-import {
-  connectAccess,
-  type Identity,
-  readAccessSettings,
-  roleFrom,
-  type Share,
-} from "../src/index.ts";
+import { connectAccess, readAccessSettings, roleFrom, type Share } from "../src/access.ts";
+import type { Identity } from "../src/index.ts";
 
 const settings = { url: "https://access.example.com/", id: "project_a", secret: "s" };
 const MINUTE = 60_000;
@@ -47,6 +42,19 @@ test("asks once for everybody who wants to know at the same time, and again afte
   expect((await access.identity("usr_1"))?.person.name).toBe("Mia T.");
   world.answer = async () => Response.json(mia("Mia Three"));
   expect((await access.identity("usr_1", { fresh: true }))?.person.name).toBe("Mia Three");
+});
+
+test("tells a host that drops unfinished work to finish each question, also one that fails", async () => {
+  const kept: Promise<unknown>[] = [];
+  const answers = [Response.json(mia()), new Response("", { status: 500 })];
+  const access = connectAccess(settings, {
+    fetch: async () => answers.shift() ?? Response.error(),
+    waitUntil: (promise) => void kept.push(promise),
+  });
+  await Promise.all([access.identity("usr_1"), access.identity("usr_1")]);
+  expect(kept).toHaveLength(1);
+  await expect(access.identity("usr_2")).rejects.toThrow("cannot be reached");
+  expect(await Promise.all(kept)).toHaveLength(2);
 });
 
 test("an answer from before a fresh one does not replace it", async () => {
@@ -146,4 +154,20 @@ test("no settings means without Agent Access, and half of them is a mistake", ()
   expect(() => readAccessSettings({ ...env, AGENT_ACCESS_SECRET: "" })).toThrow(
     "Set AGENT_ACCESS_SECRET too",
   );
+});
+
+test("a pass is asked for once a minute, and a refusal is not remembered", async () => {
+  const { world, access } = start();
+  const boards = "https://boards.example.com/mcp";
+  world.answer = async () =>
+    Response.json({ error: { code: "forbidden", message: "" } }, { status: 403 });
+  expect(await access.pass("usr_1", boards)).toBeNull();
+  world.answer = async () => Response.json({ token: "pass_1", expiresAt: "" });
+  for (let i = 0; i < 3; i++)
+    expect(await access.pass("usr_1", boards)).toMatchObject({ token: "pass_1" });
+  expect(world.asked).toHaveLength(2);
+  await access.pass("usr_2", boards);
+  world.at = MINUTE;
+  await access.pass("usr_1", boards);
+  expect(world.asked).toHaveLength(4);
 });

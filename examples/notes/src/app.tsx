@@ -1,11 +1,9 @@
 /** Shared notes: a small project that leaves people, sign-in, sharing and credits to Agent Access. */
 import {
-  type Access,
   AccessError,
   answerSharing,
-  createAgents,
-  createSignIn,
   type Identity,
+  type People,
   type Principal,
   type Role,
 } from "@agent-access/client";
@@ -25,22 +23,20 @@ export interface Notes {
 }
 
 export function createNotes(options: {
-  access: Access;
+  people: People;
   store: Store;
   origin: string;
   /** `@agent-access/client/share-element`, bundled for the browser. */
   shareScript: string;
 }) {
-  const { access, store, origin, shareScript } = options;
-  const signIn = createSignIn({ access, origin });
-  const agents = createAgents({ access, resource: `${origin}/mcp`, scopes: ["read", "write"] });
+  const { people, store, origin, shareScript } = options;
   const notes: Notes = {
     store,
     async open(id, who) {
       const note = store.find(id);
       const role =
         note &&
-        (await access.roleOf({ organization: note.organization, shares: store.shares(id) }, who));
+        (await people.roleOf({ organization: note.organization, shares: store.shares(id) }, who));
       if (!role)
         throw new AccessError("not_found", "This note is not here, or not shared with you.");
       return { note, role };
@@ -49,17 +45,16 @@ export function createNotes(options: {
 
   const app = new Hono();
   app.use(async (c, next) => {
-    const answer = agents.metadata(c.req.raw) ?? (await signIn.handle(c.req.raw));
-    return answer ?? next();
+    return (await people.handle(c.req.raw)) ?? next();
   });
   app.on(["GET", "POST", "DELETE"], ["/mcp", "/mcp/*"], (c) =>
-    answerAgent(notes, agents, c.req.raw),
+    answerAgent(notes, people, c.req.raw),
   );
   app.get("/share.js", (c) => c.body(shareScript, 200, { "content-type": "text/javascript" }));
 
   app.get("/", async (c) => {
-    const who = await signIn.who(c.req.raw);
-    if (!who) return signIn.ask(c.req.raw);
+    const who = await people.who(c.req.raw);
+    if (!who) return people.ask(c.req.raw);
     return c.html(
       <Page title="Notes" who={who}>
         <ul>
@@ -88,7 +83,7 @@ export function createNotes(options: {
   async function sender(request: Request): Promise<Identity> {
     if (request.headers.get("origin") !== origin)
       throw new AccessError("forbidden", "Open the page again.");
-    const who = await signIn.who(request);
+    const who = await people.who(request);
     if (!who) throw new AccessError("unauthorized", "Sign in first.");
     return who;
   }
@@ -105,7 +100,7 @@ export function createNotes(options: {
   });
 
   app.get("/notes/:id", async (c) => {
-    const who = await signIn.who(c.req.raw);
+    const who = await people.who(c.req.raw);
     try {
       const { note, role } = await notes.open(c.req.param("id"), who);
       const writes = role === "editor" || role === "owner";
@@ -130,7 +125,7 @@ export function createNotes(options: {
     } catch (error) {
       // Perhaps it is shared with them, once they say who they are.
       if (error instanceof AccessError && error.code === "not_found" && !who)
-        return signIn.ask(c.req.raw);
+        return people.ask(c.req.raw);
       throw error;
     }
   });
@@ -151,21 +146,21 @@ export function createNotes(options: {
   /** Work that costs something: credits are held first, and what it came to is taken after. */
   app.post("/notes/:id/tidy", async (c) => {
     const { who, note } = await edit(c.req.raw, c.req.param("id"));
-    const { id } = await access.call("reserve", {
+    const held = await people.credits?.reserve({
       ...{ organization: note.organization, person: who.person.id, credits: TIDY_CREDITS },
       ...{ reference: crypto.randomUUID(), what: `Tidied ${note.title}`, minutes: 5 },
     });
     const body = String((await c.req.formData()).get("body"));
     store.write(note.id, body.replace(/[ \t]+/g, " ").trim());
-    await access.call("settle", { id, credits: TIDY_CREDITS });
+    if (held) await people.credits?.settle({ id: held.id, credits: TIDY_CREDITS });
     return c.redirect(`/notes/${note.id}`, 303);
   });
 
   app.all("/notes/:id/sharing", async (c) => {
-    const who = await signIn.who(c.req.raw);
+    const who = await people.who(c.req.raw);
     if (!who) throw new AccessError("unauthorized", "Sign in again, then share.");
     const { note, role } = await notes.open(c.req.param("id"), who);
-    return answerSharing(access, c.req.raw, who, {
+    return answerSharing(people, c.req.raw, who, {
       name: note.title,
       url: `${origin}/notes/${note.id}`,
       organization: note.organization,

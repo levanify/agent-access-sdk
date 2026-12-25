@@ -1,5 +1,11 @@
 /** Agents a person has let into a project, by consent or with a key. */
-import { AccessError, type AgentIdentity, type Scope } from "@agent-access/client";
+import {
+  AccessError,
+  type AgentIdentity,
+  type Pass,
+  type Reachable,
+  type Scope,
+} from "@agent-access/client";
 import { all, first, guard, guarded, sql } from "../db/sql.ts";
 import { hashToken, newId, newToken } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
@@ -7,7 +13,7 @@ import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
 import { roleIn } from "./organizations.ts";
 import { type Account, readName } from "./people.ts";
-import { onlyScopes, type Project } from "./projects.ts";
+import { onlyScopes, type Project, projects } from "./projects.ts";
 
 const KEY_PREFIX = "aak";
 
@@ -195,6 +201,65 @@ export async function removeConnection(ctx: Context, person: Account, id: string
         ]
       : []),
   ]);
+}
+
+/** The other projects, and what this person lets `from` do in each. */
+export async function reachableFor(
+  ctx: Context,
+  from: Project,
+  person: string,
+): Promise<Reachable[]> {
+  const [everything, allowed] = await Promise.all([
+    projects(ctx),
+    all<{ project_id: string; organization_id: string | null; scopes: string }>(
+      ctx.ports.db,
+      sql`SELECT project_id, organization_id, scopes FROM connections
+          WHERE person_id = ${person} AND client_id = ${from.id}`,
+    ),
+  ]);
+  return everything.flatMap(({ id, name, resource, scopes }) => {
+    if (!resource || id === from.id) return [];
+    const row = allowed.find(({ project_id }) => project_id === id);
+    return {
+      ...{ name, resource, scopes },
+      allowed: row
+        ? {
+            organization: row.organization_id,
+            scopes: onlyScopes(JSON.parse(row.scopes) as string[]),
+          }
+        : null,
+    };
+  });
+}
+
+const PASS_MINUTES = 10;
+
+/**
+ * Lets one project work in another as an agent of a person who allowed it. It is an access token like
+ * that of any other agent, so removing the connection ends it at once.
+ */
+export async function passFor(
+  { ports }: Context,
+  from: Project,
+  { person, resource }: { person: string; resource: string },
+): Promise<Pass> {
+  const token = newToken("pass");
+  // Tokens go by the real clock, as those of better-auth do.
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + PASS_MINUTES * 60_000).toISOString();
+  const [, made] = await ports.db.batch([
+    sql`DELETE FROM auth_oauth_access_token
+        WHERE user_id = ${person} AND client_id = ${from.id} AND expires_at < ${now.toISOString()}`,
+    sql`INSERT INTO auth_oauth_access_token
+          (id, token, client_id, user_id, resources, scopes, created_at, expires_at)
+        SELECT ${newId("tok")}, ${await hashToken(token)}, c.client_id, c.person_id,
+               ${JSON.stringify([resource])}, c.scopes, ${now.toISOString()}, ${expiresAt}
+        FROM connections c JOIN projects p ON p.id = c.project_id
+        WHERE c.person_id = ${person} AND c.client_id = ${from.id} AND p.resource = ${resource}`,
+  ]);
+  if (!made?.changes)
+    throw new AccessError("forbidden", "This person has not allowed that. Send them to allow it.");
+  return { token, expiresAt };
 }
 
 interface Found {

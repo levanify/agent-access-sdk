@@ -1,4 +1,5 @@
 /** What must hold on every database. Each target runs it against its own `Sql`. */
+import type { Principal } from "@agent-access/client";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { all } from "../src/db/sql.ts";
 import { migrate, type Sql } from "../src/index.ts";
@@ -71,13 +72,13 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       ).toEqual([]);
     });
 
-    test("leaving an organization ends what was shared with a colleague, and the agent they connected", async () => {
+    test("leaving an organization ends what was shared with a colleague, and what worked for them", async () => {
       const gus = await join(olive, acme, { name: "Gus", email: "gus@example.com" });
       const id = await idOf(gus, boards);
-      const page = await olive.submit(`/organizations/${acme}/groups`, "create", {
+      const groups = await olive.submit(`/organizations/${acme}/groups`, "create", {
         name: "Design",
       });
-      const group = /name="group" value="(grp_\w+)"/.exec(page)?.[1] ?? "";
+      const group = /name="group" value="(grp_\w+)"/.exec(groups)?.[1] ?? "";
       await olive.submit(`/organizations/${acme}/groups`, "put-in", { group, person: id });
       const { access_token: token } = await connectAgent(gus, boards, acme);
       expect(await world.principals(boards, id)).toEqual([
@@ -89,9 +90,34 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         principals: [`member:${acme}:${id}`, `organization:${acme}`, `group:${group}`],
       });
 
+      const chat = await world.project(olive, "Chat");
+      const asked = { person: id, resource: boards.resource };
+      await expect(world.call(chat, "pass", asked)).rejects.toThrow("forbidden");
+      const page = new URLSearchParams({ project: chat.id, resource: boards.resource });
+      page.set("return", chat.origin);
+      await gus.post(`/agents/allow?${page}`, { do: "allow", organization: acme, scope: ["read"] });
+      const { token: pass } = await world.call(chat, "pass", asked);
+      expect(await world.call(boards, "agent", { token: pass })).toMatchObject({
+        ...{ agent: { name: "Chat" }, organization: acme, scopes: ["read"] },
+      });
+
+      const everyWay = (await world.principals(boards, id)) as Principal[];
+      const behind = async () => {
+        const found = await world.call(boards, "members", {
+          principals: [...everyWay, "everyone"],
+        });
+        return found.map(({ people }) => people.map(({ name }) => name));
+      };
+      expect(await behind()).toEqual([
+        ...[["Gus"], ["Gus"], ["Gus", "Mia Member", "Olive Owner"], ["Gus"], []],
+      ]);
+
       await olive.submit(`/organizations/${acme}/people`, "remove", { person: id });
       expect(await world.principals(boards, id)).toEqual([`person:${id}`]);
-      await expect(world.call(boards, "agent", { token })).rejects.toThrow("not_found");
+      expect(await behind()).toEqual([["Gus"], [], ["Mia Member", "Olive Owner"], [], []]);
+      for (const each of [token, pass])
+        await expect(world.call(boards, "agent", { token: each })).rejects.toThrow("not_found");
+      await expect(world.call(chat, "pass", asked)).rejects.toThrow("forbidden");
       expect(
         await world.call(boards, "describe", {
           principals: [`member:${acme}:${id}`, `member:${acme}:${miaId}`, "everyone"],
@@ -112,11 +138,17 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       const guest = await acceptAsNew(world, url ?? "", "Oona Outside");
       const id = await idOf(guest, boards);
       expect(await world.principals(boards, id)).toEqual([`person:${id}`, listed.principal]);
+      const behind = async () => {
+        const [found] = await world.call(boards, "members", { principals: [listed.principal] });
+        return found?.people.map(({ name }) => name);
+      };
+      expect(await behind()).toEqual(["Oona Outside"]);
 
       // Turning the rule off closes it, and turning it on again opens it.
       const settings = `/organizations/${acme}/settings`;
       await olive.submit(settings, "rules", { public: "on" });
       expect(await world.principals(boards, id)).toEqual([`person:${id}`]);
+      expect(await behind()).toEqual([]);
       await olive.submit(settings, "rules", { public: "on", outside: "on" });
       expect(await world.principals(boards, id)).toContain(listed.principal);
 

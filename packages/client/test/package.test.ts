@@ -35,12 +35,15 @@ test("runs as plain JavaScript, and brings nothing that a product does not need"
 test("has types that a strict project accepts", async () => {
   await writeFile(
     join(product, "main.ts"),
-    `import { connectAccess, type Role } from "@agent-access/client";
+    `import { type People, readPeople, type Role } from "@agent-access/client";
      import "@agent-access/client/share-element";
-     const access = connectAccess({ url: "https://a.example", id: "a", secret: "s" });
-     export const role: Promise<Role | null> = access.roleOf({ organization: null, shares: [] }, null);
+     import { pretendPeople } from "@agent-access/client/testing";
+     const project = { origin: "https://b.example", resource: "https://b.example/mcp", scopes: [] };
+     export const people: People = readPeople({}, { ...project, project: "boards" });
+     pretendPeople(project).person("Mia");
+     export const role: Promise<Role | null> = people.roleOf({ organization: null, shares: [] }, null);
      // @ts-expect-error The shares are missing, so the types are really there.
-     access.roleOf({ organization: null }, null);`,
+     people.roleOf({ organization: null }, null);`,
   );
   const lib = ["--lib", "ES2023,DOM,DOM.Iterable", "--target", "ES2023"];
   run(TSC, "--noEmit", "--strict", "--module", "nodenext", ...lib, "main.ts");

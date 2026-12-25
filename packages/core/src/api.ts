@@ -8,9 +8,15 @@ import {
 } from "@agent-access/client";
 import { z } from "zod";
 import { readText } from "./auth/request.ts";
-import { agentOf } from "./directory/connections.ts";
+import { agentOf, passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
-import { describe, identityOf, rulesOfOrganization, search } from "./directory/identity.ts";
+import {
+  describe,
+  identityOf,
+  membersOf,
+  rulesOfOrganization,
+  search,
+} from "./directory/identity.ts";
 import { inviteToItem } from "./directory/invitations.ts";
 import { personById } from "./directory/people.ts";
 import { authenticate, type Project } from "./directory/projects.ts";
@@ -63,6 +69,13 @@ const OPERATIONS: Record<
     }),
     (ctx, _, { principals }) => describe(ctx, principals),
   ),
+  members: operation(
+    "members",
+    z.object({
+      principals: z.array(z.string().max(300).refine(isPrincipal, "Not a principal.")).max(200),
+    }),
+    (ctx, _, { principals }) => membersOf(ctx, principals),
+  ),
   rules: operation("rules", z.object({ organization: Id }), (ctx, _, { organization }) =>
     rulesOfOrganization(ctx, organization),
   ),
@@ -83,6 +96,14 @@ const OPERATIONS: Record<
         throw new AccessError("invalid", "returnTo must be a full address on the project's host.");
       return inviteToItem(ctx, by, { ...input, returnTo: to.href });
     },
+  ),
+  reachable: operation("reachable", z.object({ person: Id }), (ctx, project, { person }) =>
+    reachableFor(ctx, project, person),
+  ),
+  pass: operation(
+    "pass",
+    z.object({ person: Id, resource: z.string().max(2_000) }),
+    (ctx, project, input) => passFor(ctx, project, input),
   ),
   reserve: operation(
     "reserve",
