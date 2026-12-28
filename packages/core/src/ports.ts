@@ -81,7 +81,6 @@ export interface Pack {
 export interface Config {
   kit?: {
     gateway: string;
-    links?: Record<string, Record<string, string>> | undefined;
     personal?: string[] | undefined;
     grants: { target: string; principals: string[]; scopes: Scope[] }[];
   };

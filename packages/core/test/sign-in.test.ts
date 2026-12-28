@@ -377,6 +377,50 @@ describe("an agent", () => {
   });
 });
 
+describe("with Agent Kit", () => {
+  async function start() {
+    const { world, olive, id, boards } = await acme();
+    const kit = await world.project("Kit", ["read", "write", "publish"]);
+    world.config.kit = {
+      gateway: kit.id,
+      grants: [{ target: boards.id, principals: [`organization:${id}`], scopes: ["read"] }],
+    };
+    return { world, olive, id, boards, kit };
+  }
+
+  test("publishing is something that people have to choose", async () => {
+    const { world, olive, kit, boards } = await start();
+    const client = await registerAgent(world);
+    const box = (page: string, scope: string) =>
+      new RegExp(`<input[^>]*name="scope"[^>]*value="${scope}"[^>]*>`).exec(page)?.[0];
+    const { page } = await askConsent(olive, client, {
+      ...{ resource: kit.resource, scope: "read write publish" },
+    });
+    expect(box(page, "write")).toContain("checked");
+    expect(box(page, "publish")).toBeDefined();
+    expect(box(page, "publish")).not.toContain("checked");
+    const query = new URLSearchParams({
+      ...{ project: boards.id, resource: kit.resource, return: boards.origin },
+    });
+    const asked = await olive.page(`/agents/allow?${query}`);
+    expect(box(asked, "publish")).not.toContain("checked");
+  });
+
+  test("a key is not made for Kit, because nobody could choose its products", async () => {
+    const { olive, id, kit, boards } = await start();
+    const options = /<select[^>]*name="project"[\s\S]*?<\/select>/.exec(
+      await olive.page("/agents"),
+    )?.[0];
+    expect(options).toContain(boards.id);
+    expect(options).not.toContain(kit.id);
+    const answer = await olive.post("/agents", {
+      ...{ do: "key", name: "Script", project: kit.id, organization: id, scope: ["read"] },
+    });
+    expect(answer.status).toBe(400);
+    expect(await answer.text()).toContain("Make a key for each product");
+  });
+});
+
 describe("with a sign-in provider", () => {
   const google: Provider = {
     ...{ id: "google", label: "Google", issuer: "https://google.example" },

@@ -307,7 +307,8 @@ export function consentPage(page: {
       <fieldset>
         <legend>It will be able to</legend>
         {page.scopes.map((scope) => (
-          <Permission scope={scope} checked />
+          // What Kit publishes, everybody can see. That takes a choice, not a missed checkbox.
+          <Permission scope={scope} checked={!page.products || scope !== "publish"} />
         ))}
       </fieldset>
       <p class="quiet">
