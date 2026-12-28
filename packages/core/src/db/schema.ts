@@ -133,6 +133,12 @@ export const MIGRATIONS: string[][] = [
       token_hash TEXT PRIMARY KEY, person_id TEXT NOT NULL, expires_at TEXT NOT NULL)`,
     `CREATE TABLE attempts (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, expires_at TEXT NOT NULL)`,
   ],
+  [
+    `ALTER TABLE connections ADD COLUMN kit_targets TEXT NOT NULL DEFAULT '[]'`,
+    `CREATE TABLE kit_passes (token_hash TEXT PRIMARY KEY, source_hash TEXT NOT NULL,
+      connection_id TEXT NOT NULL, target_id TEXT NOT NULL, scopes TEXT NOT NULL, expires_at TEXT NOT NULL)`,
+    `CREATE INDEX kit_expiry ON kit_passes (expires_at)`,
+  ],
 ];
 
 /**

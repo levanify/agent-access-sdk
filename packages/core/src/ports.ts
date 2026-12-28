@@ -1,5 +1,7 @@
 /** What a cloud has to supply. Everything else lives in this package and is the same everywhere. */
 
+import type { Scope } from "@agent-access/client";
+
 export type SqlValue = string | number | null;
 
 export interface Statement {
@@ -77,6 +79,12 @@ export interface Pack {
 }
 
 export interface Config {
+  kit?: {
+    gateway: string;
+    links?: Record<string, Record<string, string>> | undefined;
+    personal?: string[] | undefined;
+    grants: { target: string; principals: string[]; scopes: Scope[] }[];
+  };
   /** Where the portal, the API and sign-in are, for example `https://access.example.com`. */
   appOrigin: string;
   /** At least 32 random bytes, base64. Signs sessions and encrypts the signing keys. */

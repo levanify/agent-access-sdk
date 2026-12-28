@@ -1,8 +1,14 @@
 /** What everybody has: the start page, the agents they connected, their account. */
 import { AccessError } from "@agent-access/client";
-import { WorksFor } from "../auth/pages.tsx";
+import { Products, WorksFor } from "../auth/pages.tsx";
 import { redirect } from "../auth/request.ts";
-import { allow, connectionsOf, createKey, removeConnection } from "../directory/connections.ts";
+import {
+  allow,
+  availableProducts,
+  connectionsOf,
+  createKey,
+  removeConnection,
+} from "../directory/connections.ts";
 import {
   createOrganization,
   mayCreateOrganizations,
@@ -117,7 +123,21 @@ export const agents: PortalPage = {
                       {c.name}
                       {c.kind === "key" && <small>Key</small>}
                     </th>
-                    <td>{c.project}</td>
+                    <td>
+                      {c.project}
+                      {c.products.length > 0 && (
+                        <small>
+                          {c.products
+                            .map((id) =>
+                              id === "*"
+                                ? "All current and future work products"
+                                : (all.find((p) => p.id === id.replace(/^private:/, ""))?.name ??
+                                  "Removed product"),
+                            )
+                            .join(", ")}
+                        </small>
+                      )}
+                    </td>
                     <td>{c.organization ?? "Only you"}</td>
                     <td>{c.scopes.join(", ")}</td>
                     <td>{c.lastUsedAt ? <When at={c.lastUsedAt} /> : "Never"}</td>
@@ -244,6 +264,8 @@ export const allowProject: PortalPage = {
   async view(visit) {
     const { ctx, person } = visit;
     const { from, to, back } = await readAsked(visit);
+    const products =
+      ctx.config.kit?.gateway === to.id ? await availableProducts(ctx, person.id) : undefined;
     return show(visit, {
       title: `Allow ${from.name} to use ${to.name}?`,
       place: "agents",
@@ -254,7 +276,11 @@ export const allowProject: PortalPage = {
             Agents in {from.name} will work in {to.name} on your behalf. You can end it at any time
             under Agents.
           </p>
-          <WorksFor organizations={await organizationsOf(ctx, person.id)} />
+          <WorksFor
+            organizations={await organizationsOf(ctx, person.id)}
+            businessOnly={!!products}
+          />
+          {products && <Products products={products} />}
           <fieldset>
             <legend>It will be able to</legend>
             {to.scopes.map((scope) => (
@@ -280,6 +306,12 @@ export const allowProject: PortalPage = {
     const { from, to, back } = await readAsked(visit);
     await allow(visit.ctx, visit.person, from, {
       ...{ project: to, stays: true },
+      ...(visit.ctx.config.kit?.gateway === to.id && {
+        targets: [
+          ...form.getAll("product").filter((id) => id !== "*"),
+          ...(form.get("allProducts") === "yes" ? ["*"] : []),
+        ],
+      }),
       organization: form.get("organization") || null,
       scopes: form.getAll("scope"),
     });

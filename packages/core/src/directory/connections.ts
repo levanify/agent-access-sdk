@@ -13,7 +13,7 @@ import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
 import { roleIn } from "./organizations.ts";
 import { type Account, readName } from "./people.ts";
-import { onlyScopes, type Project, projects } from "./projects.ts";
+import { onlyScopes, type Project, projectOf, projects } from "./projects.ts";
 
 const KEY_PREFIX = "aak";
 
@@ -26,6 +26,7 @@ export interface Connection {
   organization: string | null;
   scopes: Scope[];
   lastUsedAt: string | null;
+  products: string[];
 }
 
 export const clientLabel = (name: string | null) =>
@@ -34,16 +35,21 @@ export const clientLabel = (name: string | null) =>
 
 export async function connectionsOf({ ports }: Context, person: string): Promise<Connection[]> {
   const rows = await all<
-    Omit<Connection, "scopes" | "kind"> & { scopes: string; key: string | null }
+    Omit<Connection, "scopes" | "kind" | "products"> & {
+      targets: string;
+      scopes: string;
+      key: string | null;
+    }
   >(
     ports.db,
-    sql`SELECT c.id, c.name, c.scopes, c.key_hash AS key, c.last_used_at AS "lastUsedAt",
+    sql`SELECT c.id, c.name, c.scopes, c.kit_targets AS targets, c.key_hash AS key, c.last_used_at AS "lastUsedAt",
                p.name AS project, o.name AS organization
         FROM connections c JOIN projects p ON p.id = c.project_id
         LEFT JOIN organizations o ON o.id = c.organization_id
         WHERE c.person_id = ${person} ORDER BY c.created_at DESC, c.id LIMIT 500`,
   );
-  return rows.map(({ key, scopes, ...row }) => ({
+  return rows.map(({ key, scopes, targets, ...row }) => ({
+    products: JSON.parse(targets) as string[],
     ...row,
     kind: key ? "key" : "consent",
     scopes: onlyScopes(JSON.parse(scopes) as string[]),
@@ -94,12 +100,29 @@ export async function allow(
   allowed: Allowed & {
     /** It may go on without the person, by refreshing. */
     stays: boolean;
+    targets?: string[];
   },
 ): Promise<Scope[]> {
   const scopes = await checked(ctx, person, allowed);
   const name = clientLabel(client.name);
   const theirs = sql`person_id = ${person.id} AND client_id = ${client.id} AND project_id = ${allowed.project.id}`;
-  const same = sql`COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
+  let targets = "[]";
+  if (allowed.targets) {
+    if (!allowed.organization || !scopes.includes("read"))
+      throw new AccessError("invalid", "Choose an organization and allow reading.");
+    const available = await availableProducts(ctx, person.id, allowed.organization);
+    const all = allowed.targets.includes("*") && available.some((p) => !p.personal);
+    const selected = available.flatMap((p) =>
+      allowed.targets?.includes(p.id) && (p.personal || !all)
+        ? [p.personal ? `private:${p.id}` : p.id]
+        : [],
+    );
+    if (all) selected.push("*");
+    if (!available.length || !selected.length)
+      throw new AccessError("forbidden", "Choose a product available in this organization.");
+    targets = JSON.stringify(selected.sort());
+  }
+  const same = sql`kit_targets = ${targets} AND COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
   const changed: Statement = {
     sql: `NOT EXISTS (SELECT 1 FROM connections WHERE ${theirs.sql} AND ${same.sql})`,
     params: [...(theirs.params ?? []), ...(same.params ?? [])],
@@ -114,9 +137,9 @@ export async function allow(
         sql: `DELETE FROM connections WHERE ${theirs.sql} AND NOT (${same.sql})`,
         params: [...(theirs.params ?? []), ...(same.params ?? [])],
       },
-      sql`INSERT INTO connections (id, person_id, project_id, organization_id, client_id, name, scopes, created_at)
+      sql`INSERT INTO connections (id, person_id, project_id, organization_id, client_id, name, scopes, created_at, kit_targets)
           VALUES (${newId("con")}, ${person.id}, ${allowed.project.id}, ${allowed.organization},
-                  ${client.id}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()})
+                  ${client.id}, ${name}, ${JSON.stringify(scopes)}, ${ctx.ports.now().toISOString()}, ${targets})
           ON CONFLICT (person_id, client_id, project_id) DO NOTHING`,
       ...noted(ctx, person, allowed, name),
     ],
@@ -282,9 +305,19 @@ export async function agentOf(
   project: Project,
   token: string,
 ): Promise<AgentIdentity | null> {
-  const { db } = ctx.ports;
   const hash = await hashToken(token);
-  const row = token.startsWith(`${KEY_PREFIX}_`)
+  if (token.startsWith("kit_")) return delegatedAgent(ctx, project, hash);
+  return directAgent(ctx, project, hash, token.startsWith(`${KEY_PREFIX}_`));
+}
+
+async function directAgent(
+  ctx: Context,
+  project: Project,
+  hash: string,
+  key: boolean,
+): Promise<AgentIdentity | null> {
+  const { db } = ctx.ports;
+  const row = key
     ? await first<Found>(
         db,
         sql`SELECT id, person_id, organization_id, name, scopes AS allowed, scopes AS asked, last_used_at
@@ -323,4 +356,92 @@ function touch({ ports }: Context, { id, last_used_at }: Found) {
       sql`UPDATE connections SET last_used_at = ${ports.now().toISOString()} WHERE id = ${id}`,
     ]),
   );
+}
+
+function permits(ctx: Context, target: string, principals: readonly string[], scope: Scope) {
+  return ctx.config.kit?.grants.some(
+    (g) =>
+      g.target === target &&
+      g.scopes.includes(scope) &&
+      principals.some((p) => g.principals.includes(p)),
+  );
+}
+
+export async function availableProducts(ctx: Context, person: string, organization?: string) {
+  const identity = await identityOf(ctx, person, organization ? { organization } : undefined);
+  if (!identity) return [];
+  const policy = ctx.config.kit;
+  return (await projects(ctx))
+    .filter(
+      (p) =>
+        p.resource &&
+        p.id !== ctx.config.kit?.gateway &&
+        p.scopes.includes("read") &&
+        permits(ctx, p.id, identity.principals, "read"),
+    )
+    .map((p) => ({ ...p, personal: policy?.personal?.includes(p.id) === true }));
+}
+
+async function permitted(ctx: Context, gateway: Project, target: Project, sourceHash: string) {
+  const policy = ctx.config.kit;
+  if (!policy || gateway.id !== policy.gateway || gateway.id === target.id) return null;
+  const who = await directAgent(ctx, gateway, sourceHash, false);
+  if (!who?.organization) return null;
+  const connection = await first<{ kit_targets: string }>(
+    ctx.ports.db,
+    sql`SELECT kit_targets FROM connections WHERE id=${who.agent.id}`,
+  );
+  if (!connection) return null;
+  const allowed = JSON.parse(connection.kit_targets) as string[];
+  const personal = policy.personal?.includes(target.id) === true;
+  if (
+    personal
+      ? !allowed.includes(`private:${target.id}`)
+      : !allowed.includes("*") && !allowed.includes(target.id)
+  )
+    return null;
+  const scopes = who.scopes.filter(
+    (scope) => target.scopes.includes(scope) && permits(ctx, target.id, who.principals, scope),
+  );
+  return scopes.includes("read") ? { ...who, scopes, kit: { personal } } : null;
+}
+
+export async function delegate(
+  ctx: Context,
+  gateway: Project,
+  input: { token: string; resource: string },
+): Promise<Pass & { scopes: Scope[]; personal: boolean }> {
+  const target = await projectOf(ctx, input.resource);
+  const source = await hashToken(input.token);
+  const who = target && (await permitted(ctx, gateway, target, source));
+  if (!target || !who)
+    throw new AccessError("forbidden", "This connection cannot use that product.");
+  const token = newToken("kit");
+  const now = Date.now();
+  const expiresAt = new Date(now + 60_000).toISOString();
+  await ctx.ports.db.batch([
+    sql`DELETE FROM kit_passes WHERE expires_at <= ${new Date(now).toISOString()}`,
+    sql`INSERT INTO kit_passes (token_hash,source_hash,connection_id,target_id,scopes,expires_at)
+      VALUES (${await hashToken(token)},${source},${who.agent.id},${target.id},${JSON.stringify(who.scopes)},${expiresAt})`,
+  ]);
+  return { token, expiresAt, scopes: who.scopes, personal: who.kit.personal };
+}
+
+async function delegatedAgent(
+  ctx: Context,
+  target: Project,
+  hash: string,
+): Promise<AgentIdentity | null> {
+  if (!ctx.config.kit) return null;
+  const pass = await first<{ source_hash: string; connection_id: string; scopes: string }>(
+    ctx.ports.db,
+    sql`SELECT source_hash,connection_id,scopes FROM kit_passes WHERE token_hash=${hash}
+      AND target_id=${target.id} AND expires_at > ${new Date().toISOString()}`,
+  );
+  if (!pass) return null;
+  const gateway = (await projects(ctx)).find((p) => p.id === ctx.config.kit?.gateway);
+  const who = gateway && (await permitted(ctx, gateway, target, pass.source_hash));
+  if (!who || who.agent.id !== pass.connection_id) return null;
+  const issued = JSON.parse(pass.scopes) as string[];
+  return { ...who, scopes: who.scopes.filter((s) => issued.includes(s)) };
 }

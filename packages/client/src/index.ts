@@ -1,5 +1,6 @@
 export {
   type AccessSettings,
+  connectAccess,
   type Directory,
   type Item,
   type Reaching,
@@ -7,6 +8,7 @@ export {
   roleFrom,
   type Share,
 } from "./access.ts";
+export { createAgents } from "./agents.ts";
 export { readPeople } from "./choose.ts";
 export * from "./contracts.ts";
 export { type HostOrganization, type HostPerson, hostApp, signHostPerson } from "./host-app.ts";

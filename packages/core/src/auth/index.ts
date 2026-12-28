@@ -6,7 +6,7 @@
 import { AccessError } from "@agent-access/client";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { first, sql } from "../db/sql.ts";
-import { allow, clientLabel } from "../directory/connections.ts";
+import { allow, availableProducts, clientLabel } from "../directory/connections.ts";
 import { accept, hasOpenInvitation, invitationOf } from "../directory/invitations.ts";
 import { organizationsOf } from "../directory/organizations.ts";
 import {
@@ -399,7 +399,16 @@ export function createAuth(ctx: Context): Auth {
     const asked = await readConsent(signed);
     if (!asked) return messagePage(400, EXPIRED, AGAIN);
     const { client, project, query, scopes } = asked;
+    const products =
+      ctx.config.kit?.gateway === project.id ? await availableProducts(ctx, person.id) : undefined;
+    if (products && !products.length)
+      return messagePage(
+        403,
+        "No products available",
+        "Ask your organization to give you access to a product before connecting.",
+      );
     return consentPage({
+      products,
       person,
       organizations: await organizationsOf(ctx, person.id),
       project,
@@ -422,6 +431,12 @@ export function createAuth(ctx: Context): Auth {
     if (accepted) {
       const chosen = asked.scopes.filter((s) => form.getAll("scope").includes(s));
       const allowed = await allow(ctx, person, asked.client, {
+        ...(asked.project.id === ctx.config.kit?.gateway && {
+          targets: [
+            ...form.getAll("product").filter((id) => id !== "*"),
+            ...(form.get("allProducts") === "yes" ? ["*"] : []),
+          ],
+        }),
         project: asked.project,
         organization: form.get("organization") || null,
         scopes: chosen,

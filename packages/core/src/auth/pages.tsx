@@ -265,6 +265,7 @@ export function consentPage(page: {
   /** Host that vouches for the client's identity. Null when it registered itself. */
   verifiedHost: string | null;
   redirectUri: URL;
+  products: (Project & { personal: boolean })[] | undefined;
   scopes: AgentScope[];
   /** Signed by better-auth. Sent back untouched with the answer. */
   request: string;
@@ -301,7 +302,8 @@ export function consentPage(page: {
         )}
         . Continue only if you just started connecting from there.
       </p>
-      <WorksFor organizations={organizations} />
+      <WorksFor organizations={organizations} businessOnly={!!page.products} />
+      {page.products && <Products products={page.products} />}
       <fieldset>
         <legend>It will be able to</legend>
         {page.scopes.map((scope) => (
@@ -327,7 +329,13 @@ export function consentPage(page: {
 }
 
 /** An agent works for one organization, so that nothing of another can end up there. */
-export function WorksFor({ organizations }: { organizations: { id: string; name: string }[] }) {
+export function WorksFor({
+  organizations,
+  businessOnly = false,
+}: {
+  businessOnly?: boolean;
+  organizations: { id: string; name: string }[];
+}) {
   if (!organizations.length) return null;
   return (
     <fieldset>
@@ -338,15 +346,39 @@ export function WorksFor({ organizations }: { organizations: { id: string; name:
           <span>{name}</span>
         </label>
       ))}
-      <label class="choice">
-        <input type="radio" name="organization" value="" />
-        <span>
-          Only me
-          <small>
-            What is yours alone, and what people outside your organizations shared with you.
-          </small>
-        </span>
-      </label>
+      {!businessOnly && (
+        <label class="choice">
+          <input type="radio" name="organization" value="" />
+          <span>
+            Only me
+            <small>
+              What is yours alone, and what people outside your organizations shared with you.
+            </small>
+          </span>
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
+export function Products({ products }: { products: (Project & { personal: boolean })[] }) {
+  return (
+    <fieldset>
+      <legend>Products this app may use in the selected organization</legend>
+      {products.map((product) => (
+        <label>
+          <input type="checkbox" name="product" value={product.id} checked={!product.personal} />{" "}
+          {product.name}
+          {product.personal ? " (personal, requires separate permission)" : ""}
+        </label>
+      ))}
+      {products.some((p) => !p.personal) && (
+        <label>
+          <input type="checkbox" name="allProducts" value="yes" /> Allow all current and future work
+          products. Personal products still require separate permission.
+        </label>
+      )}
+      <p>Organization permissions and sharing still apply. Reconnect to change your choices.</p>
     </fieldset>
   );
 }

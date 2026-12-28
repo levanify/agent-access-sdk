@@ -321,11 +321,14 @@ export async function connectAgent(
   organizationId: string,
   scope: string[] = ["read", "write", "offline_access"],
   client?: string,
+  products: string[] = [],
 ) {
   const id = client ?? (await registerAgent(browser.world));
   const { request } = await askConsent(browser, id, { resource: project.resource });
   const answer = await browser.post("/oauth2/consent", {
     ...{ request, scope, organization: organizationId, answer: "allow" },
+    product: products.filter((p) => p !== "*"),
+    ...(products.includes("*") && { allProducts: "yes" }),
   });
   const code = new URL(location(answer)).searchParams.get("code") ?? "";
   const tokens = await agentTokens(browser.world, id, {

@@ -1,4 +1,6 @@
 /** Reads and checks `Config` from environment variables. */
+import { SCOPES } from "@agent-access/client";
+import { z } from "zod";
 import { decimals } from "./currency.ts";
 import type { Config, Pack, Provider } from "./ports.ts";
 
@@ -13,6 +15,26 @@ export class ConfigError extends Error {
 export const isLocalHost = (hostname: string) =>
   hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
 
+const kitPolicy = z.strictObject({
+  gateway: z.string().startsWith("project_"),
+  personal: z.array(z.string().startsWith("project_")).optional(),
+  grants: z.array(
+    z.strictObject({
+      target: z.string().startsWith("project_"),
+      principals: z.array(z.string().regex(/^(organization:\w+|member:\w+:\w+|group:\w+)$/)).min(1),
+      scopes: z.array(z.enum(SCOPES)).min(1),
+    }),
+  ),
+});
+function readKit(raw: string) {
+  try {
+    return kitPolicy.parse(JSON.parse(raw));
+  } catch {
+    throw new ConfigError(
+      "KIT_POLICY must name a gateway project and grants with target, principals and scopes.",
+    );
+  }
+}
 export function readConfig(env: Env, options: { production: boolean }): Config {
   const app = parseOrigin(
     need(env, "APP_ORIGIN", "this server's address: https://access.example.com"),
@@ -52,6 +74,7 @@ export function readConfig(env: Env, options: { production: boolean }): Config {
     throw new ConfigError("Set CREDITS=on too, because without it nobody needs to buy credits.");
   return {
     appOrigin: app.origin,
+    ...(env.KIT_POLICY && { kit: readKit(env.KIT_POLICY) }),
     masterKey,
     ownerKey,
     signUp,

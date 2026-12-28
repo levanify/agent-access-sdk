@@ -1,7 +1,7 @@
 /** The API for projects: `POST /v1/{operation}`, with the project's id and secret as Basic auth. */
 import { AccessError, type Api, type Operation, type Principal } from "@agent-access/client";
 import { z } from "zod";
-import { agentOf, passFor, reachableFor } from "./directory/connections.ts";
+import { agentOf, delegate, passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
 import {
   describe,
@@ -93,6 +93,11 @@ const OPERATIONS: Record<
   ),
   reachable: operation("reachable", z.object({ person: Id }), (ctx, project, { person }) =>
     reachableFor(ctx, project, person),
+  ),
+  delegate: operation(
+    "delegate",
+    z.strictObject({ token: z.string().min(1).max(500), resource: z.string().max(2000) }),
+    delegate,
   ),
   pass: operation(
     "pass",

@@ -1,7 +1,7 @@
 /** What must hold on every database. Each target runs it against its own `Sql`. */
 import type { Principal } from "@agent-access/client";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { all } from "../src/db/sql.ts";
+import { all, sql } from "../src/db/sql.ts";
 import { migrate, type Sql } from "../src/index.ts";
 import {
   acceptAsNew,
@@ -52,6 +52,180 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       await Promise.all([migrate(one), migrate(two)]);
       await migrate(one);
       expect(await all(two, { sql: "SELECT COUNT(*) AS n FROM memberships" })).toEqual([{ n: 0 }]);
+    });
+
+    test("a Kit pass follows the original user, product selection and revocation", async () => {
+      const kit = await world.project("Kit");
+      const sites = await world.project("Sites");
+      const shared = {
+        target: boards.id,
+        principals: [`member:${acme}:${miaId}`],
+        scopes: ["read", "write"] as ("read" | "write")[],
+      };
+      const grants = [shared];
+      world.config.kit = { gateway: kit.id, grants };
+      try {
+        const one = await connectAgent(mia, kit, acme, ["read"], undefined, [boards.id]);
+        const two = await connectAgent(mia, kit, acme, undefined, undefined, ["*"]);
+        const ask = (token: string, destination = boards) =>
+          world.call(kit, "delegate", { token, resource: destination.resource });
+        const pass = await ask(one.access_token);
+        const who = await world.call(boards, "agent", { token: pass.token });
+        expect(who).toMatchObject({ organization: acme, person: { id: miaId }, scopes: ["read"] });
+        await expect(world.call(sites, "agent", { token: pass.token })).rejects.toThrow(
+          "not_found",
+        );
+        await expect(ask(pass.token)).rejects.toThrow("forbidden");
+        grants.push({ ...shared, target: sites.id });
+        await expect(ask(one.access_token, sites)).rejects.toThrow("forbidden");
+        const other = await ask(two.access_token, sites);
+        await mia.submit("/agents", "remove", { id: who.agent.id });
+        await expect(world.call(boards, "agent", { token: pass.token })).rejects.toThrow(
+          "not_found",
+        );
+        expect((await world.call(sites, "agent", { token: other.token })).scopes).toEqual([
+          "read",
+          "write",
+        ]);
+        shared.principals.length = 0;
+        await expect(world.call(sites, "agent", { token: other.token })).rejects.toThrow(
+          "not_found",
+        );
+      } finally {
+        delete world.config.kit;
+      }
+    });
+
+    test("a Harness project may use exactly the chosen Kit products", async () => {
+      const harness = await world.project("Harness");
+      const kit = await world.project(
+        "Workbench Kit",
+        ["read", "write"],
+        "https://workbench-kit.example.com",
+      );
+      const extra = await world.project("Other");
+      world.config.kit = {
+        gateway: kit.id,
+        grants: [boards.id, extra.id].map((target) => ({
+          target,
+          principals: [`organization:${acme}`],
+          scopes: ["read", "write"],
+        })),
+      };
+      try {
+        const query = new URLSearchParams({
+          project: harness.id,
+          resource: kit.resource,
+          return: harness.origin,
+        });
+        await mia.post(`/agents/allow?${query}`, {
+          do: "allow",
+          organization: acme,
+          scope: ["read"],
+          product: [boards.id],
+        });
+        const { token } = await world.call(harness, "pass", {
+          person: miaId,
+          resource: kit.resource,
+        });
+        const pass = await world.call(kit, "delegate", { token, resource: boards.resource });
+        expect(await world.call(boards, "agent", { token: pass.token })).toMatchObject({
+          person: { id: miaId },
+          scopes: ["read"],
+        });
+        await expect(
+          world.call(kit, "delegate", { token, resource: extra.resource }),
+        ).rejects.toThrow("forbidden");
+      } finally {
+        delete world.config.kit;
+      }
+    });
+
+    test("a future-products grant cannot include personal memory", async () => {
+      const kit = await world.project(
+        "Kit privacy",
+        ["read", "write"],
+        "https://privacy-kit.example.com",
+      );
+      const memory = await world.project(
+        "Personal memory",
+        ["read", "write"],
+        "https://privacy-memory.example.com",
+      );
+      world.config.kit = {
+        gateway: kit.id,
+        personal: [memory.id],
+        grants: [memory.id, boards.id].map((target) => ({
+          target,
+          principals: [`organization:${acme}`],
+          scopes: ["read"],
+        })),
+      };
+      try {
+        const ask = async (products: string[]) => {
+          const grant = await connectAgent(mia, kit, acme, undefined, undefined, products);
+          return world.call(kit, "delegate", {
+            token: grant.access_token,
+            resource: memory.resource,
+          });
+        };
+        await expect(ask(["*"])).rejects.toThrow("forbidden");
+        const pass = await ask(["*", memory.id]);
+        const read = () => world.call(memory, "agent", { token: pass.token });
+        expect(await read()).toMatchObject({ scopes: ["read"], kit: { personal: true } });
+        await world.ports.db.batch([sql`UPDATE kit_passes SET expires_at='2000-01-01'`]);
+        await expect(read()).rejects.toThrow("not_found");
+      } finally {
+        delete world.config.kit;
+      }
+    });
+
+    test("a live Kit pass loses write access on group removal and stops when membership ends", async () => {
+      const team = await organization(olive, "Kit test organization");
+      const kit = await world.project(
+        "Team Kit",
+        ["read", "write"],
+        "https://team-kit.example.com",
+      );
+      const pilot = await join(olive, team, {
+        name: "Pilot Editor",
+        email: "kit-editor@example.com",
+      });
+      const id = await idOf(pilot, boards);
+      const path = `/organizations/${team}/groups`;
+      const html = await olive.submit(path, "create", { name: "Kit editors" });
+      const group = /name="group" value="(grp_\w+)"/.exec(html)?.[1] ?? "";
+      await olive.submit(path, "put-in", { group, person: id });
+      world.config.kit = {
+        gateway: kit.id,
+        grants: [
+          { target: boards.id, principals: [`organization:${team}`], scopes: ["read"] },
+          { target: boards.id, principals: [`group:${group}`], scopes: ["write"] },
+        ],
+      };
+      try {
+        const grant = await connectAgent(pilot, kit, team, undefined, undefined, [boards.id]);
+        const request = { token: grant.access_token, resource: boards.resource };
+        await expect(world.call(boards, "delegate", request)).rejects.toThrow("forbidden");
+        await expect(
+          world.call(kit, "delegate", { ...request, resource: `${boards.resource}/other` }),
+        ).rejects.toThrow("forbidden");
+        const pass = await world.call(kit, "delegate", request);
+        const read = () => world.call(boards, "agent", { token: pass.token });
+        expect((await read()).scopes).toEqual(["read", "write"]);
+        await olive.submit(path, "take-out", { group, person: id });
+        expect((await read()).scopes).toEqual(["read"]);
+        const limited = await world.call(kit, "delegate", request);
+        await olive.submit(path, "put-in", { group, person: id });
+        expect((await world.call(boards, "agent", { token: limited.token })).scopes).toEqual([
+          "read",
+        ]);
+        await olive.submit(`/organizations/${team}/people`, "remove", { person: id });
+        await expect(read()).rejects.toThrow("not_found");
+        await expect(world.call(kit, "delegate", request)).rejects.toThrow("forbidden");
+      } finally {
+        delete world.config.kit;
+      }
     });
 
     test("a colleague is found by any part of their name or address, and nobody else is", async () => {

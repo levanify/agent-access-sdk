@@ -70,6 +70,7 @@ export interface Identity {
 
 /** An agent acts for one person in one organization, and `principals` holds nothing beyond that. */
 export interface AgentIdentity extends Identity {
+  kit?: { personal: boolean };
   agent: { id: string; name: string };
   scopes: Scope[];
   /** Who pays for what it does. Null for someone who is in no organization. */
@@ -151,6 +152,10 @@ export interface Pass {
 
 /** The API for projects. Each is `POST /v1/{name}` with the project's id and secret as Basic auth. */
 export interface Api {
+  delegate: {
+    input: { token: string; resource: string };
+    output: Pass & { scopes: Scope[]; personal: boolean };
+  };
   identity: { input: { person: string }; output: Identity };
   agent: { input: { token: string }; output: AgentIdentity };
   search: { input: { person: string; organization: string; text: string }; output: Listed[] };
