@@ -22,6 +22,7 @@ starts it at http://localhost:8788 and prints the owner key. The data is in a vo
 | `TRUST_PROXY` | no | `1` behind a proxy that sets `X-Forwarded-For`. Otherwise everybody behind it shares one limit for guesses |
 | `SIGN_UP` | no | `invited` (default): only people who were invited, or who belong to `OIDC_ORGANIZATION`. `anyone`: also everybody the providers know |
 | `CREDITS` | no | `off` (default): use is recorded and new organizations have no limit. `on`: each has a balance |
+| `KIT_POLICY` | no | [Agent Kit](#agent-kit) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | [Google](#google) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no | [Company accounts](#company-accounts) |
 | `SMTP_URL`, `MAIL_FROM` | no | [Email](#email) |
@@ -60,6 +61,30 @@ key is sent only over `https://`, or to this computer.
 
 Whoever has the owner key can do all of this from anywhere that reaches the server. After 20 wrong keys from one
 network, it answers nobody there for 15 minutes.
+
+## Agent Kit
+
+[Agent Kit](https://github.com/levanify/agent-kit) is one address through which agents use several products.
+`KIT_POLICY` says which of its connected projects is Kit, and who may use which product through it:
+
+```json
+{
+  "gateway": "project_kit",
+  "personal": ["project_memory"],
+  "grants": [
+    { "target": "project_office", "principals": ["organization:org_team"], "scopes": ["read", "write"] },
+    { "target": "project_memory", "principals": ["group:grp_pilot"], "scopes": ["read", "write"] }
+  ]
+}
+```
+
+A principal is `organization:<id>`, `group:<id>` or `member:<organization>:<person>`, and `agent-access list` has the
+ids of the projects. Products under `personal` are never part of "all products": each person ticks them on their
+own. The policy only takes away. People still need access to the product itself, and choose the products and
+what the agent may do when they connect it.
+
+The server reads it when it starts. Without it Kit gets nothing, also for connections that are there already.
+Kit has no keys: scripts use a key for each product.
 
 ## Google
 

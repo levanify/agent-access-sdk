@@ -189,9 +189,11 @@ export const agents: PortalPage = {
                   <div class="field">
                     <label for="project">For</label>
                     <select id="project" name="project">
-                      {open.map(({ id, name }) => (
-                        <option value={id}>{name}</option>
-                      ))}
+                      {open
+                        .filter(({ id }) => id !== ctx.config.kit?.gateway)
+                        .map(({ id, name }) => (
+                          <option value={id}>{name}</option>
+                        ))}
                     </select>
                   </div>
                   <WorksFor organizations={mine} />
@@ -220,6 +222,12 @@ export const agents: PortalPage = {
     }
     const project = (await projects(ctx)).find(({ id }) => id === form.get("project"));
     if (!project?.resource) throw new AccessError("invalid", "Choose what the key is for.");
+    // Kit does what somebody chose on the consent page, and a key has no such choice.
+    if (project.id === ctx.config.kit?.gateway)
+      throw new AccessError(
+        "invalid",
+        `${project.name} needs somebody to choose products in a browser. Make a key for each product instead.`,
+      );
     const key = await createKey(ctx, person, {
       project,
       organization: form.get("organization") || null,
@@ -284,7 +292,7 @@ export const allowProject: PortalPage = {
           <fieldset>
             <legend>It will be able to</legend>
             {to.scopes.map((scope) => (
-              <Permission scope={scope} checked />
+              <Permission scope={scope} checked={!products || scope !== "publish"} />
             ))}
           </fieldset>
           <p class="quiet">
