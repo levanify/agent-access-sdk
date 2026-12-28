@@ -12,7 +12,7 @@ pnpm --filter @agent-access/client pack --pack-destination dist
 ```
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.1.0.tgz
+pnpm add ./vendor/agent-access-client-0.2.1.tgz
 ```
 
 Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
