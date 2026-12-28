@@ -367,16 +367,21 @@ export function Products({ products }: { products: (Project & { personal: boolea
     <fieldset>
       <legend>Products this app may use in the selected organization</legend>
       {products.map((product) => (
-        <label>
-          <input type="checkbox" name="product" value={product.id} checked={!product.personal} />{" "}
-          {product.name}
-          {product.personal ? " (personal, requires separate permission)" : ""}
+        <label class="choice">
+          <input type="checkbox" name="product" value={product.id} checked={!product.personal} />
+          <span>
+            {product.name}
+            {product.personal && <small>Personal. Requires separate permission.</small>}
+          </span>
         </label>
       ))}
       {products.some((p) => !p.personal) && (
-        <label>
-          <input type="checkbox" name="allProducts" value="yes" /> Allow all current and future work
-          products. Personal products still require separate permission.
+        <label class="choice">
+          <input type="checkbox" name="allProducts" value="yes" />
+          <span>
+            Allow all current and future work products
+            <small>Personal products still require separate permission.</small>
+          </span>
         </label>
       )}
       <p>Organization permissions and sharing still apply. Reconnect to change your choices.</p>
