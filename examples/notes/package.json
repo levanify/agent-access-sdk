@@ -1,6 +1,6 @@
 {
   "name": "@agent-access/example-notes",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A small project that uses all of Agent Access.",
   "type": "module",
   "private": true,
