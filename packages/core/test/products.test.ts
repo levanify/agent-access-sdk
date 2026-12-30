@@ -7,6 +7,7 @@ import {
   type RecordedAction,
 } from "@agent-access/client";
 import { beforeEach, describe, expect, test } from "vitest";
+import { stored } from "./cast.ts";
 import {
   type Browser,
   connectAgent,
@@ -84,6 +85,13 @@ describe("what agents did", () => {
       recorder.record(by, { action: "a".repeat(128), outcome: "ok", item: "\u754c".repeat(200) });
     await recorder.recorded();
     expect(await listed()).toHaveLength(100);
+  });
+
+  test("what a newer product adds to a record is left out, and the rest is kept", async () => {
+    const newer = { ...action(), title: "The plan for March" };
+    await world.call(boards, "record", { actions: [newer] });
+    expect((await listed()).map(({ id }) => id)).toEqual([newer.id]);
+    expect(JSON.stringify(await stored(world.ports.db))).not.toContain("March");
   });
 
   test("whatever trace a product accepts is accepted here", async () => {

@@ -35,8 +35,8 @@ const Text = z.string().max(300);
 const isPrincipal = (text: string): text is Principal =>
   /^(everyone|(person|group|organization|invite):\w+|member:\w+:\w+)$/.test(text);
 
-/** Unknown fields are refused, so that nothing that somebody wrote gets in by mistake. */
-const Action = z.strictObject({
+/** Fields that are not here are left out: products are updated apart, and may say more one day. */
+const Action = z.object({
   ...{ id: z.uuid(), at: z.iso.datetime(), organization: Id, person: Id, connection: Id },
   // As `traceOf` in the client reads it. It comes from a header, so anybody can send one.
   trace: z.guid().nullable(),
