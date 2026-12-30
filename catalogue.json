@@ -371,7 +371,8 @@
       "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
       "packages/core/test/operator.test.ts: a project that moves takes people to its new address only",
       "packages/core/test/operator.test.ts: a project that offers less leaves its agents connected, and lets them do less",
-      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays"
+      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays",
+      "packages/core/test/products.test.ts: nobody can read any more what they did before, whoever reported it"
     ],
     "POST /v1/pass": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
@@ -402,7 +403,8 @@
       "packages/core/test/products.test.ts: one record that is refused does not take the others with it",
       "packages/core/test/products.test.ts: whatever trace a product accepts is accepted here",
       "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization",
-      "packages/core/test/products.test.ts: a hundred records with the longest names arrive, whatever the server takes at once"
+      "packages/core/test/products.test.ts: a hundred records with the longest names arrive, whatever the server takes at once",
+      "packages/core/test/products.test.ts: what is reported at that moment is private too"
     ],
     "POST /v1/reserve": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
@@ -460,7 +462,9 @@
     "@agent-access/client answerSharing": [
       "examples/notes/test/notes.test.ts: a colleague is found, let in, given more, and taken off again",
       "examples/notes/test/notes.test.ts: an editor cannot make owners, or touch one, and an item always has an owner",
-      "packages/client/test/people.test.ts: an agent cannot change who has access, and its person can"
+      "packages/client/test/people.test.ts: an agent cannot change who has access, and its person can",
+      "packages/client/test/sharing.test.ts: the last owner who is still here stays one, when others left (%s)",
+      "packages/client/test/sharing.test.ts: two owners who remove %s at once leave one, when the store checks"
     ],
     "@agent-access/client connectAccess": [
       "packages/client/test/access.test.ts: asks once for everybody who wants to know at the same time, and again after a minute",
@@ -475,10 +479,12 @@
       "packages/client/test/actions.test.ts: what is refused does not hold up what follows, and is not sent again",
       "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together",
       "packages/client/test/actions.test.ts: a server that stops sends what an outage left waiting",
-      "packages/client/test/actions.test.ts: a batch that is too large goes out in parts, and only a record that is too large alone is lost"
+      "packages/client/test/actions.test.ts: a batch that is too large goes out in parts, and only a record that is too large alone is lost",
+      "packages/client/test/actions.test.ts: a server that stops waits eight seconds at most when Agent Access %s"
     ],
     "@agent-access/client hostApp": [
-      "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time"
+      "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time",
+      "packages/client/test/people.test.ts: signs in somebody with hundreds of groups, and somebody else after them"
     ],
     "@agent-access/client justMe": [
       "packages/client/test/people.test.ts: lets in nobody without the owner key, and leads nowhere else"
