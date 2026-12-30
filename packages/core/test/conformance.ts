@@ -13,11 +13,14 @@ import {
   type Project,
   World,
 } from "./support.ts";
+import { upgrade } from "./upgrade.ts";
 
 export interface Harness {
   db: Sql;
   /** Two connections to one database without tables. */
   empty: [Sql, Sql];
+  /** Another one without tables. */
+  old: Sql;
   close(): Promise<void>;
 }
 
@@ -59,6 +62,8 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       await migrate(one);
       expect(await all(two, { sql: "SELECT COUNT(*) AS n FROM memberships" })).toEqual([{ n: 0 }]);
     });
+
+    upgrade(() => harness.old);
 
     describe("Agent Kit", () => {
       let kit: Project;

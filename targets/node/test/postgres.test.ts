@@ -24,11 +24,13 @@ if (url)
       openPostgres(shared),
       openPostgres(shared),
     ];
+    const old = openPostgres(await newDatabase());
     return {
       db,
       empty,
+      old,
       async close() {
-        for (const open of [db, ...empty]) await open.close();
+        for (const open of [db, old, ...empty]) await open.close();
         for (const name of names) await admin.query(`DROP DATABASE ${name}`);
         await admin.end();
       },
