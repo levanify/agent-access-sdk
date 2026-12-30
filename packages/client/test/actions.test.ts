@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { createRecorder, traceOf } from "../src/actions.ts";
 import { AccessError, type ActionRecord, type AgentIdentity } from "../src/index.ts";
 
@@ -74,6 +74,39 @@ test("a server that stops while Agent Access is away does not wait for ever", as
   await recorder.recorded();
   expect(asked()).toBe(8);
 });
+
+const refuses = () => Promise.reject(away());
+const hangs = () =>
+  // As the client does, which gives up after ten seconds.
+  new Promise((_, reject) => setTimeout(() => reject(away()), 10_000));
+test.each([
+  ["refuses", refuses],
+  ["hangs", hangs],
+])("a server that stops waits eight seconds at most when Agent Access %s", async (_, call) => {
+  vi.useFakeTimers();
+  const recorder = createRecorder({ call: call as never });
+  for (let at = 0; at < 150; at++) recorder.record(agent, { action: "edit", outcome: "ok" });
+  await vi.advanceTimersByTimeAsync(300);
+  let ended = false;
+  void recorder.recorded().then(() => {
+    ended = true;
+  });
+  await vi.advanceTimersByTimeAsync(8_000);
+  expect(ended).toBe(true);
+});
+
+test("a server that stops tries at once, also when it would have waited for the next try", async () => {
+  vi.useFakeTimers();
+  const { got, access: to } = access(away(), away(), away());
+  const recorder = createRecorder(to);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  // Now it waits eight seconds for its last try.
+  await vi.advanceTimersByTimeAsync(2_600);
+  void recorder.recorded();
+  await vi.advanceTimersByTimeAsync(100);
+  expect(got.flat()).toHaveLength(1);
+});
+afterEach(() => void vi.useRealTimers());
 
 test("after a long outage the next action takes the earlier ones along", async () => {
   const { got, recorder } = await givenUp("first");

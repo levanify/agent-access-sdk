@@ -19,7 +19,7 @@ export interface Done {
 export interface Recorder {
   /** Call it for each tool that an agent used, however that ended. Returns at once. */
   record(agent: AgentIdentity, done: Done): void;
-  /** When everything until now was sent or given up. For a server that stops. */
+  /** When everything until now was sent or given up, after eight seconds at most. For a server that stops. */
   recorded(): Promise<void>;
 }
 
@@ -37,6 +37,8 @@ const MOST_AT_ONCE = 100;
 /** While Agent Access is away. More than this is lost, so that memory stays bounded. */
 const MOST_WAITING = 5_000;
 const PAUSES = [500, 2_000, 8_000];
+/** For `recorded()`. Docker kills a server ten seconds after it asked it to stop. */
+const LONGEST_STOP = 8_000;
 
 export function createRecorder(
   access: Pick<Access, "call">,
@@ -45,6 +47,8 @@ export function createRecorder(
 ): Recorder {
   const waiting: ActionRecord[] = [];
   let sending: Promise<void> | null = null;
+  /** Ends the pause between two tries. */
+  let wake = () => {};
 
   async function send() {
     let tries = 0;
@@ -66,7 +70,12 @@ export function createRecorder(
         // What is still waiting goes out with the next action, or when the server stops.
         if (!never && wait === undefined) return;
         if (!never && wait !== undefined) {
-          await pause(wait);
+          await Promise.race([
+            pause(wait),
+            new Promise<void>((resolve) => {
+              wake = resolve;
+            }),
+          ]);
           continue;
         }
         // It must not hold up the others.
@@ -85,6 +94,14 @@ export function createRecorder(
     await sending;
   }
 
+  async function sendAll() {
+    // Nothing comes after this, so it does not wait for the next try.
+    wake();
+    await sending;
+    // Agent Access may be back since the last try.
+    if (waiting.length) await (sending ?? start());
+  }
+
   return {
     record({ organization, person, agent }, { trace = null, item = null, ms, ...done }) {
       if (!organization || waiting.length >= MOST_WAITING) return;
@@ -96,9 +113,12 @@ export function createRecorder(
       if (sending === null) void start();
     },
     async recorded() {
-      await sending;
-      // Agent Access may be back since the last try, and nothing comes after this one.
-      if (waiting.length) await (sending ?? start());
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const late = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LONGEST_STOP);
+      });
+      await Promise.race([sendAll(), late]);
+      clearTimeout(timer);
     },
   };
 }
