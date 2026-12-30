@@ -1,0 +1,30 @@
+name: Guard
+# Judges a pull request with the rules of `main`, which the pull request cannot change.
+# It only reads the files of the pull request. Never run, install or build them here: this workflow is trusted.
+# The original is in agent-kit. Copy it unchanged.
+on:
+  pull_request_target:
+permissions:
+  contents: read
+concurrency:
+  group: guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --quiet --depth=1 origin main:refs/remotes/origin/main
+          git fetch --quiet --depth=1 origin "refs/pull/$NUMBER/head"
+          git worktree add --quiet --detach ../change FETCH_HEAD
+          node scripts/standard.mjs ../change

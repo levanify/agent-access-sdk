@@ -12,12 +12,14 @@ import { createNotes } from "../src/app.tsx";
 import { bundleShareElement } from "../src/share-script.ts";
 import { openStore } from "../src/store.ts";
 
-// The browser that Playwright downloads, or the Chrome that is installed. Never the real keychain.
+// CHROMIUM, the browser that Playwright downloads, or the Chrome that is installed. Never the real keychain.
 const args = ["--use-mock-keychain"];
+const { CHROMIUM, CI } = process.env;
 const browser: Browser | null = await chromium
-  .launch({ args })
+  .launch({ args, ...(CHROMIUM && { executablePath: CHROMIUM }) })
   .catch(() => chromium.launch({ args, channel: "chrome" }))
   .catch(() => null);
+if (!browser && CI) throw new Error("CI has no browser for the share dialog.");
 if (!browser)
   process.stderr.write("Share dialog not tested: run `pnpm exec playwright install chromium`.\n");
 afterAll(() => browser?.close());
