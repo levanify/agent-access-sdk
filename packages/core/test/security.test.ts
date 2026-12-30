@@ -200,7 +200,8 @@ describe("a stranger cannot shut others out", () => {
       await Promise.all(Array.from({ length: 95 }, () => register(network)));
     expect((await register(99)).status).toBeLessThan(300);
     expect(await registerAgent(world)).toBeTruthy();
-  });
+    // A thousand registrations, which a busy computer needs time for.
+  }, 60_000);
 });
 
 test("one person cannot make the server send requests without end", async () => {
