@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/*.md"]
+    "includes": ["**", "!**/dist", "!**/*.md", "!**/scripts/standard.mjs", "!**/scripts/bench.mjs"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -17,10 +17,12 @@
     "rules": {
       "nursery": {
         "noFloatingPromises": "error",
-        "noMisusedPromises": "error"
+        "noMisusedPromises": "error",
+        "useExhaustiveSwitchCases": "error"
       },
       "suspicious": {
-        "noImportCycles": "error"
+        "noImportCycles": "error",
+        "noExplicitAny": "error"
       },
       "correctness": {
         "useImportExtensions": {
@@ -28,7 +30,12 @@
           "options": {
             "forceJsExtensions": false
           }
-        }
+        },
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error"
       }
     }
   },

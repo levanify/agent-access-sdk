@@ -8,9 +8,12 @@ import { createOutbound } from "./outbound.ts";
 import type { Settings } from "./settings.ts";
 import { openSqlite } from "./sqlite.ts";
 
+/** For the requests that are running when the server stops. Somebody may never send the rest of one. */
+const PATIENCE_MS = 5_000;
+
 export interface RunningServer {
   port: number;
-  /** Stop accepting, let running requests and deferred work finish, close the database. */
+  /** Stop accepting, give running requests a moment, finish deferred work, close the database. */
   close(): Promise<void>;
 }
 
@@ -53,7 +56,9 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
     async close() {
       // Otherwise a connection that has just been answered stays open for minutes, and so do we.
       server.keepAliveTimeout = 1;
+      const late = setTimeout(() => server.closeAllConnections(), PATIENCE_MS);
       await new Promise((resolve) => server.close(resolve));
+      clearTimeout(late);
       await Promise.all(deferred);
       await db.close();
     },

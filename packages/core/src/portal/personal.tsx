@@ -2,20 +2,14 @@
 import { AccessError } from "@agent-access/client";
 import { Products, WorksFor } from "../auth/pages.tsx";
 import { redirect } from "../auth/request.ts";
-import {
-  allow,
-  chosenProducts,
-  connectionsOf,
-  createKey,
-  productChoices,
-  removeConnection,
-} from "../directory/connections.ts";
+import { allow, connectionsOf, createKey, removeConnection } from "../directory/connections.ts";
 import {
   createOrganization,
   mayCreateOrganizations,
   organizationsOf,
 } from "../directory/organizations.ts";
 import { changePassword, signOutEverywhere } from "../directory/people.ts";
+import { chosenProducts, productChoices } from "../directory/products.ts";
 import { projects } from "../directory/projects.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
 import {
@@ -94,9 +88,11 @@ export const home: PortalPage = {
       ),
     });
   },
-  async act(visit, _, form) {
-    const id = await createOrganization(visit.ctx, visit.person, form.get("name") ?? "");
-    return done(visit, "created", organizationPath(id, "overview"));
+  actions: {
+    async create(visit, form) {
+      const id = await createOrganization(visit.ctx, visit.person, form.get("name") ?? "");
+      return done(visit, "created", organizationPath(id, "overview"));
+    },
   },
 };
 
@@ -191,7 +187,7 @@ export const agents: PortalPage = {
                     <label for="project">For</label>
                     <select id="project" name="project">
                       {open
-                        .filter(({ id }) => id !== ctx.config.kit?.gateway)
+                        .filter(({ kind }) => kind !== "gateway")
                         .map(({ id, name }) => (
                           <option value={id}>{name}</option>
                         ))}
@@ -215,40 +211,42 @@ export const agents: PortalPage = {
       ),
     });
   },
-  async act(visit, action, form) {
-    const { ctx, person } = visit;
-    if (action === "remove") {
-      await removeConnection(ctx, person, form.get("id") ?? "");
+  actions: {
+    async remove(visit, form) {
+      await removeConnection(visit.ctx, visit.person, form.get("id") ?? "");
       return done(visit, "removed");
-    }
-    const project = (await projects(ctx)).find(({ id }) => id === form.get("project"));
-    if (!project?.resource) throw new AccessError("invalid", "Choose what the key is for.");
-    // Kit does what somebody chose on the consent page, and a key has no such choice.
-    if (project.id === ctx.config.kit?.gateway)
-      throw new AccessError(
-        "invalid",
-        `${project.name} needs somebody to choose products in a browser. Make a key for each product instead.`,
-      );
-    const key = await createKey(ctx, person, {
-      project,
-      organization: form.get("organization") || null,
-      scopes: form.getAll("scope"),
-      name: form.get("name") ?? "",
-    });
-    return once(visit, {
-      title: "Your new key",
-      place: "agents",
-      copies: [
-        ["Key", key],
-        ["Address", project.resource],
-      ],
-      children: (
-        <p>
-          Copy the key now, because it is not shown again. Send it as{" "}
-          <strong>Authorization: Bearer</strong>.
-        </p>
-      ),
-    });
+    },
+    async key(visit, form) {
+      const { ctx, person } = visit;
+      const project = (await projects(ctx)).find(({ id }) => id === form.get("project"));
+      if (!project?.resource) throw new AccessError("invalid", "Choose what the key is for.");
+      // Kit does what somebody chose on the consent page, and a key has no such choice.
+      if (project.kind === "gateway")
+        throw new AccessError(
+          "invalid",
+          `${project.name} needs somebody to choose products in a browser. Make a key for each product instead.`,
+        );
+      const key = await createKey(ctx, person, {
+        project,
+        organization: form.get("organization") || null,
+        scopes: form.getAll("scope"),
+        name: form.get("name") ?? "",
+      });
+      return once(visit, {
+        title: "Your new key",
+        place: "agents",
+        copies: [
+          ["Key", key],
+          ["Address", project.resource],
+        ],
+        children: (
+          <p>
+            Copy the key now, because it is not shown again. Send it as{" "}
+            <strong>Authorization: Bearer</strong>.
+          </p>
+        ),
+      });
+    },
   },
 };
 
@@ -275,9 +273,7 @@ export const allowProject: PortalPage = {
     const { from, to, back } = await readAsked(visit);
     const organizations = await organizationsOf(ctx, person.id);
     const products =
-      ctx.config.kit?.gateway === to.id
-        ? await productChoices(ctx, person.id, organizations)
-        : undefined;
+      to.kind === "gateway" ? await productChoices(ctx, person.id, organizations) : undefined;
     return show(visit, {
       title: `Allow ${from.name} to use ${to.name}?`,
       place: "agents",
@@ -310,19 +306,26 @@ export const allowProject: PortalPage = {
       ),
     });
   },
-  async act(visit, _, form) {
-    const { from, to, back } = await readAsked(visit);
-    await allow(visit.ctx, visit.person, from, {
-      ...{ project: to, stays: true },
-      ...(visit.ctx.config.kit?.gateway === to.id && {
-        targets: chosenProducts(form),
-      }),
-      organization: form.get("organization") || null,
-      scopes: form.getAll("scope"),
-    });
-    return redirect(back.href);
+  actions: {
+    async allow(visit, form) {
+      const { from, to, back } = await readAsked(visit);
+      await allow(visit.ctx, visit.person, from, {
+        ...{ project: to, stays: true },
+        ...(to.kind === "gateway" && {
+          targets: chosenProducts(form),
+        }),
+        organization: form.get("organization") || null,
+        scopes: form.getAll("scope"),
+      });
+      return redirect(back.href);
+    },
   },
 };
+
+async function signedOut({ ctx, person }: Visit) {
+  await signOutEverywhere(ctx, person.id);
+  return Response.redirect(`${ctx.config.appOrigin}/signin`, 303);
+}
 
 export const account: PortalPage = {
   async view(visit) {
@@ -388,10 +391,12 @@ export const account: PortalPage = {
       ),
     });
   },
-  async act({ ctx, person }, action, form) {
-    if (action === "password")
+  actions: {
+    async password(visit, form) {
+      const { ctx, person } = visit;
       await changePassword(ctx, person, form.get("current") ?? "", form.get("password") ?? "");
-    await signOutEverywhere(ctx, person.id);
-    return Response.redirect(`${ctx.config.appOrigin}/signin`, 303);
+      return signedOut(visit);
+    },
+    "sign-out": signedOut,
   },
 };

@@ -92,6 +92,7 @@ test.each([
     { ...stripe, CREDITS: "on", CREDIT_PACKS: packs },
     /CREDIT_PACKS must be like/,
   ]),
+  ["the setting that 0.2 had for Kit", { KIT_POLICY: "{}" }, /agent-access permit/],
   ["a word it does not know", { CREDITS: "yes" }, /off or on/],
 ])("refuses %s", (_, change, message) => {
   expect(() => readSettings({ ...production, ...change })).toThrow(message);

@@ -64,10 +64,11 @@ export interface Access extends Directory {
   roleOf(item: Item, identity: Identity | null): Promise<Role | null>;
   /** Null when the person does not allow it. */
   pass(person: string, resource: string): Promise<Pass | null>;
-  /** Everything else, asked anew each time. */
+  /** Everything else, asked anew each time. `signal` ends it. */
   call<Name extends Exclude<Operation, "identity" | "rules" | "pass">>(
     operation: Name,
     input: Api[Name]["input"],
+    options?: { signal?: AbortSignal },
   ): Promise<Api[Name]["output"]>;
   /** A request to its other pages. Fails with an `AccessError` when it cannot be reached. */
   fetch(path: string, init: RequestInit): Promise<Response>;
@@ -83,16 +84,16 @@ const MOST_REMEMBERED = 10_000;
 
 /** How it reaches Agent Access. */
 export interface Reaching {
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
   /**
    * For hosts that drop what a request began when it ends, such as Cloudflare Workers: give the
    * `waitUntil` of `cloudflare:workers`. One question answers all requests that ask it at that moment,
    * so without this they could wait for one that was dropped.
    */
-  waitUntil?: (promise: Promise<unknown>) => void;
+  waitUntil?: ((promise: Promise<unknown>) => void) | undefined;
 }
 interface Options extends Reaching {
-  now?: () => number;
+  now?: (() => number) | undefined;
 }
 
 export function connectAccess(settings: AccessSettings, options: Options = {}): Access {
@@ -103,8 +104,9 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
 
   async function send(path: string, init: RequestInit): Promise<Response> {
     try {
-      const signal = AbortSignal.timeout(10 * SECOND);
-      return await (options.fetch ?? fetch)(url + path, { redirect: "manual", signal, ...init });
+      const late = AbortSignal.timeout(10 * SECOND);
+      const signal = init.signal ? AbortSignal.any([late, init.signal]) : late;
+      return await (options.fetch ?? fetch)(url + path, { redirect: "manual", ...init, signal });
     } catch (cause) {
       throw unreachable(cause);
     }
@@ -113,8 +115,10 @@ export function connectAccess(settings: AccessSettings, options: Options = {}): 
   async function ask<Name extends Operation>(
     operation: Name,
     input: Api[Name]["input"],
+    { signal = null }: { signal?: AbortSignal | null } = {},
   ): Promise<Api[Name]["output"]> {
     const response = await send(`/v1/${operation}`, {
+      signal,
       method: "POST",
       headers: { authorization, "content-type": "application/json" },
       body: JSON.stringify(input),

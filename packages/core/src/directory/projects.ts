@@ -4,6 +4,7 @@ import {
   AccessError,
   type ConnectedProject,
   type ProjectInput,
+  type ProjectKind,
   SCOPES,
   type Scope,
 } from "@agent-access/client";
@@ -20,22 +21,22 @@ export interface Project {
   /** Address of its MCP server. Null when agents cannot use it. */
   resource: string | null;
   scopes: Scope[];
+  kind: ProjectKind;
+  /** What the names of its tools begin with in Kit. */
+  handle: string | null;
 }
 interface ProjectRow extends Omit<Project, "scopes"> {
   scopes: string;
   secret_hash: string;
 }
-const toProject = ({ id, name, url, resource, scopes }: ProjectRow): Project => ({
-  id,
-  name,
-  url,
-  resource,
+const toProject = ({ id, name, url, resource, scopes, kind, handle }: ProjectRow): Project => ({
+  ...{ id, name, url, resource, kind, handle },
   scopes: onlyScopes(JSON.parse(scopes) as string[]),
 });
 export const onlyScopes = (list: readonly string[]) =>
   SCOPES.filter((scope) => list.includes(scope));
 
-const requireOperator = (person: Account) => {
+export const requireOperator = (person: Account) => {
   if (!person.operator)
     throw new AccessError("forbidden", "Only the operator of this server can do this.");
 };
@@ -52,6 +53,12 @@ export async function projectOf({ ports }: Context, resource: string): Promise<P
     ports.db,
     sql`SELECT * FROM projects WHERE resource = ${resource}`,
   );
+  return row && toProject(row);
+}
+
+/** Kit, when it is connected to this server. */
+export async function gatewayOf({ ports }: Context): Promise<Project | null> {
+  const row = await first<ProjectRow>(ports.db, sql`SELECT * FROM projects WHERE kind = 'gateway'`);
   return row && toProject(row);
 }
 
@@ -81,6 +88,19 @@ function readAddress(text: string, what: string): URL {
   return url;
 }
 
+/** As Kit wants it, which would not call any other. */
+function readResource(text: string): string {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  const local = url && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const secure = url?.protocol === "https:" || (url?.protocol === "http:" && local);
+  if (!url || !secure || url.username || url.password || url.search || url.hash)
+    throw new AccessError(
+      "invalid",
+      "Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://.",
+    );
+  return url.href;
+}
+
 /** With where each takes people back to, which only the operator needs to see. */
 export async function projectsInFull({ ports }: Context): Promise<ConnectedProject[]> {
   const rows = await all<ProjectRow & { redirect_uris: string }>(
@@ -90,11 +110,53 @@ export async function projectsInFull({ ports }: Context): Promise<ConnectedProje
   );
   return rows.map((row) => ({
     ...toProject(row),
+    handle: row.handle ?? undefined,
     callback: (JSON.parse(row.redirect_uris) as string[])[0] ?? "",
   }));
 }
 
-function readProject(input: ProjectInput) {
+/** Tools of Kit itself, and of products whose old panels call them without a handle, begin with these. */
+const RESERVED = ["kit", "open", "cut", "comment", "start", "render", "inspect", "load"];
+/** One word, because what follows the first `_` in the name of a tool is the product's own name. */
+function readHandle(text: string): string {
+  if (!/^[a-z][a-z0-9]{1,19}$/.test(text) || RESERVED.includes(text))
+    throw new AccessError(
+      "invalid",
+      `A handle is 2 to 20 small letters and digits, begins with a letter, and is none of: ${RESERVED.join(", ")}.`,
+    );
+  return text;
+}
+/** Two boards can be connected at once, so the second becomes `boards2`. */
+export async function freeHandle(ctx: Context, name: string): Promise<string> {
+  const plain = name
+    .toLowerCase()
+    .replace(/^agent\s+/, "")
+    .replace(/[^a-z0-9]/g, "");
+  const word =
+    /^[a-z][a-z0-9]/.test(plain) && !RESERVED.includes(plain) ? plain.slice(0, 16) : "product";
+  const taken = new Set((await projects(ctx)).map(({ handle }) => handle));
+  for (let count = 1; ; count++) {
+    const handle = count === 1 ? word : `${word}${count}`;
+    if (!taken.has(handle)) return handle;
+  }
+}
+/** Which of the two unique things somebody else has. The database decides in the end. */
+async function requireFree(
+  ctx: Context,
+  id: string | null,
+  { resource, handle, kind }: Pick<Project, "resource" | "handle" | "kind">,
+) {
+  const others = (await projects(ctx)).filter((one) => one.id !== id);
+  if (resource && others.some((one) => one.resource === resource))
+    throw new AccessError("conflict", "Another project has this MCP address.");
+  if (handle && others.some((one) => one.handle === handle))
+    throw new AccessError("conflict", `Another project has the handle "${handle}".`);
+  if (kind === "gateway" && others.some((one) => one.kind === "gateway"))
+    throw new AccessError("conflict", "This server has a gateway already.");
+}
+
+/** What `before` has already stays as it is, also when nobody could choose it now. */
+function readProject(input: ProjectInput, before?: Project) {
   const name = readName(input.name, "the project", 60);
   const url = readAddress(input.url, "Its address");
   const callback = readAddress(input.callback, "Its sign-in address");
@@ -103,9 +165,8 @@ function readProject(input: ProjectInput) {
       "invalid",
       "Its sign-in address must be on the same host as the project.",
     );
-  const resource = input.resource?.trim()
-    ? readAddress(input.resource, "Its MCP address").href
-    : null;
+  const address = input.resource?.trim();
+  const resource = !address ? null : address === before?.resource ? address : readResource(address);
   const scopes = onlyScopes(input.scopes);
   if (resource && !scopes.length)
     throw new AccessError("invalid", "Choose what agents may be allowed to do in it.");
@@ -114,7 +175,6 @@ function readProject(input: ProjectInput) {
 const addResource = (resource: string, name: string, scopes: Scope[], at: string) =>
   sql`INSERT INTO auth_oauth_resource (id, identifier, name, allowed_scopes, disabled, created_at, updated_at)
       VALUES (${newId("res")}, ${resource}, ${name}, ${JSON.stringify([...scopes, "offline_access"])}, 0, ${at}, ${at})`;
-const taken = () => new AccessError("conflict", "Another project has this MCP address.");
 
 export async function connectProject(
   ctx: Context,
@@ -129,10 +189,16 @@ export async function connectProject(
   const at = ctx.ports.now().toISOString();
   // better-auth's rows go by the real clock.
   const real = new Date().toISOString();
-  if (resource && (await projectOf(ctx, resource))) throw taken();
+  const kind = input.kind ?? "work";
+  const handle = !resource
+    ? null
+    : input.handle
+      ? readHandle(input.handle)
+      : await freeHandle(ctx, name);
+  await requireFree(ctx, null, { resource, handle, kind });
   await ctx.ports.db.batch([
-    sql`INSERT INTO projects (id, name, url, resource, scopes, secret_hash, created_at)
-        VALUES (${id}, ${name}, ${url}, ${resource}, ${JSON.stringify(scopes)}, ${hash}, ${at})`,
+    sql`INSERT INTO projects (id, name, url, resource, scopes, secret_hash, created_at, kind, handle)
+        VALUES (${id}, ${name}, ${url}, ${resource}, ${JSON.stringify(scopes)}, ${hash}, ${at}, ${kind}, ${handle})`,
     sql`INSERT INTO auth_oauth_client (id, client_id, client_secret, name, redirect_uris, scopes, grant_types,
           response_types, application_type, skip_consent, require_pkce, disabled, created_at, updated_at)
         VALUES (${newId("cli")}, ${id}, ${hash}, ${name}, ${JSON.stringify([callback])},
@@ -143,7 +209,7 @@ export async function connectProject(
   return { id, secret };
 }
 
-async function projectById({ ports }: Context, id: string): Promise<Project> {
+export async function projectById({ ports }: Context, id: string): Promise<Project> {
   const row = await first<ProjectRow>(ports.db, sql`SELECT * FROM projects WHERE id = ${id}`);
   if (!row) throw new AccessError("not_found", "There is no such project.");
   return toProject(row);
@@ -161,9 +227,14 @@ export async function updateProject(
 ): Promise<void> {
   requireOperator(by);
   const before = await projectById(ctx, id);
-  const { name, url, callback, resource, scopes } = readProject(input);
-  const holder = resource && (await projectOf(ctx, resource));
-  if (holder && holder.id !== id) throw taken();
+  const { name, url, callback, resource, scopes } = readProject(input, before);
+  const kind = input.kind ?? before.kind;
+  const handle = !resource
+    ? null
+    : input.handle && input.handle !== before.handle
+      ? readHandle(input.handle)
+      : (before.handle ?? (await freeHandle(ctx, name)));
+  await requireFree(ctx, id, { resource, handle, kind });
   const real = new Date().toISOString();
   const allowed = JSON.stringify([...scopes, "offline_access"]);
   const address: Statement[] =
@@ -178,10 +249,14 @@ export async function updateProject(
         ];
   await ctx.ports.db.batch([
     sql`UPDATE projects SET name = ${name}, url = ${url}, resource = ${resource},
-          scopes = ${JSON.stringify(scopes)} WHERE id = ${id}`,
+          scopes = ${JSON.stringify(scopes)}, kind = ${kind}, handle = ${handle} WHERE id = ${id}`,
     sql`UPDATE auth_oauth_client SET name = ${name}, redirect_uris = ${JSON.stringify([callback])},
           updated_at = ${real} WHERE client_id = ${id}`,
     ...address,
+    // Its admins could read what agents did in it until now.
+    ...(kind === "personal"
+      ? [sql`UPDATE agent_actions SET action = 'private', item = NULL WHERE project_id = ${id}`]
+      : []),
   ]);
 }
 
@@ -203,6 +278,7 @@ export async function disconnectProject(ctx: Context, by: Account, id: string): 
   requireOperator(by);
   await ctx.ports.db.batch([
     sql`DELETE FROM connections WHERE project_id = ${id} OR client_id = ${id}`,
+    sql`DELETE FROM product_permits WHERE project_id = ${id}`,
     sql`DELETE FROM auth_oauth_resource
         WHERE identifier = (SELECT resource FROM projects WHERE id = ${id})`,
     sql`DELETE FROM auth_oauth_client WHERE client_id = ${id}`,

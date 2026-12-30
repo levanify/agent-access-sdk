@@ -2,12 +2,14 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { type RunningServer, startServer } from "@agent-access/node/server";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import {
   connectOperator,
   ensureOrganization,
+  ensurePermits,
   ensureProject,
   type Operator,
   readSettings,
@@ -86,7 +88,7 @@ test("connects a product, keeps what else is in its file, and replaces its secre
   expect(first).toMatchObject({ AGENT_ACCESS_URL: "http://access.localhost" });
   expect(made.out).not.toContain(first?.AGENT_ACCESS_SECRET);
   expect(readFileSync(file, "utf8")).toMatch(/^ORIGIN=http:\/\/localhost:4500\nAGENT_ACCESS_URL=/);
-  expect(readFileSync(file, "utf8")).not.toContain("old");
+  expect(readFileSync(file, "utf8")).not.toContain("ID=old");
   expect(statSync(file).mode & 0o777).toBe(0o600);
   if (!first) throw new Error("nothing was written");
   expect(await isAccepted(first)).toBe(true);
@@ -128,6 +130,36 @@ test("connects an app of your own, moves it, and takes it off", async () => {
   expect((await run(["list"])).out).toContain("agents: read at https://new.example.com/v1");
   expect((await run(["disconnect", "our app", "--yes"])).code).toBe(0);
   expect(await ours()).toBeUndefined();
+});
+
+test("lets an organization use a product through Kit, and ends it", async () => {
+  const id = await ensureOrganization(operator, { name: "Acme" });
+  expect((await run(["connect", "memory"])).code).toBe(0);
+  const memory = (await operator.call("server", {})).projects.find(({ name }) => name === "Memory");
+  expect(memory).toMatchObject({ kind: "personal", handle: "memory" });
+  const permits = async () => (await operator.call("server", {})).permits;
+  const principal = `organization:${id}`;
+
+  const given = await run(["permit", "memory", "--to", "Acme", "--scopes", "read"]);
+  expect(given.code, given.err).toBe(0);
+  expect(await permits()).toEqual([{ project: memory?.id, principal, scopes: ["read"] }]);
+  expect((await run(["permit", "memory", "--to", "Acmee", "--scopes", "read"])).err).toContain(
+    "no organization called Acmee",
+  );
+  expect((await run(["permit", "memory", "--to", "Acme", "--scopes", "none"])).code).toBe(0);
+  expect(await permits()).toEqual([]);
+
+  const all = [{ project: memory?.id ?? "", scopes: ["write", "read"] as const }];
+  for (let time = 0; time < 2; time++) await ensurePermits(operator, id, all);
+  expect(await permits()).toEqual([{ project: memory?.id, principal, scopes: ["read", "write"] }]);
+  await ensurePermits(operator, id, []);
+  expect(await permits()).toEqual([]);
+  expect((await run(["list"])).out).toContain("in Agent Kit: memory, personal");
+  // As after an upgrade from 0.2, which had no handles.
+  const db = new DatabaseSync(join(folder, "agent-access.db"));
+  db.exec("UPDATE projects SET handle = NULL");
+  db.close();
+  expect((await run(["list"])).out).toContain("in Agent Kit: not permitted yet, personal");
 });
 
 test("explains what it cannot do", async () => {

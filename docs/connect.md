@@ -5,18 +5,19 @@ of it in one small app.
 
 ## Install the client
 
-It is not on npm yet. Make a package in this repository, and put the file into yours:
+It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
+[latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
 
 ```bash
-pnpm --filter @agent-access/client pack --pack-destination dist
-```
-
-```bash
-pnpm add ./vendor/agent-access-client-0.2.3.tgz
+pnpm add ./vendor/agent-access-client-0.3.0.tgz
 ```
 
 Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
 dependencies, and runs in Node, Workers and browsers.
+
+A program that sets up Agent Access itself also takes `agent-access-cli-<version>.tgz`, for `ensureProject`,
+`ensurePermits` and the command. It needs the client, so say in `pnpm.overrides` that `@agent-access/client` is the file
+above.
 
 ## 1. Register it
 
@@ -137,16 +138,25 @@ return answerSharing(people, request, who, {
   organization: board.organization,
   roles: role === "owner" ? ["viewer", "editor", "owner"] : [], // What this person may give.
   list: () => shares(id),
-  put: (share) => saveShare(id, share),
-  remove: (principal) => deleteShare(id, principal),
+  put: (share, check) =>
+    transaction(() => {
+      check(shares(id)); // Throws when it would leave nobody who owns it.
+      saveShare(id, share);
+    }),
+  remove: (principal, check) =>
+    transaction(() => {
+      check(shares(id));
+      deleteShare(id, principal);
+    }),
 });
 ```
 
 `answerSharing` checks that the request comes from your page, that whoever is added belongs to the
-organization or is allowed from outside, and that an owner remains. Somebody from outside the
-organization changes nothing and does not see who else has access, whatever `roles` says. Two changes at the same moment can
-still take away the last two owners: if that matters, check it in `put` and `remove` as well, inside the
-transaction, and throw an `AccessError("conflict", …)`.
+organization or is allowed from outside, and that an owner remains who is still in the organization. Somebody from outside the
+organization changes nothing and does not see who else has access, whatever `roles` says. Two owners can
+remove each other at the same moment. That is why `put` and `remove` get `check`: call it with the shares as they are
+now, in the same transaction as the change. A store that does not call it still works, but can lose its last two owners so, and somebody who
+is removed at that moment can still share.
 
 Somebody from outside gets an email if Agent Access has a mail server. The dialog shows the link either
 way, and says whether it still has to be sent.
@@ -269,6 +279,10 @@ app that makes a new one. Any library for tokens can do it: `sub`, `name`, `aud`
 `iat`, `exp`, and if there are any `email`, `organizations: [{ id, name, role, groups }]` and, in a message
 for an agent, `agent: { id, name, scopes, organization }`.
 
+Node servers take 16 KB for the address and all headers of a request. With groups whose ids have 36 characters, that is
+about 180 groups in the address. For more, let the page of your app post a form with `token` and `return` to
+`/access/enter`: that works for 500. A page says so when there are too many. A message in `Authorization` has the same limit, so name only the groups that can matter there.
+
 These kinds answer who somebody is and what they belong to. What that person may open is decided in one
 place, in your product. That is why another kind is a small thing to add: implement `People`, and run it
 through `packages/client/test/people.test.ts`.
@@ -311,10 +325,26 @@ Expected failures are an `AccessError` with a `code`, a `status` for HTTP and a 
 `upstream` means that Agent Access cannot be reached. Who people are is then remembered for up to ten
 minutes, and everything else fails.
 
-### Organization-scoped products
+## Agent Kit
 
-For an Agent Kit connection the sign-in page groups eligible services by organization. Choosing another organization replaces this application's previous connection. Future work products and personal products need separate choices. After a role change the next request is checked against current policy.
+A product that is connected here also works in Agent Kit, once the operator permits it for an organization
+([how](self-hosting.md#agent-kit)). The token that comes from there is checked by the same `people.agent(request)`.
+`agent.kit.personal` says that the person allowed what is only theirs.
 
-The CLI now includes Kanban (4610), CRM (4620, managed path `/kit/mcp`) and Video (4800). Register the gateway separately on 4600. The client accepts an optional zero-based `offset` for `members`. When `more` is true advance by the number of people returned. Older servers can ignore this input, so stop if the page repeats. Verify current membership again before assignment.
+Report each tool call that the product ran, however it ended. The admins of the organization see it:
 
-Set `AGENT_ACCESS_AUDIT=1` on the Node server for one JSON access result per authenticated project request. It includes project ID, operation, status, elapsed milliseconds and an optional validated correlation UUID from the gateway. It excludes the credentials, arguments and response. Retain organization activity separately for changes to grants.
+```ts
+people.record(agent, { action: "edit_board", outcome: "ok", item: board.id, trace: traceOf(request), ms });
+```
+
+It returns at once, sends in the background, tries again when Agent Access is away, and never fails the call. Never put
+a title or anything else that somebody wrote in it: `item` is an id. Before a server stops, wait for `people.recorded()`,
+which tries again to send what is still waiting. It takes five seconds at most, and then gives up. Docker kills a server
+ten seconds after it asked it to stop, so give the requests that are running three seconds at most before that, and close
+their connections then (`server.closeAllConnections()`).
+
+`members` takes an `offset` that starts at 0. While `more` is true, go on by the number of people returned. An older
+server ignores it, so stop when a page repeats.
+
+`AGENT_ACCESS_AUDIT=1` on the Node server writes one line of JSON for each request of a project: the project, operation,
+status, time and trace. It has no credentials, input or answer.

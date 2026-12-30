@@ -3,5 +3,5 @@ import { memorySql } from "./support.ts";
 
 conformance("In memory", async () => {
   const empty = memorySql();
-  return { db: memorySql(), empty: [empty, empty], close: async () => {} };
+  return { db: memorySql(), empty: [empty, empty], old: memorySql(), close: async () => {} };
 });

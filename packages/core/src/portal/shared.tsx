@@ -1,5 +1,7 @@
+import type { OrganizationRole } from "@agent-access/client";
 import type { Child } from "hono/jsx";
 import { redirect } from "../auth/request.ts";
+import type { Organization } from "../directory/organizations.ts";
 import type { Account } from "../directory/people.ts";
 import type { Context } from "../ports.ts";
 import { Copy, htmlPage, type Inside, type Place, Problem } from "./layout.tsx";
@@ -9,13 +11,21 @@ export interface Visit {
   url: URL;
   person: Account;
   /** Why the form that was just sent did not work. The page is shown again with it. */
-  problem?: { text: string; status: number };
+  problem?: { text: string; status: number } | undefined;
 }
 
+export const insideOf = ({
+  id,
+  name,
+  role,
+}: Organization & { role: OrganizationRole }): Inside => ({ id, name, admin: role === "admin" });
+
+/** Answers with a redirect, or directly when it shows a link or key this once. */
+export type Action = (visit: Visit, form: URLSearchParams) => Promise<Response>;
 export interface PortalPage {
   view(visit: Visit): Promise<Response>;
-  /** Answers with a redirect, or directly when it shows a link or key this once. */
-  act?(visit: Visit, action: string, form: URLSearchParams): Promise<Response>;
+  /** By what the button sends as `do`. */
+  actions?: Record<string, Action>;
 }
 
 /** Messages after a redirect. The address carries only the key, so nobody can put words here. */
@@ -38,7 +48,7 @@ export function show(
     title: string;
     heading?: Child;
     place: Place;
-    inside?: Inside;
+    inside?: Inside | undefined;
     children: Child;
     formsLeadTo?: URL;
   },
@@ -77,7 +87,7 @@ export function once(
   page: {
     title: string;
     place: Place;
-    inside?: Inside;
+    inside?: Inside | undefined;
     copies: [string, string][];
     children: Child;
   },

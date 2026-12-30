@@ -360,6 +360,83 @@ describe("a host app", () => {
     expect(await asked(`${btoa('{"alg":"none"}')}.${body}.`)).toBeNull();
   });
 
+  /** Keeps cookies as browsers do: none that is longer than 4096 characters. */
+  function jar() {
+    const cookies = new Map<string, string>();
+    return {
+      cookies,
+      header: () => [...cookies].map((each) => each.join("=")).join("; "),
+      take(answer: Response | null) {
+        for (const each of answer?.headers.getSetCookie() ?? []) {
+          const [name = "", value = ""] = (each.split(";")[0] ?? "").split("=");
+          if (each.includes("Max-Age=0;")) cookies.delete(name);
+          else if (name.length + value.length <= 4096) cookies.set(name, value);
+        }
+      },
+    };
+  }
+  const inGroups = (count: number): HostPerson => ({
+    ...{ id: "mia", name: "Mia" },
+    organizations: [
+      {
+        id: "acme",
+        name: "Acme",
+        groups: Array.from({ length: count }, () => crypto.randomUUID()),
+      },
+    ],
+  });
+  const groupsOf = (person: HostPerson) =>
+    person.organizations?.[0]?.groups?.map((group) => `group:${group}`) ?? [];
+
+  test("signs in somebody with hundreds of groups, and somebody else after them", async () => {
+    const { cookies, header, take } = jar();
+    const sizes: number[] = [];
+    // Each comes with the cookies of the one before.
+    for (const count of [180, 500, 80, 0, 500]) {
+      const person = inGroups(count);
+      const token = await signHostPerson(SECRET, ORIGIN, person, { now });
+      const form = { token, return: "/b/1" };
+      const enter = post("/access/enter", form, { cookie: header() });
+      const done = await people.handle(
+        count > 200
+          ? enter
+          : get(`/access/enter?${new URLSearchParams(form)}`, { cookie: header() }),
+      );
+      expect(location(done as Response)).toBe(`${ORIGIN}/b/1`);
+      take(done);
+      const who = await people.who(get("/", { cookie: header() }));
+      expect(who?.principals.filter((each) => each.startsWith("group:"))).toEqual(groupsOf(person));
+      sizes.push(header().length);
+    }
+    // Servers take 16 KB for all headers together.
+    expect(Math.max(...sizes)).toBeLessThan(15_000);
+    // Nothing is left of the longer one.
+    expect(sizes[3]).toBeLessThan(400);
+
+    const signedIn = header();
+    take(await people.handle(post("/access/signout", {}, { cookie: signedIn, origin: ORIGIN })));
+    expect([...cookies.keys()]).toEqual([]);
+    // No part of it can be changed or left out.
+    const parts = signedIn.split("; ");
+    for (const [at, part] of parts.entries()) {
+      const without = parts.filter((_, other) => other !== at).join("; ");
+      expect(await people.who(get("/", { cookie: without }))).toBeNull();
+      const middle = (part.indexOf("=") + part.length) >> 1;
+      const other = part[middle] === "A" ? "B" : "A";
+      const changed = part.slice(0, middle) + other + part.slice(middle + 1);
+      const cookie = parts.with(at, changed).join("; ");
+      expect(await people.who(get("/", { cookie }))).toBeNull();
+    }
+  });
+
+  test("refuses a session that servers would not take, and says why", async () => {
+    const token = await signHostPerson(SECRET, ORIGIN, inGroups(600), { now });
+    const answer = await people.handle(post("/access/enter", { token, return: "/" }));
+    expect(answer?.status).toBe(413);
+    expect(await answer?.text()).toContain("too many groups");
+    expect(answer?.headers.getSetCookie()).toEqual([]);
+  });
+
   test("cannot name somebody so that they pass for another", async () => {
     const id = "acme:mia";
     await expect(

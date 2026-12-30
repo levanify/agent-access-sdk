@@ -166,8 +166,15 @@ export function createNotes(options: {
       organization: note.organization,
       roles: role === "owner" ? ROLES : role === "editor" ? ROLES.slice(0, 2) : [],
       list: async () => store.shares(note.id),
-      put: async (share) => void store.share(note.id, share),
-      remove: async (principal) => void store.unshare(note.id, principal),
+      // Nothing else runs between the two, because neither waits.
+      put: async (share, check) => {
+        check(store.shares(note.id));
+        store.share(note.id, share);
+      },
+      remove: async (principal, check) => {
+        check(store.shares(note.id));
+        store.unshare(note.id, principal);
+      },
     });
   });
 

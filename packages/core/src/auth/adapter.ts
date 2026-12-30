@@ -5,7 +5,7 @@ import type { Sql, SqlValue, Statement } from "../ports.ts";
 const snake = (name: string) => name.replace(/[A-Z]+/g, (letters) => `_${letters.toLowerCase()}`);
 const table = (model: string) => `auth_${snake(model)}`;
 
-const COMPARE: Partial<Record<CleanedWhere["operator"], string>> = {
+const COMPARE: Partial<Record<NonNullable<CleanedWhere["operator"]>, string>> = {
   eq: "=",
   ne: "<>",
   lt: "<",
@@ -22,7 +22,7 @@ function condition({ field, operator, value }: CleanedWhere): Statement {
     return { sql: `${column} ${operator === "in" ? "IN" : "NOT IN"} (${list})`, params: value };
   }
   if (value === null) return { sql: `${column} IS ${operator === "ne" ? "NOT NULL" : "NULL"}` };
-  const compare = COMPARE[operator];
+  const compare = COMPARE[operator ?? "eq"];
   // The features we use never search by substring. Better to hear about it than to guess.
   if (!compare) throw new Error(`The auth database adapter does not support "${operator}"`);
   return { sql: `${column} ${compare} ?`, params: [value as SqlValue] };
@@ -159,7 +159,7 @@ export const sqlAdapter = (db: Sql) =>
           model: string;
           where: CleanedWhere[];
           increment: Record<string, number>;
-          set?: Record<string, unknown>;
+          set?: Record<string, unknown> | undefined;
         }) {
           const absolute = assign(set);
           const deltas = Object.keys(increment).map(

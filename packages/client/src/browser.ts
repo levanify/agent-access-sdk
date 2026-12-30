@@ -1,10 +1,13 @@
 /** What every way of signing in needs: signed cookies, safe redirects, and a small page. */
 
 export interface Browser {
-  /** `kind` is signed too, so that one cookie cannot be passed off as another. */
-  seal(kind: string, value: object, lifetime: number): Promise<string>;
+  /**
+   * `kind` is signed too, so that one cookie cannot be passed off as another. A large value takes
+   * several cookies, and those of the one before that are not needed any more go.
+   */
+  seal(kind: string, value: object, lifetime: number, request: Request): Promise<string[]>;
   open<Value>(kind: string, request: Request): Promise<Value | null>;
-  forget(kind: string): string;
+  forget(kind: string, request: Request): string[];
   /**
    * Only a place on this project, whatever the address says. In full, because a path such as
    * `/.//evil.example` is harmless as part of an address and leads away when it is sent alone.
@@ -13,6 +16,11 @@ export interface Browser {
   /** Sends the browser to sign in, and then back to where it was going. */
   ask(request: Request): Response;
 }
+
+/** Browsers drop a cookie without a word when it is longer than 4096 characters with its name. */
+const LONGEST_COOKIE = 3_800;
+/** Marks what is compressed. The rest is read as before, so that nobody is signed out by an update. */
+const COMPRESSED = "~";
 
 export function createBrowser(options: {
   origin: string;
@@ -28,26 +36,53 @@ export function createBrowser(options: {
   const secure = origin.startsWith("https:");
   const cookieName = (kind: string) => `${secure ? "__Host-" : ""}${name}-${kind}`;
   const key = hmacKey(`cookies of ${name}:${options.secret}`);
-  const cookie = (kind: string, value: string, seconds: number) =>
-    `${cookieName(kind)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? "; Secure" : ""}`;
+  const cookie = (name: string, value: string, seconds: number) =>
+    `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? "; Secure" : ""}`;
+
+  /** The first has the plain name, and says how many there are when it is not alone. */
+  const nameOf = (kind: string, at: number) => cookieName(kind) + (at ? `.${at}` : "");
+  const read = (request: Request, name: string) =>
+    request.headers
+      .get("cookie")
+      ?.split(/;\s*/)
+      .find((each) => each.startsWith(`${name}=`))
+      ?.slice(name.length + 1);
+  function forgetFrom(first: number, kind: string, request: Request): string[] {
+    const gone: string[] = [];
+    for (let at = first; read(request, nameOf(kind, at)) !== undefined; at++)
+      gone.push(cookie(nameOf(kind, at), "", 0));
+    return gone;
+  }
 
   return {
-    async seal(kind, value, lifetime) {
-      const body = base64url(bytes(JSON.stringify({ ...value, kind, until: now() + lifetime })));
-      return cookie(kind, `${body}.${await sign(await key, body)}`, lifetime / 1000);
+    async seal(kind, value, lifetime, request) {
+      const plain = bytes(JSON.stringify({ ...value, kind, until: now() + lifetime }));
+      let body = base64url(plain);
+      if (body.length > LONGEST_COOKIE)
+        body = COMPRESSED + base64url(await through(plain, new CompressionStream("deflate-raw")));
+      const text = `${body}.${await sign(await key, body)}`;
+      const parts = text.match(new RegExp(`.{1,${LONGEST_COOKIE}}`, "g")) ?? [];
+      if (parts.length > 1) parts[0] = `${parts.length}!${parts[0]}`;
+      return [
+        ...parts.map((part, at) => cookie(nameOf(kind, at), part, lifetime / 1000)),
+        ...forgetFrom(parts.length, kind, request),
+      ];
     },
     async open<Value>(kind: string, request: Request): Promise<Value | null> {
-      const start = `${cookieName(kind)}=`;
-      const found = request.headers.get("cookie")?.split(/;\s*/);
-      const [body = "", signature = ""] =
-        found
-          ?.find((each) => each.startsWith(start))
-          ?.slice(start.length)
-          .split(".") ?? [];
-      const value = (await isSigned(await key, body, signature)) ? fromJson(body) : null;
+      const first = read(request, nameOf(kind, 0)) ?? "";
+      const [, count = "1", start = first] = /^(\d{1,2})!(.*)$/.exec(first) ?? [];
+      const parts = Array.from({ length: Number(count) }, (_, at) =>
+        at ? read(request, nameOf(kind, at)) : start,
+      );
+      const [body = "", signature = ""] = parts.join("").split(".");
+      if (!(await isSigned(await key, body, signature))) return null;
+      const packed = body.startsWith(COMPRESSED) && fromBase64url(body.slice(1));
+      const value = fromJson(
+        packed ? base64url(await through(packed, new DecompressionStream("deflate-raw"))) : body,
+      );
       return value?.kind === kind && Number(value.until) > now() ? (value as Value) : null;
     },
-    forget: (kind) => cookie(kind, "", 0),
+    forget: (kind, request) => [cookie(nameOf(kind, 0), "", 0), ...forgetFrom(1, kind, request)],
     ownAddress(to) {
       const url = to?.startsWith("/") && URL.canParse(to, origin) ? new URL(to, origin) : null;
       if (url?.origin !== origin || url.pathname.startsWith(`${path}/`)) return `${origin}/`;
@@ -66,6 +101,12 @@ export function go(location: string, cookies: string[] = []): Response {
   for (const each of cookies) headers.append("set-cookie", each);
   return new Response(null, { status: 303, headers });
 }
+
+const through = async (
+  data: Uint8Array<ArrayBuffer>,
+  stream: CompressionStream | DecompressionStream,
+) =>
+  new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer());
 
 const STYLE =
   ":root{color-scheme:light dark}body{max-width:24rem;margin:15vh auto;padding:0 1rem;font:1rem/1.5 system-ui}h1{font-size:1.5rem}input,button{box-sizing:border-box;width:100%;min-height:2.75rem;margin-top:.5rem;padding:.375rem .75rem;font:inherit}[role=alert]{font-weight:600}";

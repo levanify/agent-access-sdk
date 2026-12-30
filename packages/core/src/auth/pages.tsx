@@ -47,7 +47,7 @@ export function signInPage(page: {
   canMail: boolean;
   /** Where the person ends up after signing in, when that is a project. */
   leadsTo: URL | null;
-  problem?: { text: string; status: number };
+  problem?: { text: string; status: number } | undefined;
 }): Promise<Response> {
   const { returnTo, firstUse, providers, open, canMail, leadsTo, problem } = page;
   const passwords = providers.length === 0;
@@ -151,7 +151,7 @@ export const forgotPage = (problem?: { text: string; status: number }) =>
     problem?.status,
   );
 
-export const linkPage = (link: { email: string; problem?: string }) =>
+export const linkPage = (link: { email: string; problem?: string | undefined }) =>
   narrow(
     "Choose a new password",
     <form method="post" class="stack">
@@ -176,7 +176,7 @@ export function invitationPage(page: {
   /** Whoever holds the link may make the account here. */
   create: boolean;
   signIn: string;
-  problem?: string;
+  problem?: string | undefined;
 }): Promise<Response> {
   const { invitation, person, providers, create, signIn, problem } = page;
   const what = invitation.role ? (
@@ -382,7 +382,7 @@ export function Products({ choices }: { choices: Choice[] }) {
             <input type="radio" name="organization" value={id} checked={index === 0} />
             <span>{name}</span>
           </label>
-          <Targets products={products} suffix={choices.length > 1 ? "." + id : ""} />
+          <Targets products={products} suffix={choices.length > 1 ? `.${id}` : ""} />
         </div>
       ))}
       <p>Connecting again replaces this app’s earlier organization and choices.</p>
@@ -397,7 +397,7 @@ function Targets({ products, suffix }: { products: Choice["products"]; suffix: s
         <label class="choice">
           <input
             type="checkbox"
-            name={"product" + suffix}
+            name={`product${suffix}`}
             value={product.id}
             checked={!product.personal}
           />
@@ -409,7 +409,7 @@ function Targets({ products, suffix }: { products: Choice["products"]; suffix: s
       ))}
       {products.some((p) => !p.personal) && (
         <label class="choice">
-          <input type="checkbox" name={"allProducts" + suffix} value="yes" />
+          <input type="checkbox" name={`allProducts${suffix}`} value="yes" checked />
           <span>
             Allow all current and future work products
             <small>Personal products still require separate permission.</small>

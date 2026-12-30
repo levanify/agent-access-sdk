@@ -72,7 +72,9 @@ function isDocumentUrl(clientId: string): boolean {
   );
 }
 
-async function fetchDocument(ports: Ports, clientId: string) {
+type ClientMetadata = Parameters<typeof registerClientMetadataDocument>[2]["metadata"];
+
+async function fetchDocument(ports: Ports, clientId: string): Promise<ClientMetadata> {
   const response = await ports.outbound(
     new Request(clientId, {
       headers: { Accept: "application/json" },
@@ -87,7 +89,8 @@ async function fetchDocument(ports: Ports, clientId: string) {
   if (forbidden) throw new Error(`must not contain ${forbidden}`);
   const { redirect_uris } = document;
   if (!redirect_uris) throw new Error("redirect_uris is missing");
-  return { ...document, redirect_uris };
+  // The schema types what is missing as undefined. What it parsed from JSON has no such field.
+  return { ...document, redirect_uris } as ClientMetadata;
 }
 
 export const metadataDocuments = (ports: Ports): ClientDiscovery => ({
@@ -109,7 +112,7 @@ export const metadataDocuments = (ports: Ports): ClientDiscovery => ({
         metadata: await fetchDocument(ports, clientId),
         clientId,
         clientDiscoveryId: DISCOVERY_ID,
-        existingClient: existing ?? undefined,
+        ...(existing && { existingClient: existing }),
       });
       return client;
     } catch (error) {

@@ -8,6 +8,7 @@ export {
   roleFrom,
   type Share,
 } from "./access.ts";
+export { createRecorder, type Done, type Recorder, traceOf } from "./actions.ts";
 export { createAgents } from "./agents.ts";
 export { readPeople } from "./choose.ts";
 export * from "./contracts.ts";
@@ -21,4 +22,4 @@ export {
   type People,
   type ProjectOptions,
 } from "./people.ts";
-export { type Added, answerSharing, type SharedItem, type Sharing } from "./sharing.ts";
+export { type Added, answerSharing, type Check, type SharedItem, type Sharing } from "./sharing.ts";

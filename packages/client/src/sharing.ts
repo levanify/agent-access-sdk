@@ -2,7 +2,7 @@
  * The server side of `<agent-share>`. The project says who asks and for which item, and stores the
  * result. This checks everything in between.
  */
-import type { Directory, Share } from "./access.ts";
+import { type Directory, roleFrom, type Share } from "./access.ts";
 import {
   AccessError,
   type Identity,
@@ -14,6 +14,12 @@ import {
   type Rules,
 } from "./contracts.ts";
 
+/**
+ * Whether the change may still be made to these shares. Throws an `AccessError` when it may not: it would
+ * take away the last owner, or whoever makes it lost their own role meanwhile.
+ */
+export type Check = (shares: readonly Share[]) => void;
+
 export interface SharedItem {
   name: string;
   /** Full address, for whoever is invited to it. */
@@ -23,16 +29,20 @@ export interface SharedItem {
   /** What this person may give and take away, weakest first. Empty when they may only look. */
   roles: readonly Role[];
   /** Shown before somebody new gets in, such as "They can read all 3,587 documents in it." */
-  warning?: string;
+  warning?: string | undefined;
   /**
    * False for something that is never open to people who are not signed in. New shares are refused,
    * and those from before are the project's to remove.
    */
   publicly?: boolean;
   list(): Promise<Share[]>;
-  /** Adds the principal, or changes its role. */
-  put(share: Share): Promise<void>;
-  remove(principal: Principal): Promise<void>;
+  /**
+   * Adds the principal, or changes its role. Call `check` with the shares as they are now, in the same
+   * step as the change. Without it, two owners who remove each other at once leave nobody, and somebody
+   * who is removed at that moment can still share.
+   */
+  put(share: Share, check: Check): Promise<void>;
+  remove(principal: Principal, check: Check): Promise<void>;
 }
 
 /** What `<agent-share>` reads. */
@@ -42,7 +52,7 @@ export interface Sharing {
   organization: { id: string; name: string } | null;
   /** What its organization allows, less what the project does not. */
   rules: Rules;
-  warning?: string;
+  warning?: string | undefined;
   shares: (Listed & { role: Role })[];
 }
 export interface Added {
@@ -50,7 +60,7 @@ export interface Added {
   /** To send to them, when they do not have it yet. */
   url: string | null;
   /** The link was sent to them by email as well. */
-  emailed?: boolean;
+  emailed?: boolean | undefined;
 }
 
 /** Answers one request about who can open an item. `by` has to be allowed to open it already. */
@@ -93,6 +103,12 @@ async function run(
     throw new AccessError("forbidden", "You cannot change who has access. Ask an owner.");
   if (!belongs(by, item))
     throw new AccessError("forbidden", "Only members of its organization can share this.");
+  // `item.roles` is from now. What follows takes a while, and the request decides how long.
+  const rankOf = (shares: readonly Share[]) => {
+    const own = roleFrom(shares, by, { sharePublicly: false });
+    return own ? ROLES.indexOf(own) : -1;
+  };
+  const rank = rankOf(await item.list());
   const input = await readChange(request, item);
   const { role } = input;
   if (request.method === "POST" && !(role && item.roles.includes(role)))
@@ -108,23 +124,40 @@ async function run(
   const principal = listed?.principal ?? ("principal" in input ? input.principal : null);
   const before = await item.list();
   const now = before.find((share) => share.principal === principal);
-  // Somebody who may not give a role may not take it away either.
-  if (now && !item.roles.includes(now.role))
-    throw new AccessError("forbidden", "You cannot change their access. Ask an owner.");
-  const owners = before.filter((share) => share.role === "owner");
-  if (now && now.role === "owner" && owners.length === 1 && role !== "owner")
-    throw new AccessError("conflict", "Somebody has to own it. Make another person owner first.");
+  const gone = now?.role === "owner" && role !== "owner" ? await whoLeft(directory, before) : [];
+  const check: Check = (shares) => {
+    if (rankOf(shares) < rank)
+      throw new AccessError("forbidden", "Your own access has just changed. Open the page again.");
+    const current = shares.find((share) => share.principal === principal);
+    // Somebody who may not give a role may not take it away either.
+    if (current && !item.roles.includes(current.role))
+      throw new AccessError("forbidden", "You cannot change their access. Ask an owner.");
+    const isOther = (share: Share) =>
+      share.role === "owner" && share.principal !== principal && !gone.includes(share.principal);
+    if (current?.role === "owner" && role !== "owner" && !shares.some(isOther))
+      throw new AccessError("conflict", "Somebody has to own it. Make another person owner first.");
+  };
+  check(before);
 
   if (!listed || !role) {
-    if (now) await item.remove(now.principal);
+    if (now) await item.remove(now.principal, check);
     return { removed: true };
   }
   if (listed.principal === "everyone" && role !== item.roles[0])
     throw new AccessError("invalid", `Everyone on the internet can only be ${item.roles[0]}.`);
   if (role === "owner" && listed.kind !== "person")
     throw new AccessError("invalid", "Only one person at a time can be made owner.");
-  await item.put({ principal: listed.principal, role });
+  await item.put({ principal: listed.principal, role }, check);
   return { share: { ...listed, role }, url, emailed };
+}
+
+/** The owners who are not in the organization any more, and so cannot open it. */
+async function whoLeft(directory: Directory, shares: readonly Share[]): Promise<Principal[]> {
+  const principals = shares
+    .filter(({ principal, role }) => role === "owner" && principal.startsWith("member:"))
+    .map(({ principal }) => principal);
+  const listed = await directory.call("describe", { principals });
+  return listed.filter((each) => each.organization === null).map(({ principal }) => principal);
 }
 
 const belongs = (by: Identity, { organization }: SharedItem) =>
@@ -150,7 +183,7 @@ async function overview(directory: Directory, by: Identity, item: SharedItem): P
   };
 }
 
-type Change = { role?: Role } & ({ principal: Principal } | { email: string });
+type Change = { role?: Role | undefined } & ({ principal: Principal } | { email: string });
 
 async function readChange(request: Request, item: SharedItem): Promise<Change> {
   // A form on another site can send neither this type nor our origin.

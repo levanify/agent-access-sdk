@@ -10,9 +10,9 @@ export interface Settings {
   trustProxy: boolean;
   dataDir: string;
   /** Postgres; SQLite in `dataDir` when absent. */
-  databaseUrl?: string;
+  databaseUrl?: string | undefined;
   /** Links are shown and not sent when absent. */
-  mail?: MailSettings;
+  mail?: MailSettings | undefined;
   /** Print the owner key at start: only for a server that only this machine can reach. */
   showOwnerKey: boolean;
 }

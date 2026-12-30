@@ -22,7 +22,6 @@ starts it at http://localhost:8788 and prints the owner key. The data is in a vo
 | `TRUST_PROXY` | no | `1` behind a proxy that sets `X-Forwarded-For`. Otherwise everybody behind it shares one limit for guesses |
 | `SIGN_UP` | no | `invited` (default): only people who were invited, or who belong to `OIDC_ORGANIZATION`. `anyone`: also everybody the providers know |
 | `CREDITS` | no | `off` (default): use is recorded and new organizations have no limit. `on`: each has a balance |
-| `KIT_POLICY` | no | [Agent Kit](#agent-kit) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | [Google](#google) |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | no | [Company accounts](#company-accounts) |
 | `SMTP_URL`, `MAIL_FROM` | no | [Email](#email) |
@@ -64,27 +63,43 @@ network, it answers nobody there for 15 minutes.
 
 ## Agent Kit
 
-[Agent Kit](https://github.com/levanify/agent-kit) is one address through which agents use several products.
-`KIT_POLICY` says which of its connected projects is Kit, and who may use which product through it:
+[Agent Kit](https://github.com/levanify/agent-kit) is one address through which agents use several products. Connect
+it like any project, once for a server:
 
-```json
-{
-  "gateway": "project_kit",
-  "personal": ["project_memory"],
-  "grants": [
-    { "target": "project_office", "principals": ["organization:org_team"], "scopes": ["read", "write"] },
-    { "target": "project_memory", "principals": ["group:grp_pilot"], "scopes": ["read", "write"] }
-  ]
-}
+```bash
+agent-access connect kit --url https://kit.example.com --out kit.env
 ```
 
-A principal is `organization:<id>`, `group:<id>` or `member:<organization>:<person>`, and `agent-access list` has the
-ids of the projects. Products under `personal` are never part of "all products": each person ticks them on their
-own. The policy only takes away. People still need access to the product itself, and choose the products and
-what the agent may do when they connect it.
+Then say which organization may use which product through it. The page *Products* of an organization does the same,
+also for a single group. It works at once, without a restart:
 
-The server reads it when it starts. Without it Kit gets nothing, also for connections that are there already.
+```bash
+agent-access permit tables --to "Acme" --scopes read,write
+agent-access permit tables --to "Acme" --scopes none      # ends it
+```
+
+A permit only sets the most that agents may do. People still need access in the product itself, and choose the
+products when they connect an agent. "All current and future work products" is ticked for them, so a product that
+you permit later is there without connecting again. What is personal, such as Memory, is never part of that.
+
+Every project that agents use has a **handle**, one short word that the names of its tools begin with: `tables` gives
+`tables_edit_base`. It is made from the name, and `--handle` sets another. Any app of yours with an MCP address works
+in Kit this way. Nothing in Kit has to change for it.
+
 Kit has no keys: scripts use a key for each product.
+
+### What agents did
+
+The page *Agent actions* of an organization lists each call of an agent: who, with which app, in which product, which
+tool, and how it ended. It never has what was in the call. Of a personal product it says only that something was done,
+also about what was done before the product became personal. Products report what they did, and Kit what it asked for, so
+a call whose answer was lost shows as not confirmed. The list keeps 90 days.
+
+A program can keep its own copy with `POST /v1/operator/actions` and the owner key. Send
+`{ "organization": "org_…" }`, and from then on also `after` with the `next` of the last answer, which is always there.
+Each call comes once, oldest first, half a minute after it was recorded. An empty list means that there is nothing new
+yet. A copy keeps what was read before a product became
+personal. When a product reports later than Kit did, its action has `replaces`: the `id` of the one that it stands for.
 
 ## Google
 
@@ -176,3 +191,30 @@ sqlite3 agent-access.db ".backup backup.db"
 Copying the file alone can miss the last changes. With Postgres use `pg_dump`, or the backups of your
 provider. Keep `MASTER_KEY` somewhere else. An update changes the database when it starts.
 Several servers can share one Postgres database and start at the same time.
+
+### From 0.2 to 0.3
+
+The setting `KIT_POLICY` is gone. The database now holds which project is Kit, which are personal, and who may use what
+through Kit. People, organizations, products, keys and connected agents stay as they are. Agents that go through Kit
+get nothing there from the moment you update until step 5, and then go on without connecting again.
+
+1. Make a backup.
+2. Keep a copy of `KIT_POLICY` and remove it. The server does not start while it is set.
+3. Update this server and Agent Kit together. Kit 0.2 cannot work with this server. Products may stay on 0.2.
+4. Run `agent-access list`. Agent Kit must be "the gateway", and every project under `personal` in your copy must say
+   "personal". The update knows them by what people chose. Where nobody had chosen anything, say it now:
+
+   ```bash
+   agent-access update "Agent Kit" --kind gateway
+   agent-access update memory --kind personal
+   ```
+
+   Do this before the next step. Otherwise what is personal is open to every agent that was allowed all work products.
+5. Repeat each of `grants` in your copy, with an id or name for the product, and the `principals` one by one:
+
+   ```bash
+   agent-access permit tables --to "Acme" --scopes read,write
+   agent-access permit tables --to group:grp_… --scopes read
+   ```
+
+Products report what agents did from version 0.3 on. Until then, only what Kit asked for is in *Agent actions*.

@@ -1,6 +1,14 @@
 /** A server without a network or a real database, and people with browsers who use it. */
 import { DatabaseSync } from "node:sqlite";
-import type { Api, Failure, Identity, Operation } from "@agent-access/client";
+import type {
+  Api,
+  Failure,
+  Identity,
+  Operation,
+  Principal,
+  ProjectKind,
+  Scope,
+} from "@agent-access/client";
 import { GuardFailed } from "../src/db/sql.ts";
 import {
   type Config,
@@ -35,6 +43,27 @@ export function memorySql(): Sql {
         throw error;
       }
     },
+  };
+}
+
+/** Runs `meanwhile` just before the first batch that contains this text. */
+export function interruptible() {
+  const db = memorySql();
+  let waiting: { text: string; meanwhile: () => Promise<unknown> } | null = null;
+  const batch: Sql["batch"] = async (statements) => {
+    const now = waiting;
+    if (now && statements.some(({ sql }) => sql.includes(now.text))) {
+      waiting = null;
+      await now.meanwhile();
+    }
+    return db.batch(statements);
+  };
+  return {
+    db: { ...db, batch } as Sql,
+    before(text: string, meanwhile: () => Promise<unknown>) {
+      waiting = { text, meanwhile };
+    },
+    happened: () => waiting === null,
   };
 }
 
@@ -110,16 +139,37 @@ export class World {
     scopes = ["read", "write"],
     origin = `https://${name.toLowerCase()}.example.com`,
     path = "/mcp",
+    kind: ProjectKind = "work",
   ): Promise<Project> {
     const callback = `${origin}/access/callback`;
     const resource = `${origin}${path}`;
     const response = await this.fetch("/v1/operator/connect", {
       method: "POST",
       headers: { authorization: `Bearer ${OWNER_KEY}` },
-      body: JSON.stringify({ name, url: origin, callback, resource, scopes }),
+      body: JSON.stringify({ name, url: origin, callback, resource, scopes, kind }),
     });
     const { id, secret } = (await response.json()) as { id: string; secret: string };
     return { id, secret, origin, callback, resource };
+  }
+
+  /** Kit, which every server has at most once. */
+  gateway(scopes = ["read", "write"]): Promise<Project> {
+    return this.project("Agent Kit", scopes, "https://kit.example.com", "/mcp", "gateway");
+  }
+
+  async operate(operation: string, body: unknown): Promise<unknown> {
+    const response = await this.fetch(`/v1/operator/${operation}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${OWNER_KEY}` },
+      body: JSON.stringify(body),
+    });
+    const answer: unknown = await response.json();
+    if (!response.ok) throw new Error((answer as Failure).error.message);
+    return answer;
+  }
+  /** Lets somebody use a product through Kit. No scopes ends it. */
+  async permit(project: Project, principal: Principal, scopes: Scope[] = ["read", "write"]) {
+    await this.operate("permit", { project: project.id, principal, scopes });
   }
 
   ask(
@@ -245,7 +295,7 @@ export async function challengeFor(verifier: string): Promise<string> {
   return encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
 }
 
-const VERIFIER = "v".repeat(64);
+export const VERIFIER = "v".repeat(64);
 interface Tokens {
   access_token: string;
   id_token?: string;
@@ -325,10 +375,13 @@ export async function connectAgent(
   products: string[] = [],
 ) {
   const id = client ?? (await registerAgent(browser.world));
-  const { request } = await askConsent(browser, id, { resource: project.resource });
+  const { request, page } = await askConsent(browser, id, { resource: project.resource });
+  const ticked = [...page.matchAll(/<input[^>]*name="product[^>]*>/g)].flatMap(([box]) =>
+    / checked/.test(box) ? (/value="([^"]+)"/.exec(box)?.[1] ?? []) : [],
+  );
   const answer = await browser.post("/oauth2/consent", {
     ...{ request, scope, organization: organizationId, answer: "allow" },
-    product: products.filter((p) => p !== "*"),
+    product: products.flatMap((product) => (product === "*" ? ticked : product)),
     ...(products.includes("*") && { allProducts: "yes" }),
   });
   const code = new URL(location(answer)).searchParams.get("code") ?? "";

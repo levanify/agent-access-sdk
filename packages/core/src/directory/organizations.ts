@@ -276,6 +276,7 @@ export async function removeMember(
     sql`DELETE FROM group_members WHERE person_id = ${person}
         AND group_id IN (SELECT id FROM people_groups WHERE organization_id = ${organization})`,
     sql`DELETE FROM connections WHERE organization_id = ${organization} AND person_id = ${person}`,
+    sql`DELETE FROM product_permits WHERE principal = ${`member:${organization}:${person}`}`,
     // Otherwise they would keep what they were invited to from outside before they joined, or come
     // back with a link that they have not used.
     sql`DELETE FROM invitations WHERE organization_id = ${organization}
@@ -334,6 +335,7 @@ export async function removeGroup(ctx: Context, by: Account, organization: strin
   await ctx.ports.db.batch([
     sql`DELETE FROM group_members WHERE group_id = ${id}`,
     sql`DELETE FROM people_groups WHERE id = ${id}`,
+    sql`DELETE FROM product_permits WHERE principal = ${`group:${id}`}`,
     logged(ctx, organization, by.id, "group.removed", { group }),
   ]);
 }

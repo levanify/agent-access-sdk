@@ -380,11 +380,8 @@ describe("an agent", () => {
 describe("with Agent Kit", () => {
   async function start() {
     const { world, olive, id, boards } = await acme();
-    const kit = await world.project("Kit", ["read", "write", "publish"]);
-    world.config.kit = {
-      gateway: kit.id,
-      grants: [{ target: boards.id, principals: [`organization:${id}`], scopes: ["read"] }],
-    };
+    const kit = await world.gateway(["read", "write", "publish"]);
+    await world.permit(boards, `organization:${id}`, ["read"]);
     return { world, olive, id, boards, kit };
   }
 
@@ -392,11 +389,7 @@ describe("with Agent Kit", () => {
     const { world, olive, kit, boards, id } = await start();
     const second = await organization(olive, "Elsewhere");
     const other = await world.project("Kanban", ["read", "write"], "https://kanban.example.com");
-    world.config.kit?.grants.push({
-      target: other.id,
-      principals: [`organization:${second}`],
-      scopes: ["read"],
-    });
+    await world.permit(other, `organization:${second}`, ["read"]);
     const { page } = await askConsent(olive, await registerAgent(world), {
       resource: kit.resource,
       scope: "read write",

@@ -1,7 +1,15 @@
 /** The API for projects: `POST /v1/{operation}`, with the project's id and secret as Basic auth. */
-import { AccessError, type Api, type Operation, type Principal } from "@agent-access/client";
+import {
+  AccessError,
+  type Api,
+  type Operation,
+  OUTCOMES,
+  type Principal,
+} from "@agent-access/client";
 import { z } from "zod";
-import { agentOf, delegate, passFor, reachableFor } from "./directory/connections.ts";
+import { recordActions } from "./directory/actions.ts";
+import { agentOf, productsFor } from "./directory/agents.ts";
+import { passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
 import {
   describe,
@@ -17,10 +25,45 @@ import { answer, refuse } from "./http/answer.ts";
 import { OPERATOR_PATH, operatorApi } from "./operator.ts";
 import type { Context } from "./ports.ts";
 
-const Id = z.string().min(1).max(100);
+/** Without control characters: Postgres cannot store some of them. */
+const Id = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^\P{Cc}+$/u);
 const Text = z.string().max(300);
 const isPrincipal = (text: string): text is Principal =>
   /^(everyone|(person|group|organization|invite):\w+|member:\w+:\w+)$/.test(text);
+
+/** Fields that are not here are left out: products are updated apart, and may say more one day. */
+const Action = z.object({
+  ...{ id: z.uuid(), at: z.iso.datetime(), organization: Id, person: Id, connection: Id },
+  // As `traceOf` in the client reads it. It comes from a header, so anybody can send one.
+  trace: z.guid().nullable(),
+  action: z.string().regex(/^[\w.-]{1,128}$/),
+  outcome: z.enum(OUTCOMES),
+  item: z
+    .string()
+    .max(200)
+    .regex(/^\P{Cc}*$/u)
+    .nullable(),
+  ms: z.int().min(0).max(86_400_000).nullable(),
+  product: z.string().max(20).optional(),
+});
+const Actions = z.object({ actions: z.array(z.unknown()).min(1).max(100) });
+
+/** Stores what it can: a product drops everything that it sent together with one that is refused. */
+async function record(ctx: Context, project: Project, body: unknown) {
+  const read = Actions.parse(body).actions.map((one) => Action.safeParse(one));
+  const actions = read.flatMap(({ data }) => data ?? []);
+  if (actions.length) await recordActions(ctx, project, actions);
+  for (const [at, { error }] of read.entries())
+    if (error)
+      throw new z.ZodError(
+        error.issues.map((issue) => ({ ...issue, path: ["actions", at, ...issue.path] })),
+      );
+  return {};
+}
 
 const gone = () => new AccessError("not_found", "There is no such person.");
 
@@ -32,7 +75,7 @@ const operation = <Name extends Operation>(
   run: (ctx: Context, project: Project, body: unknown) => run(ctx, project, input.parse(body)),
 });
 
-const OPERATIONS: Record<
+export const OPERATIONS: Record<
   Operation,
   { run: (ctx: Context, project: Project, body: unknown) => Promise<unknown> }
 > = {
@@ -95,11 +138,12 @@ const OPERATIONS: Record<
   reachable: operation("reachable", z.object({ person: Id }), (ctx, project, { person }) =>
     reachableFor(ctx, project, person),
   ),
-  delegate: operation(
-    "delegate",
-    z.strictObject({ token: z.string().min(1).max(500), resource: z.string().max(2000) }),
-    delegate,
+  products: operation(
+    "products",
+    z.object({ token: z.string().min(1).max(500), handle: z.string().max(20).optional() }),
+    productsFor,
   ),
+  record: { run: record },
   pass: operation(
     "pass",
     z.object({ person: Id, resource: z.string().max(2_000) }),

@@ -8,11 +8,13 @@ conformance("SQLite", async () => {
   const folder = await mkdtemp(join(tmpdir(), "agent-access-"));
   const open = (name: string) => openSqlite(join(folder, name));
   const [db, first, second] = [open("data.db"), open("new.db"), open("new.db")];
+  const old = open("old.db");
   return {
     db,
     empty: [first, second],
+    old,
     async close() {
-      for (const each of [db, first, second]) each.close();
+      for (const each of [db, old, first, second]) each.close();
       await rm(folder, { recursive: true });
     },
   };

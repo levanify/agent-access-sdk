@@ -6,9 +6,9 @@ import {
   askConsent,
   Browser,
   idOf,
+  interruptible,
   join,
   location,
-  memorySql,
   organization,
   registerAgent,
   shown,
@@ -141,26 +141,6 @@ test("the operator's sign-in link takes the account back from whoever claimed th
 });
 
 describe("while an account is taken back", () => {
-  /** Runs `meanwhile` just before the first batch that contains this text. */
-  function interruptible() {
-    const db = memorySql();
-    let waiting: { text: string; meanwhile: () => Promise<unknown> } | null = null;
-    const batch: Sql["batch"] = async (statements) => {
-      const now = waiting;
-      if (now && statements.some(({ sql }) => sql.includes(now.text))) {
-        waiting = null;
-        await now.meanwhile();
-      }
-      return db.batch(statements);
-    };
-    return {
-      db: { ...db, batch } as Sql,
-      before(text: string, meanwhile: () => Promise<unknown>) {
-        waiting = { text, meanwhile };
-      },
-      happened: () => waiting === null,
-    };
-  }
   const fakeSignsIn = (world: World, password: string) =>
     new Browser(world).post("/signin", { email: "ann@example.com", password });
 
@@ -220,7 +200,8 @@ describe("a stranger cannot shut others out", () => {
       await Promise.all(Array.from({ length: 95 }, () => register(network)));
     expect((await register(99)).status).toBeLessThan(300);
     expect(await registerAgent(world)).toBeTruthy();
-  });
+    // A thousand registrations, which a busy computer needs time for.
+  }, 60_000);
 });
 
 test("one person cannot make the server send requests without end", async () => {

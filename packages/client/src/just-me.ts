@@ -1,5 +1,6 @@
 /** One person, who holds the owner key. For running a project alone, without Agent Access. */
 import { roleOf } from "./access.ts";
+import { unrecorded } from "./actions.ts";
 import { createBrowser, escaped, go, hmacKey, isSigned, page, sign } from "./browser.ts";
 import {
   AccessError,
@@ -112,10 +113,11 @@ export function justMe(
     const to = form_.get("return");
     if (!(await isSame(form_.get("key") ?? "", ownerKey)))
       return form(to, "That is not the owner key.");
-    return go(browser.ownAddress(to), [await browser.seal("session", {}, MONTH)]);
+    return go(browser.ownAddress(to), await browser.seal("session", {}, MONTH, request));
   }
 
   return {
+    ...unrecorded,
     kind: "me",
     credits: null,
     passes: null,
@@ -130,7 +132,7 @@ export function justMe(
             return signIn(request);
           case "POST /signout":
             fromOurPage(request, origin);
-            return go("/", [browser.forget("session")]);
+            return go("/", browser.forget("session", request));
           default:
             return null;
         }

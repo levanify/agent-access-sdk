@@ -1,5 +1,5 @@
 /** Brings Agent Access to what somebody wants, and changes nothing that is so already. */
-import type { ConnectedProject, ProjectInput } from "@agent-access/client";
+import type { ConnectedProject, ProjectInput, Scope } from "@agent-access/client";
 import type { Operator } from "./operator.ts";
 import type { Settings } from "./settings.ts";
 
@@ -24,6 +24,11 @@ const full = (address: string | null) =>
   address && URL.canParse(address) ? new URL(address).href : address;
 const plain = ({ name, url, callback, resource, scopes }: ProjectInput) =>
   JSON.stringify([name, full(url), full(callback), full(resource), [...scopes].sort()]);
+/** Left out means: as it is. */
+const same = (known: ProjectInput, wanted: ProjectInput) =>
+  plain(known) === plain(wanted) &&
+  (wanted.kind ?? known.kind) === known.kind &&
+  (wanted.handle ?? known.handle) === known.handle;
 
 /** The one with this address for agents, or else for people. */
 export const projectAt = (
@@ -59,7 +64,7 @@ export async function ensureProject(
       ? settings.AGENT_ACCESS_SECRET
       : null;
   if (!secret && !options.replaceSecret) throw new SecretMissing(known);
-  const differs = plain(known) !== plain(wanted);
+  const differs = !same(known, wanted);
   if (differs) await operator.call("update", { ...wanted, id: known.id });
   if (secret)
     return { did: differs ? "updated" : "nothing", settings: settingsOf(known.id, secret) };
@@ -89,4 +94,24 @@ export async function ensureOrganization(
     organizations.find(({ id }) => id === wanted.id) ??
     organizations.find(({ name }) => name === wanted.name.trim());
   return found?.id ?? (await operator.call("organization", { name: wanted.name })).id;
+}
+
+/** Lets everybody in an organization use exactly these products through Kit, and changes nothing else. */
+export async function ensurePermits(
+  operator: Operator,
+  organization: string,
+  wanted: readonly { project: string; scopes: readonly Scope[] }[],
+): Promise<void> {
+  const { permits = [] } = await operator.call("server", {});
+  const principal = `organization:${organization}` as const;
+  const now = permits.filter((one) => one.principal === principal);
+  const text = (scopes: readonly Scope[]) => [...scopes].sort().join();
+  for (const { project, scopes } of wanted) {
+    const before = now.find((one) => one.project === project);
+    if (before && text(before.scopes) === text(scopes)) continue;
+    await operator.call("permit", { project, principal, scopes: [...scopes] });
+  }
+  for (const { project } of now)
+    if (!wanted.some((one) => one.project === project))
+      await operator.call("permit", { project, principal, scopes: [] });
 }

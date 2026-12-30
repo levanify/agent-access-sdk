@@ -1,21 +1,14 @@
 /** Agents a person has let into a project, by consent or with a key. */
-import {
-  AccessError,
-  type AgentIdentity,
-  type Pass,
-  type Reachable,
-  type Scope,
-} from "@agent-access/client";
+import { AccessError, type Pass, type Reachable, type Scope } from "@agent-access/client";
 import { all, first, guard, guarded, sql } from "../db/sql.ts";
 import { hashToken, newId, newToken } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
-import { identityOf } from "./identity.ts";
+import { KEY_PREFIX } from "./agents.ts";
 import { roleIn } from "./organizations.ts";
 import { type Account, readName } from "./people.ts";
-import { onlyScopes, type Project, projectOf, projects } from "./projects.ts";
-
-const KEY_PREFIX = "aak";
+import { targetsOf } from "./products.ts";
+import { onlyScopes, type Project, projects } from "./projects.ts";
 
 export interface Connection {
   id: string;
@@ -110,17 +103,9 @@ export async function allow(
   if (allowed.targets) {
     if (!allowed.organization || !scopes.includes("read"))
       throw new AccessError("invalid", "Choose an organization and allow reading.");
-    const available = await availableProducts(ctx, person.id, allowed.organization);
-    const all = allowed.targets.includes("*") && available.some((p) => !p.personal);
-    const selected = available.flatMap((p) =>
-      allowed.targets?.includes(p.id) && (p.personal || !all)
-        ? [p.personal ? `private:${p.id}` : p.id]
-        : [],
+    targets = JSON.stringify(
+      await targetsOf(ctx, person.id, allowed.organization, allowed.targets),
     );
-    if (all) selected.push("*");
-    if (!available.length || !selected.length)
-      throw new AccessError("forbidden", "Choose a product available in this organization.");
-    targets = JSON.stringify(selected.sort());
   }
   const same = sql`kit_targets = ${targets} AND COALESCE(organization_id, '') = ${allowed.organization ?? ""} AND scopes = ${JSON.stringify(scopes)}`;
   const changed: Statement = {
@@ -283,187 +268,4 @@ export async function passFor(
   if (!made?.changes)
     throw new AccessError("forbidden", "This person has not allowed that. Send them to allow it.");
   return { token, expiresAt };
-}
-
-interface Found {
-  id: string;
-  person_id: string;
-  organization_id: string | null;
-  name: string;
-  allowed: string;
-  /** What the token itself was issued for, which can be less. */
-  asked: string;
-  last_used_at: string | null;
-}
-
-/**
- * Whom a token speaks for, if it was given out for this project. Joined to the connection, so it is
- * worth nothing once that is gone and can do no more than the person's latest answer.
- */
-export async function agentOf(
-  ctx: Context,
-  project: Project,
-  token: string,
-): Promise<AgentIdentity | null> {
-  const hash = await hashToken(token);
-  if (token.startsWith("kit_")) return delegatedAgent(ctx, project, hash);
-  return directAgent(ctx, project, hash, token.startsWith(`${KEY_PREFIX}_`));
-}
-
-async function directAgent(
-  ctx: Context,
-  project: Project,
-  hash: string,
-  key: boolean,
-): Promise<AgentIdentity | null> {
-  const { db } = ctx.ports;
-  const row = key
-    ? await first<Found>(
-        db,
-        sql`SELECT id, person_id, organization_id, name, scopes AS allowed, scopes AS asked, last_used_at
-            FROM connections WHERE key_hash = ${hash} AND project_id = ${project.id}`,
-      )
-    : await first<Found>(
-        db,
-        sql`SELECT c.id, c.person_id, c.organization_id, c.name, c.scopes AS allowed, t.scopes AS asked, c.last_used_at
-            FROM auth_oauth_access_token t
-            JOIN connections c ON c.client_id = t.client_id AND c.person_id = t.user_id
-            WHERE t.token = ${hash} AND c.project_id = ${project.id}
-              AND t.resources = ${JSON.stringify([project.resource])}
-              AND t.revoked IS NULL AND t.expires_at > ${new Date().toISOString()}
-              AND t.confirmation IS NULL`, // bound to a key the caller would have to prove
-      );
-  if (!row) return null;
-  const identity = await identityOf(ctx, row.person_id, { organization: row.organization_id });
-  // They left the organization the agent worked for.
-  if (!identity || (row.organization_id && !identity.organizations.length)) return null;
-  touch(ctx, row);
-  const [allowed, asked] = [row.allowed, row.asked].map((text) => JSON.parse(text) as string[]);
-  return {
-    ...identity,
-    agent: { id: row.id, name: row.name },
-    // A project can offer less than when the person allowed it.
-    scopes: project.scopes.filter((scope) => allowed?.includes(scope) && asked?.includes(scope)),
-    organization: row.organization_id,
-  };
-}
-
-function touch({ ports }: Context, { id, last_used_at }: Found) {
-  const minuteAgo = new Date(ports.now().getTime() - 60_000).toISOString();
-  if (last_used_at && last_used_at > minuteAgo) return;
-  ports.defer(
-    ports.db.batch([
-      sql`UPDATE connections SET last_used_at = ${ports.now().toISOString()} WHERE id = ${id}`,
-    ]),
-  );
-}
-
-function permits(ctx: Context, target: string, principals: readonly string[], scope: Scope) {
-  return ctx.config.kit?.grants.some(
-    (g) =>
-      g.target === target &&
-      g.scopes.includes(scope) &&
-      principals.some((p) => g.principals.includes(p)),
-  );
-}
-
-export async function availableProducts(ctx: Context, person: string, organization?: string) {
-  const identity = await identityOf(ctx, person, organization ? { organization } : undefined);
-  if (!identity) return [];
-  const policy = ctx.config.kit;
-  return (await projects(ctx))
-    .filter(
-      (p) =>
-        p.resource &&
-        p.id !== ctx.config.kit?.gateway &&
-        p.scopes.includes("read") &&
-        permits(ctx, p.id, identity.principals, "read"),
-    )
-    .map((p) => ({ ...p, personal: policy?.personal?.includes(p.id) === true }));
-}
-
-/** Keep each organization's defaults separate even when the same person belongs to both. */
-export async function productChoices(
-  ctx: Context,
-  person: string,
-  organizations: { id: string; name: string }[],
-) {
-  const choices = [];
-  for (const org of organizations) {
-    const products = await availableProducts(ctx, person, org.id);
-    if (products.length) choices.push({ ...org, products });
-  }
-  return choices;
-}
-export function chosenProducts(form: URLSearchParams) {
-  const org = form.get("organization");
-  const suffix = form.has("grouped") ? "." + org : "";
-  return [
-    ...form.getAll("product" + suffix).filter((id) => id !== "*"),
-    ...(form.get("allProducts" + suffix) === "yes" ? ["*"] : []),
-  ];
-}
-
-async function permitted(ctx: Context, gateway: Project, target: Project, sourceHash: string) {
-  const policy = ctx.config.kit;
-  if (!policy || gateway.id !== policy.gateway || gateway.id === target.id) return null;
-  const who = await directAgent(ctx, gateway, sourceHash, false);
-  if (!who?.organization) return null;
-  const connection = await first<{ kit_targets: string }>(
-    ctx.ports.db,
-    sql`SELECT kit_targets FROM connections WHERE id=${who.agent.id}`,
-  );
-  if (!connection) return null;
-  const allowed = JSON.parse(connection.kit_targets) as string[];
-  const personal = policy.personal?.includes(target.id) === true;
-  if (
-    personal
-      ? !allowed.includes(`private:${target.id}`)
-      : !allowed.includes("*") && !allowed.includes(target.id)
-  )
-    return null;
-  const scopes = who.scopes.filter(
-    (scope) => target.scopes.includes(scope) && permits(ctx, target.id, who.principals, scope),
-  );
-  return scopes.includes("read") ? { ...who, scopes, kit: { personal } } : null;
-}
-
-export async function delegate(
-  ctx: Context,
-  gateway: Project,
-  input: { token: string; resource: string },
-): Promise<Pass & { scopes: Scope[]; personal: boolean }> {
-  const target = await projectOf(ctx, input.resource);
-  const source = await hashToken(input.token);
-  const who = target && (await permitted(ctx, gateway, target, source));
-  if (!target || !who)
-    throw new AccessError("forbidden", "This connection cannot use that product.");
-  const token = newToken("kit");
-  const now = Date.now();
-  const expiresAt = new Date(now + 60_000).toISOString();
-  await ctx.ports.db.batch([
-    sql`DELETE FROM kit_passes WHERE expires_at <= ${new Date(now).toISOString()}`,
-    sql`INSERT INTO kit_passes (token_hash,source_hash,connection_id,target_id,scopes,expires_at)
-      VALUES (${await hashToken(token)},${source},${who.agent.id},${target.id},${JSON.stringify(who.scopes)},${expiresAt})`,
-  ]);
-  return { token, expiresAt, scopes: who.scopes, personal: who.kit.personal };
-}
-
-async function delegatedAgent(
-  ctx: Context,
-  target: Project,
-  hash: string,
-): Promise<AgentIdentity | null> {
-  if (!ctx.config.kit) return null;
-  const pass = await first<{ source_hash: string; connection_id: string; scopes: string }>(
-    ctx.ports.db,
-    sql`SELECT source_hash,connection_id,scopes FROM kit_passes WHERE token_hash=${hash}
-      AND target_id=${target.id} AND expires_at > ${new Date().toISOString()}`,
-  );
-  if (!pass) return null;
-  const gateway = (await projects(ctx)).find((p) => p.id === ctx.config.kit?.gateway);
-  const who = gateway && (await permitted(ctx, gateway, target, pass.source_hash));
-  if (!who || who.agent.id !== pass.connection_id) return null;
-  const issued = JSON.parse(pass.scopes) as string[];
-  return { ...who, scopes: who.scopes.filter((s) => issued.includes(s)) };
 }

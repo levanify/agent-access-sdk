@@ -2,7 +2,9 @@
  * The app that a project is part of, which has people of its own. Its server signs a short message
  * that says who somebody is (a JSON Web Token, HS256), and this trusts it.
  */
+
 import { type Directory, roleOf } from "./access.ts";
+import { unrecorded } from "./actions.ts";
 import {
   base64url,
   bytes,
@@ -33,6 +35,11 @@ const HOUR = 3600 * SECOND;
 /** A message can be copied on its way, so it is not good for long. */
 const LONGEST = HOUR;
 const SHORTEST_SECRET = 32;
+/**
+ * Node takes 16 KB for the address and all headers of a request. With a longer session it would refuse
+ * everything, also signing out, until the cookies end.
+ */
+const LONGEST_SESSION = 15_000;
 /** Never a colon, which separates the parts of a principal. */
 const isId = (id: unknown): id is string => typeof id === "string" && /^[\w.@|-]{1,200}$/.test(id);
 
@@ -80,7 +87,7 @@ export function hostApp(
     secret: string;
     /** Part of the cookie's name, so that two projects on one computer do not share it. */
     project: string;
-    /** The app's page that sends people to `{path}/enter?token=…&return=…`. */
+    /** The app's page that sends people to `{path}/enter?token=…&return=…`, or posts the two there. */
     signInUrl: string;
     /** Whether an item can be opened to people who are not signed in. */
     sharePublicly?: boolean;
@@ -142,19 +149,27 @@ export function hostApp(
     return token ? read(token) : null;
   };
 
-  async function enter(url: URL): Promise<Response> {
-    const found = await read(url.searchParams.get("token") ?? "");
+  async function enter(request: Request, given: URLSearchParams): Promise<Response> {
+    const found = await read(given.get("token") ?? "");
     if (!found || found.said.agent)
       throw new AccessError(
         "forbidden",
         "This link is used up. Go back to the app and open it again.",
       );
     // As long as the message itself: the app decides how long somebody stays.
-    const session = await browser.seal("session", { said: found.said }, found.until - now());
-    return go(browser.ownAddress(url.searchParams.get("return")), [session]);
+    const lifetime = found.until - now();
+    const session = await browser.seal("session", { said: found.said }, lifetime, request);
+    const length = session.reduce((sum, each) => sum + each.indexOf(";") + 2, 0);
+    if (length > LONGEST_SESSION)
+      throw new AccessError(
+        "limit",
+        "You are in too many groups to sign in here. Ask whoever runs the app that sent you to name only the groups that this is shared with.",
+      );
+    return go(browser.ownAddress(given.get("return")), session);
   }
 
   return {
+    ...unrecorded,
     kind: "host",
     credits: null,
     passes: null,
@@ -169,10 +184,12 @@ export function hostApp(
             return go(to.href);
           }
           case "GET /enter":
-            return enter(url);
+            return enter(request, url.searchParams);
+          case "POST /enter":
+            return enter(request, new URLSearchParams(await request.text()));
           case "POST /signout":
             fromOurPage(request, origin);
-            return go("/", [browser.forget("session")]);
+            return go("/", browser.forget("session", request));
           default:
             return null;
         }

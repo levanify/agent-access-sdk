@@ -1,0 +1,582 @@
+{
+  "endpoints": {
+    "GET /.well-known/oauth-authorization-server": [
+      "packages/core/test/addresses.test.ts: an agent finds every address in one document, and each of them is there"
+    ],
+    "GET /.well-known/openid-configuration": [
+      "packages/core/test/sign-in.test.ts: learns who signed in from a token that any library can check"
+    ],
+    "GET /": [
+      "packages/core/test/pages.test.ts: /",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /account": [
+      "packages/core/test/pages.test.ts: /account",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /agents": [
+      "packages/core/test/pages.test.ts: /agents",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /agents/allow": [
+      "packages/core/test/pages.test.ts: /agents/allow",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /callback/company": [
+      "packages/core/test/sign-in.test.ts: a company account puts people in the company's organization, once"
+    ],
+    "GET /healthz": [
+      "targets/node/test/server.test.ts: starts with nothing set, keeps its keys and people, and stops cleanly",
+      "packages/core/test/payments.test.ts: says that it is ready only while its database answers"
+    ],
+    "GET /invitations/*": [
+      "packages/core/test/sign-in.test.ts: an invitation works once, only for its address, and not after 14 days"
+    ],
+    "GET /jwks": [
+      "packages/core/test/sign-in.test.ts: learns who signed in from a token that any library can check"
+    ],
+    "GET /oauth2/authorize": [
+      "packages/core/test/sign-in.test.ts: sends someone who is not signed in to the sign-in page, which may lead back to it",
+      "packages/core/test/sign-in.test.ts: cannot have people sent to an address it did not register",
+      "packages/core/test/sign-in.test.ts: reaches any address below the registered one, and one app keeps several of them"
+    ],
+    "GET /oauth2/consent": [
+      "packages/core/test/sign-in.test.ts: asks for one project, and gets what its person leaves checked, for one organization",
+      "packages/core/test/sign-in.test.ts: cannot register itself as a project, or skip the question"
+    ],
+    "GET /oauth2/userinfo": [
+      "packages/core/test/sign-in.test.ts: learns who signed in from a token that any library can check"
+    ],
+    "GET /organizations/*/actions": [
+      "packages/core/test/pages.test.ts: /organizations/*/actions",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/activity": [
+      "packages/core/test/pages.test.ts: /organizations/*/activity",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/groups": [
+      "packages/core/test/pages.test.ts: /organizations/*/groups",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/overview": [
+      "packages/core/test/pages.test.ts: /organizations/*/overview",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/people": [
+      "packages/core/test/pages.test.ts: /organizations/*/people",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/products": [
+      "packages/core/test/pages.test.ts: /organizations/*/products",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/settings": [
+      "packages/core/test/pages.test.ts: /organizations/*/settings",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /organizations/*/usage": [
+      "packages/core/test/pages.test.ts: /organizations/*/usage",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /readyz": [
+      "packages/core/test/payments.test.ts: says that it is ready only while its database answers"
+    ],
+    "GET /server/organizations": [
+      "packages/core/test/pages.test.ts: /server/organizations",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /server/people": [
+      "packages/core/test/pages.test.ts: /server/people",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /server/projects": [
+      "packages/core/test/pages.test.ts: /server/projects",
+      "packages/core/test/pages.test.ts: opens for whom it is, and for nobody else"
+    ],
+    "GET /signin": [
+      "packages/core/test/sign-in.test.ts: a return address never leads to another site"
+    ],
+    "GET /signin/error": [
+      "packages/core/test/addresses.test.ts: the page for a sign-in that failed says only what we wrote"
+    ],
+    "GET /signin/forgot": [
+      "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account"
+    ],
+    "GET /signin/link/*": [
+      "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account",
+      "packages/core/test/addresses.test.ts: a link to choose a password can be opened again, and used once, however close together"
+    ],
+    "GET /signin/with/company": [
+      "packages/core/test/sign-in.test.ts: a company account puts people in the company's organization, once"
+    ],
+    "POST / create": [
+      "packages/core/test/pages.test.ts: / create",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /account password": [
+      "packages/core/test/pages.test.ts: /account password",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /account sign-out": [
+      "packages/core/test/pages.test.ts: /account sign-out",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /agents key": [
+      "packages/core/test/pages.test.ts: /agents key",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /agents remove": [
+      "packages/core/test/pages.test.ts: /agents remove",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /agents/allow allow": [
+      "packages/core/test/pages.test.ts: /agents/allow allow",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /invitations/*": [
+      "packages/core/test/sign-in.test.ts: an invitation works once, only for its address, and not after 14 days",
+      "packages/core/test/ends.test.ts: works as often as it should, also at the same moment"
+    ],
+    "POST /oauth2/consent": [
+      "packages/core/test/sign-in.test.ts: asks for one project, and gets what its person leaves checked, for one organization",
+      "packages/core/test/sign-in.test.ts: cannot be allowed for an organization its person is not in, or with a changed request"
+    ],
+    "POST /oauth2/register": [
+      "packages/core/test/sign-in.test.ts: cannot register itself as a project, or skip the question",
+      "packages/core/test/security.test.ts: of connecting agents, by registering many",
+      "packages/core/test/addresses.test.ts: guessing a password or registering apps ends for that network, and only there"
+    ],
+    "POST /oauth2/revoke": [
+      "packages/core/test/addresses.test.ts: an agent can give its tokens back, and nobody else's"
+    ],
+    "POST /oauth2/token": [
+      "packages/core/test/ends.test.ts: works as often as it should, also at the same moment",
+      "packages/core/test/ends.test.ts: is worth nothing to another project or app",
+      "packages/core/test/ends.test.ts: ends what was given for it, when it comes a second time"
+    ],
+    "POST /organizations/*/groups create": [
+      "packages/core/test/pages.test.ts: /organizations/*/groups create",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/groups delete": [
+      "packages/core/test/pages.test.ts: /organizations/*/groups delete",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/groups put-in": [
+      "packages/core/test/pages.test.ts: /organizations/*/groups put-in",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/groups take-out": [
+      "packages/core/test/pages.test.ts: /organizations/*/groups take-out",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/overview leave": [
+      "packages/core/test/pages.test.ts: /organizations/*/overview leave",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/people invite": [
+      "packages/core/test/pages.test.ts: /organizations/*/people invite",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/people remove": [
+      "packages/core/test/pages.test.ts: /organizations/*/people remove",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/people role": [
+      "packages/core/test/pages.test.ts: /organizations/*/people role",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/people withdraw": [
+      "packages/core/test/pages.test.ts: /organizations/*/people withdraw",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/products end": [
+      "packages/core/test/pages.test.ts: /organizations/*/products end",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/products permit": [
+      "packages/core/test/pages.test.ts: /organizations/*/products permit",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/settings limit": [
+      "packages/core/test/pages.test.ts: /organizations/*/settings limit",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/settings rename": [
+      "packages/core/test/pages.test.ts: /organizations/*/settings rename",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/settings rules": [
+      "packages/core/test/pages.test.ts: /organizations/*/settings rules",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /organizations/*/usage buy": [
+      "packages/core/test/pages.test.ts: /organizations/*/usage buy",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /payments/stripe": [
+      "packages/core/test/payments.test.ts: an admin buys credits on Stripe's page, and they are added once it says they are paid",
+      "packages/core/test/payments.test.ts: a message that Stripe did not sign, or signed long ago, adds nothing"
+    ],
+    "POST /server/organizations credits": [
+      "packages/core/test/pages.test.ts: /server/organizations credits",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/organizations limited": [
+      "packages/core/test/pages.test.ts: /server/organizations limited",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/organizations unlimited": [
+      "packages/core/test/pages.test.ts: /server/organizations unlimited",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/people link": [
+      "packages/core/test/pages.test.ts: /server/people link",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/people remove": [
+      "packages/core/test/pages.test.ts: /server/people remove",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/projects disconnect": [
+      "packages/core/test/pages.test.ts: /server/projects disconnect",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /signin": [
+      "packages/core/test/sign-in.test.ts: an invited person chooses a password and signs in with it later",
+      "packages/core/test/sign-in.test.ts: guessing is slowed down for one network, and forms on other sites are refused",
+      "packages/core/test/addresses.test.ts: guessing a password or registering apps ends for that network, and only there"
+    ],
+    "POST /signin/forgot": [
+      "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account"
+    ],
+    "POST /signin/link/*": [
+      "packages/core/test/ends.test.ts: works as often as it should, also at the same moment",
+      "packages/core/test/ends.test.ts: after %s",
+      "packages/core/test/sign-in.test.ts: the operator can help someone who forgot their password",
+      "packages/core/test/addresses.test.ts: a link to choose a password can be opened again, and used once, however close together"
+    ],
+    "POST /signout": [
+      "packages/core/test/addresses.test.ts: signing out ends this browser and no other"
+    ],
+    "POST /v1/agent": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/permitted.test.ts: a pass from before gives no more than it did, and no more than the rule gives now"
+    ],
+    "POST /v1/describe": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has"
+    ],
+    "POST /v1/identity": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/portal.test.ts: changing a password signs every device out, here and in projects"
+    ],
+    "POST /v1/invite": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: someone from outside is let in by the invitation they accepted, until it is removed",
+      "packages/core/test/portal.test.ts: turning off sharing with outsiders closes what they had, and turning it on opens it again"
+    ],
+    "POST /v1/members": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: member pages continue from the selected directory"
+    ],
+    "POST /v1/operator/actions": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization",
+      "packages/core/test/conformance.ts: a program that follows the list gets each call once, and hears what replaces one"
+    ],
+    "POST /v1/operator/begin": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/operator.test.ts: a new server is set up without opening a page"
+    ],
+    "POST /v1/operator/connect": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays",
+      "packages/core/test/operator.test.ts: no product takes the handle %s, because tools have such names already"
+    ],
+    "POST /v1/operator/disconnect": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/sign-in.test.ts: loses what people allowed it when it is disconnected"
+    ],
+    "POST /v1/operator/invite": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them"
+    ],
+    "POST /v1/operator/organization": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them"
+    ],
+    "POST /v1/operator/permit": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/products.test.ts: is not given to somebody who leaves at the same moment"
+    ],
+    "POST /v1/operator/secret": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/operator.test.ts: a new secret works at once, the one before does not, and nobody is signed out"
+    ],
+    "POST /v1/operator/server": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them"
+    ],
+    "POST /v1/operator/update": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/operator.test.ts: a project that moves takes people to its new address only",
+      "packages/core/test/operator.test.ts: a project that offers less leaves its agents connected, and lets them do less",
+      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays",
+      "packages/core/test/products.test.ts: nobody can read any more what they did before, whoever reported it"
+    ],
+    "POST /v1/pass": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/sign-in.test.ts: gets passes once the person allowed it, until they take it back"
+    ],
+    "POST /v1/products": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/permitted.test.ts: a connection gets exactly the products that the rule gives it"
+    ],
+    "POST /v1/reachable": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: another project may use exactly the products that a person chose for it"
+    ],
+    "POST /v1/record": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/products.test.ts: one record that is refused does not take the others with it",
+      "packages/core/test/products.test.ts: whatever trace a product accepts is accepted here",
+      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization",
+      "packages/core/test/products.test.ts: a hundred records with the longest names arrive, whatever the server takes at once",
+      "packages/core/test/products.test.ts: what is reported at that moment is private too"
+    ],
+    "POST /v1/reserve": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: work that starts together cannot spend the same credits twice"
+    ],
+    "POST /v1/rules": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/portal.test.ts: turning off sharing with outsiders closes what they had, and turning it on opens it again"
+    ],
+    "POST /v1/search": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: a colleague is found by any part of their name or address, and nobody else is"
+    ],
+    "POST /v1/settle": [
+      "packages/core/test/operations.test.ts: answers its project, and the same again",
+      "packages/core/test/operations.test.ts: answers another project only what is its own",
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/security.test.ts: is refused for work that was paid"
+    ]
+  },
+  "functions": {
+    "@agent-access/client AccessError": [
+      "packages/client/test/contracts.test.ts: an error says its status, so that a product can pass it on"
+    ],
+    "@agent-access/client ERROR_CODES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client OUTCOMES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client PROJECT_KINDS": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client ROLES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client SCOPES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client agentAccess": [
+      "packages/client/test/people.test.ts: a stranger is nobody, and is sent to sign in",
+      "packages/client/test/people.test.ts: somebody who signed in has a name, an organization, and what lets them in",
+      "packages/client/test/people.test.ts: what somebody lost is closed to them, and to their agent"
+    ],
+    "@agent-access/client answerSharing": [
+      "examples/notes/test/notes.test.ts: a colleague is found, let in, given more, and taken off again",
+      "examples/notes/test/notes.test.ts: an editor cannot make owners, or touch one, and an item always has an owner",
+      "packages/client/test/people.test.ts: an agent cannot change who has access, and its person can",
+      "packages/client/test/sharing.test.ts: the last owner who is still here stays one, when others left (%s)",
+      "packages/client/test/sharing.test.ts: two owners who remove %s at once leave one, when the store checks"
+    ],
+    "@agent-access/client connectAccess": [
+      "packages/client/test/access.test.ts: asks once for everybody who wants to know at the same time, and again after a minute",
+      "packages/client/test/access.test.ts: the strongest share decides, and everyone's only while the organization allows it"
+    ],
+    "@agent-access/client createAgents": [
+      "packages/client/test/agents.test.ts: an agent without a token learns where to get one, for the address that it asked",
+      "packages/client/test/agents.test.ts: only a token that is not valid any more makes an agent sign in again"
+    ],
+    "@agent-access/client createRecorder": [
+      "packages/client/test/actions.test.ts: a short outage loses nothing, and a retry sends the same id",
+      "packages/client/test/actions.test.ts: what is refused does not hold up what follows, and is not sent again",
+      "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together",
+      "packages/client/test/actions.test.ts: a server that stops sends what an outage left waiting",
+      "packages/client/test/actions.test.ts: a batch that is too large goes out in parts, and only a record that is too large alone is lost",
+      "packages/client/test/actions.test.ts: a server that stops has ended after five seconds when Agent Access %s"
+    ],
+    "@agent-access/client hostApp": [
+      "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time",
+      "packages/client/test/people.test.ts: signs in somebody with hundreds of groups, and somebody else after them"
+    ],
+    "@agent-access/client justMe": [
+      "packages/client/test/people.test.ts: lets in nobody without the owner key, and leads nowhere else"
+    ],
+    "@agent-access/client readAccessSettings": [
+      "packages/client/test/access.test.ts: no settings means without Agent Access, and half of them is a mistake"
+    ],
+    "@agent-access/client readPeople": [
+      "packages/client/test/people.test.ts: the settings choose exactly one kind of people"
+    ],
+    "@agent-access/client roleFrom": [
+      "packages/client/test/access.test.ts: the same is decided without waiting, from rules that were asked for before"
+    ],
+    "@agent-access/client signHostPerson": [
+      "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time",
+      "packages/client/test/people.test.ts: cannot name somebody so that they pass for another"
+    ],
+    "@agent-access/client traceOf": [
+      "packages/client/test/actions.test.ts: a trace counts only when it is one"
+    ],
+    "@agent-access/client/share-element AgentShare": [
+      "examples/notes/test/dialog.test.ts: finds a colleague with the keyboard alone, and gives them access",
+      "examples/notes/test/dialog.test.ts: opens to everybody, explains a refusal, and takes access away",
+      "examples/notes/test/dialog.test.ts: shows a name as text, and invites an address that is not known with a link to pass on"
+    ],
+    "@agent-access/client/testing pretendPeople": [
+      "packages/client/test/people.test.ts: somebody who signed in has a name, an organization, and what lets them in",
+      "packages/client/test/people.test.ts: what somebody lost is closed to them, and to their agent"
+    ],
+    "@agent-access/cli KIT_GATEWAY": [
+      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
+    ],
+    "@agent-access/cli PRODUCTS": [
+      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
+    ],
+    "@agent-access/cli SecretMissing": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+    ],
+    "@agent-access/cli connectOperator": [
+      "packages/cli/test/cli.test.ts: explains what it cannot do"
+    ],
+    "@agent-access/cli ensureOrganization": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+    ],
+    "@agent-access/cli ensurePermits": [
+      "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
+    ],
+    "@agent-access/cli ensureProject": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+    ],
+    "@agent-access/cli projectAt": [
+      "packages/cli/test/parts.test.ts: a project is found by where agents reach it, and then by its page"
+    ],
+    "@agent-access/cli readEnv": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli readServer": [
+      "packages/cli/test/parts.test.ts: the owner key goes only where nobody can read it on the way"
+    ],
+    "@agent-access/cli readSettings": [
+      "packages/cli/test/cli.test.ts: reads settings as people write them"
+    ],
+    "@agent-access/cli settingsText": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli writeEnv": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli writeSettings": [
+      "packages/cli/test/cli.test.ts: reads settings as people write them",
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ]
+  },
+  "commands": {
+    "agent-access connect": [
+      "packages/cli/test/cli.test.ts: connects a product, keeps what else is in its file, and replaces its secret",
+      "packages/cli/test/cli.test.ts: connects an app of your own, moves it, and takes it off"
+    ],
+    "agent-access list": [
+      "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
+    ],
+    "agent-access update": [
+      "packages/cli/test/cli.test.ts: connects an app of your own, moves it, and takes it off"
+    ],
+    "agent-access permit": [
+      "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
+    ],
+    "agent-access new-secret": [
+      "packages/cli/test/cli.test.ts: connects a product, keeps what else is in its file, and replaces its secret"
+    ],
+    "agent-access disconnect": [
+      "packages/cli/test/cli.test.ts: connects an app of your own, moves it, and takes it off"
+    ]
+  }
+}

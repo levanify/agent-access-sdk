@@ -11,8 +11,8 @@ export interface SignInOptions {
   /** Address of the project, such as https://boards.example.com. */
   origin: string;
   /** Where these pages are. Register `{origin}{path}/callback` as the sign-in address. */
-  path?: string;
-  now?: () => number;
+  path?: string | undefined;
+  now?: (() => number) | undefined;
 }
 
 export interface SignIn {
@@ -47,7 +47,7 @@ export function createSignIn(options: SignInOptions): SignIn {
   const browser = createBrowser({ origin, path, name: id, secret, now });
   const { seal, open } = browser;
 
-  async function start(url: URL): Promise<Response> {
+  async function start(request: Request, url: URL): Promise<Response> {
     const [state, nonce, verifier] = [random(), random(), random()];
     const digest = await crypto.subtle.digest("SHA-256", bytes(verifier));
     const query = new URLSearchParams({
@@ -66,16 +66,19 @@ export function createSignIn(options: SignInOptions): SignIn {
       verifier,
       to: browser.ownAddress(url.searchParams.get("return")),
     };
-    return go(`${issuer}/oauth2/authorize?${query}`, [await seal("attempt", attempt, 15 * MINUTE)]);
+    return go(
+      `${issuer}/oauth2/authorize?${query}`,
+      await seal("attempt", attempt, 15 * MINUTE, request),
+    );
   }
 
   async function finish(request: Request, url: URL): Promise<Response> {
     const attempt = await open<Attempt>("attempt", request);
     const code = url.searchParams.get("code");
-    const done = browser.forget("attempt");
+    const done = browser.forget("attempt", request);
     if (!attempt || url.searchParams.get("state") !== attempt.state) {
       // An old tab, or an address that somebody sent.
-      if (await who(request)) return go("/", [done]);
+      if (await who(request)) return go("/", done);
       // Not another redirect: a browser that refuses cookies would go in circles.
       throw new AccessError(
         "invalid",
@@ -91,7 +94,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     const identity = await access.identity(person, { fresh: true });
     if (!identity) throw new AccessError("forbidden", "This account was just removed.");
     const session: Session = { person, signedOutAt: identity.signedOutAt };
-    return go(attempt.to, [done, await seal("session", session, SESSION)]);
+    return go(attempt.to, [...done, ...(await seal("session", session, SESSION, request))]);
   }
 
   /** The id of whoever signed in. */
@@ -141,14 +144,14 @@ export function createSignIn(options: SignInOptions): SignIn {
       if (!url.pathname.startsWith(`${path}/`)) return null;
       switch (`${request.method} ${url.pathname.slice(path.length)}`) {
         case "GET /signin":
-          return start(url);
+          return start(request, url);
         case "GET /callback":
           return finish(request, url);
         case "POST /signout":
           // Only our own pages: SameSite lets a neighbouring subdomain send our cookie.
           if (request.headers.get("origin") !== origin)
             throw new AccessError("forbidden", "Open the page again and sign out there.");
-          return go("/", [browser.forget("session")]);
+          return go("/", browser.forget("session", request));
         default:
           return null;
       }

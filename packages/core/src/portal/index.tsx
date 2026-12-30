@@ -10,7 +10,7 @@ import { account, agents, allowProject, home } from "./personal.tsx";
 import { serverOrganizations, serverPeople, serverProjects } from "./server.tsx";
 import type { PortalPage, Visit } from "./shared.tsx";
 
-const PAGES: Record<string, PortalPage> = {
+export const PAGES: Record<string, PortalPage> = {
   "/": home,
   "/agents": agents,
   "/agents/allow": allowProject,
@@ -38,14 +38,18 @@ export async function portal(ctx: Context, auth: Auth, request: Request): Promis
   const visit: Visit = { ctx, url, person };
   try {
     if (request.method === "GET" || request.method === "HEAD") return await page.view(visit);
-    if (request.method !== "POST" || !page.act)
+    const { actions } = page;
+    if (request.method !== "POST" || !actions)
       return new Response(null, {
         status: 405,
-        headers: { Allow: page.act ? "GET, POST" : "GET" },
+        headers: { Allow: actions ? "GET, POST" : "GET" },
       });
     const form = await readForm(request, appOrigin);
     try {
-      return await page.act(visit, form.get("do") ?? "", form);
+      const name = form.get("do") ?? "";
+      const act = Object.hasOwn(actions, name) ? actions[name] : undefined;
+      if (!act) throw new AccessError("invalid", "This page has changed. Reload it.");
+      return await act(visit, form);
     } catch (error) {
       if (!(error instanceof AccessError)) throw error;
       return await page.view({ ...visit, problem: { text: error.message, status: error.status } });
