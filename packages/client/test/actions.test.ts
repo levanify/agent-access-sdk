@@ -49,12 +49,34 @@ test("a short outage loses nothing, and a retry sends the same id", async () => 
   expect(got.flat()).toHaveLength(1);
 });
 
-test("after a long outage the next action takes the earlier ones along", async () => {
+/** Agent Access was away for so long that the recorder gave up, with `actions` still waiting. */
+async function givenUp(...actions: string[]) {
   const { got, access: to } = access(away(), away(), away(), away());
+  const sending: Promise<unknown>[] = [];
+  const waitUntil = (one: Promise<unknown>) => sending.push(one);
+  const recorder = createRecorder(to, { waitUntil }, atOnce);
+  for (const action of actions) recorder.record(agent, { action, outcome: "ok" });
+  await Promise.all(sending);
+  expect(got).toEqual([]);
+  return { got, recorder };
+}
+
+test("a server that stops sends what an outage left waiting", async () => {
+  const { got, recorder } = await givenUp("first", "second", "third");
+  await recorder.recorded();
+  expect(got.flat().map(({ action }) => action)).toEqual(["first", "second", "third"]);
+});
+
+test("a server that stops while Agent Access is away does not wait for ever", async () => {
+  const { asked, access: to } = access(...Array.from({ length: 50 }, away));
   const recorder = createRecorder(to, {}, atOnce);
   recorder.record(agent, { action: "first", outcome: "ok" });
   await recorder.recorded();
-  expect(got).toEqual([]);
+  expect(asked()).toBe(8);
+});
+
+test("after a long outage the next action takes the earlier ones along", async () => {
+  const { got, recorder } = await givenUp("first");
   recorder.record(agent, { action: "second", outcome: "ok" });
   await recorder.recorded();
   expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);

@@ -55,7 +55,7 @@ export function createRecorder(
       } catch (error) {
         const away = !(error instanceof AccessError) || error.code === "upstream";
         const wait = PAUSES[tries++];
-        // What is still waiting goes out with the next action.
+        // What is still waiting goes out with the next action, or when the server stops.
         if (away && wait === undefined) return;
         if (away && wait !== undefined) {
           await pause(wait);
@@ -68,6 +68,14 @@ export function createRecorder(
     }
   }
 
+  async function start() {
+    sending = send().finally(() => {
+      sending = null;
+    });
+    waitUntil?.(sending);
+    await sending;
+  }
+
   return {
     record({ organization, person, agent }, { trace = null, item = null, ms, ...done }) {
       if (!organization || waiting.length >= MOST_WAITING) return;
@@ -76,12 +84,12 @@ export function createRecorder(
         ...{ organization, person: person.id, connection: agent.id },
         ...{ trace, item, ms: ms === undefined ? null : Math.round(ms), ...done },
       });
-      if (sending !== null) return;
-      sending = send().finally(() => {
-        sending = null;
-      });
-      waitUntil?.(sending);
+      if (sending === null) void start();
     },
-    recorded: async () => sending ?? undefined,
+    async recorded() {
+      await sending;
+      // Agent Access may be back since the last try, and nothing comes after this one.
+      if (waiting.length) await (sending ?? start());
+    },
   };
 }
