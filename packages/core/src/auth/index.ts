@@ -525,13 +525,13 @@ export function createAuth(ctx: Context): Auth {
     );
   };
 
-  const showError: Handler = async (_, url) =>
-    messagePage(
-      400,
-      "That did not work",
-      // Only our own words: the address could have been written by anyone.
-      ERRORS[url.searchParams.get("error") ?? ""] ?? "Go back to where you started and try again.",
-    );
+  const showError: Handler = async (_, url) => {
+    const error = url.searchParams.get("error") ?? "";
+    // Only our own words: the address could have been written by anyone.
+    const why = Object.hasOwn(ERRORS, error) && ERRORS[error];
+    const next = why || "Go back to where you started and try again.";
+    return messagePage(400, "That did not work", next);
+  };
 
   const routes: Record<string, Route> = {
     "/signin": {
