@@ -265,7 +265,7 @@ export function consentPage(page: {
   /** Host that vouches for the client's identity. Null when it registered itself. */
   verifiedHost: string | null;
   redirectUri: URL;
-  products: (Project & { personal: boolean })[] | undefined;
+  products: Choice[] | undefined;
   scopes: AgentScope[];
   /** Signed by better-auth. Sent back untouched with the answer. */
   request: string;
@@ -302,8 +302,11 @@ export function consentPage(page: {
         )}
         . Continue only if you just started connecting from there.
       </p>
-      <WorksFor organizations={organizations} businessOnly={!!page.products} />
-      {page.products && <Products products={page.products} />}
+      {page.products ? (
+        <Products choices={page.products} />
+      ) : (
+        <WorksFor organizations={organizations} />
+      )}
       <fieldset>
         <legend>It will be able to</legend>
         {page.scopes.map((scope) => (
@@ -362,13 +365,42 @@ export function WorksFor({
   );
 }
 
-export function Products({ products }: { products: (Project & { personal: boolean })[] }) {
+interface Choice {
+  id: string;
+  name: string;
+  products: (Project & { personal: boolean })[];
+}
+export function Products({ choices }: { choices: Choice[] }) {
+  if (!choices.length) return <p>No products available. Ask your organization for access.</p>;
+  return (
+    <fieldset>
+      <legend>It works for</legend>
+      {choices.length > 1 && <input type="hidden" name="grouped" value="yes" />}
+      {choices.map(({ id, name, products }, index) => (
+        <div class="kit-choice">
+          <label class="choice">
+            <input type="radio" name="organization" value={id} checked={index === 0} />
+            <span>{name}</span>
+          </label>
+          <Targets products={products} suffix={choices.length > 1 ? "." + id : ""} />
+        </div>
+      ))}
+      <p>Connecting again replaces this app’s earlier organization and choices.</p>
+    </fieldset>
+  );
+}
+function Targets({ products, suffix }: { products: Choice["products"]; suffix: string }) {
   return (
     <fieldset>
       <legend>Products this app may use in the selected organization</legend>
       {products.map((product) => (
         <label class="choice">
-          <input type="checkbox" name="product" value={product.id} checked={!product.personal} />
+          <input
+            type="checkbox"
+            name={"product" + suffix}
+            value={product.id}
+            checked={!product.personal}
+          />
           <span>
             {product.name}
             {product.personal && <small>Personal. Requires separate permission.</small>}
@@ -377,7 +409,7 @@ export function Products({ products }: { products: (Project & { personal: boolea
       ))}
       {products.some((p) => !p.personal) && (
         <label class="choice">
-          <input type="checkbox" name="allProducts" value="yes" />
+          <input type="checkbox" name={"allProducts" + suffix} value="yes" />
           <span>
             Allow all current and future work products
             <small>Personal products still require separate permission.</small>

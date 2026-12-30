@@ -1,6 +1,6 @@
 {
   "name": "@agent-access/client",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "license": "Apache-2.0",
   "description": "Connects a project to Agent Access: sign-in, people, sharing and credits.",

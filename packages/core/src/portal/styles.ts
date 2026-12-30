@@ -6,6 +6,7 @@
  * Colours are pairs checked for WCAG AA. System fonts only.
  */
 export const STYLES = `
+.kit-choice:not(:has(input[name="organization"]:checked)) > fieldset { display: none; }
 :root {
   color-scheme: light dark;
   --ground: #f5f6f8;

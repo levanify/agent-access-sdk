@@ -16,7 +16,12 @@ const product = (
   path = "/mcp",
 ): ProductDefaults => ({ name, url, scopes, path });
 
+/** Register the public resource separately. It is never one of its own targets. */
+export const KIT_GATEWAY = product("Agent Kit", "http://localhost:4600");
 export const PRODUCTS = {
+  kanban: product("Kanban", "http://localhost:4610"),
+  crm: product("CRM", "http://localhost:4620", ["read", "write"], "/kit/mcp"),
+  video: product("Video", "http://localhost:4800"),
   tables: product("Tables", "http://localhost:4500"),
   office: product("Office", "http://localhost:4100"),
   whiteboard: product("Whiteboard", "http://localhost:4400"),

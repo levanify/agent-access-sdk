@@ -66,9 +66,10 @@ const OPERATIONS: Record<
   members: operation(
     "members",
     z.object({
+      offset: z.int().min(0).max(10000000).optional(),
       principals: z.array(z.string().max(300).refine(isPrincipal, "Not a principal.")).max(200),
     }),
-    (ctx, _, { principals }) => membersOf(ctx, principals),
+    (ctx, _, { principals, offset }) => membersOf(ctx, principals, offset),
   ),
   rules: operation("rules", z.object({ organization: Id }), (ctx, _, { organization }) =>
     rulesOfOrganization(ctx, organization),
@@ -135,5 +136,23 @@ export async function api(ctx: Context, request: Request): Promise<Response> {
     return refuse("unauthorized", "Send the project's id and secret as Basic auth.", 401, {
       "WWW-Authenticate": 'Basic realm="agent-access"',
     });
-  return answer(request, (body) => OPERATIONS[name as Operation].run(ctx, project, body));
+  const start = Date.now();
+  const response = await answer(request, (body) =>
+    OPERATIONS[name as Operation].run(ctx, project, body),
+  );
+  if (ctx.ports.audit) {
+    try {
+      const trace = request.headers.get("x-kit-trace");
+      ctx.ports.audit({
+        ...(trace && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(trace) ? { trace } : {}),
+        operation: name,
+        project: project.id,
+        status: response.status,
+        ms: Date.now() - start,
+      });
+    } catch {
+      /* Failures in diagnostics cannot turn a committed request into a retry. */
+    }
+  }
+  return response;
 }
