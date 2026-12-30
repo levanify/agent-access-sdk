@@ -93,6 +93,23 @@ test("what is refused does not hold up what follows, and is not sent again", asy
   expect(asked()).toBe(2);
 });
 
+test("a batch that is too large goes out in parts, and only a record that is too large alone is lost", async () => {
+  const got: string[] = [];
+  const limit = 2_000;
+  const call = async (_: string, input: object) => {
+    if (JSON.stringify(input).length > limit) throw new AccessError("limit", "Too large.");
+    got.push(...(input as { actions: ActionRecord[] }).actions.map(({ action }) => action));
+    return {};
+  };
+  const recorder = createRecorder({ call: call as never }, {}, atOnce);
+  const names = Array.from({ length: 150 }, (_, at) => `action_${at}`);
+  for (const action of names) recorder.record(agent, { action, outcome: "ok" });
+  recorder.record(agent, { action: "huge", outcome: "ok", item: "x".repeat(limit) });
+  recorder.record(agent, { action: "last", outcome: "ok" });
+  await recorder.recorded();
+  expect(got).toEqual([...names, "last"]);
+});
+
 test("work outside any organization has nobody to report to", async () => {
   const { asked, access: to } = access();
   const recorder = createRecorder(to, {}, atOnce);

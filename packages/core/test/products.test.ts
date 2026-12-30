@@ -1,5 +1,11 @@
 /** Products in Kit: who may use them, and what agents did there. The rest is in conformance.ts. */
-import type { ActionRecord, Principal, RecordedAction } from "@agent-access/client";
+import {
+  type ActionRecord,
+  connectAccess,
+  createRecorder,
+  type Principal,
+  type RecordedAction,
+} from "@agent-access/client";
 import { beforeEach, describe, expect, test } from "vitest";
 import {
   type Browser,
@@ -62,6 +68,22 @@ describe("what agents did", () => {
     await expect(
       world.call(boards, "record", { actions: [action({ item: "board\u0000" })] }),
     ).rejects.toThrow("invalid");
+  });
+
+  test("a hundred records with the longest names arrive, whatever the server takes at once", async () => {
+    const { appOrigin: url } = world.config;
+    const access = connectAccess(
+      { url, id: boards.id, secret: boards.secret },
+      { fetch: (to, init) => world.fetch(String(to).slice(url.length), init) },
+    );
+    const recorder = createRecorder(access);
+    const by = await world.call(boards, "agent", {
+      token: (await connectAgent(mia, boards, acme)).access_token,
+    });
+    for (let at = 0; at < 100; at++)
+      recorder.record(by, { action: "a".repeat(128), outcome: "ok", item: "\u754c".repeat(200) });
+    await recorder.recorded();
+    expect(await listed()).toHaveLength(100);
   });
 
   test("whatever trace a product accepts is accepted here", async () => {

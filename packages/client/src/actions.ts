@@ -48,11 +48,17 @@ export function createRecorder(
 
   async function send() {
     let tries = 0;
+    let most = MOST_AT_ONCE;
     while (waiting.length) {
-      const actions = waiting.slice(0, MOST_AT_ONCE);
+      const actions = waiting.slice(0, most);
       try {
         await access.call("record", { actions });
       } catch (error) {
+        // Only the server knows how much it takes.
+        if (error instanceof AccessError && error.code === "limit" && actions.length > 1) {
+          most = Math.ceil(actions.length / 2);
+          continue;
+        }
         const away = !(error instanceof AccessError) || error.code === "upstream";
         const wait = PAUSES[tries++];
         // What is still waiting goes out with the next action, or when the server stops.
@@ -64,6 +70,7 @@ export function createRecorder(
         // It will never be taken, and must not hold up the others.
       }
       waiting.splice(0, actions.length);
+      if (actions.length === 1) most = MOST_AT_ONCE;
       tries = 0;
     }
   }
