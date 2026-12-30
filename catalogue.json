@@ -325,7 +325,8 @@
     "POST /v1/operator/actions": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
       "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
-      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization"
+      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization",
+      "packages/core/test/conformance.ts: a program that follows the list gets each call once, and hears what replaces one"
     ],
     "POST /v1/operator/begin": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
@@ -334,7 +335,9 @@
     ],
     "POST /v1/operator/connect": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
-      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them"
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays",
+      "packages/core/test/operator.test.ts: no product takes the handle %s, because tools have such names already"
     ],
     "POST /v1/operator/disconnect": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
@@ -367,7 +370,8 @@
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
       "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
       "packages/core/test/operator.test.ts: a project that moves takes people to its new address only",
-      "packages/core/test/operator.test.ts: a project that offers less leaves its agents connected, and lets them do less"
+      "packages/core/test/operator.test.ts: a project that offers less leaves its agents connected, and lets them do less",
+      "packages/core/test/operator.test.ts: an address for agents that Kit would refuse is refused here, and one from before stays"
     ],
     "POST /v1/pass": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
@@ -397,7 +401,8 @@
       "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/products.test.ts: one record that is refused does not take the others with it",
       "packages/core/test/products.test.ts: whatever trace a product accepts is accepted here",
-      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization"
+      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization",
+      "packages/core/test/products.test.ts: a hundred records with the longest names arrive, whatever the server takes at once"
     ],
     "POST /v1/reserve": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
@@ -468,7 +473,9 @@
     "@agent-access/client createRecorder": [
       "packages/client/test/actions.test.ts: a short outage loses nothing, and a retry sends the same id",
       "packages/client/test/actions.test.ts: what is refused does not hold up what follows, and is not sent again",
-      "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together"
+      "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together",
+      "packages/client/test/actions.test.ts: a server that stops sends what an outage left waiting",
+      "packages/client/test/actions.test.ts: a batch that is too large goes out in parts, and only a record that is too large alone is lost"
     ],
     "@agent-access/client hostApp": [
       "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time"

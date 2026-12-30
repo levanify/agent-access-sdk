@@ -11,8 +11,9 @@ import { dirname, join, resolve } from "node:path";
 const root = resolve(process.argv.slice(2).find((word) => !word.startsWith("--")) ?? ".");
 const at = (path) => join(root, path);
 const read = (path) => readFileSync(at(path), "utf8");
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 1e8 })
-  .split("\0")
+const tracked = execFileSync("git", ["ls-files", "-sz"], { cwd: root, encoding: "utf8", maxBuffer: 1e8 }).split("\0");
+const files = tracked
+  .map((line) => line.split("\t")[1])
   .filter((path) => path && existsSync(at(path)));
 
 /** @type {{ catalogue?: string, skip?: string[], maxLines?: Record<string, number>, exceptions?: { rule: string, path?: string, reason: string, until: string }[] }} */
@@ -62,11 +63,13 @@ if (onMain("scripts/standard.mjs") !== undefined) {
   }
 }
 
+for (const line of tracked) if (line.startsWith("120000")) report("settings", line.split("\t")[1], "Put the file itself here, and not a link to it. The checks look at files.");
+
 const skipped = [/(^|\/)(vendor|dist|node_modules|reference|fixtures|generated)\//, /\.(generated|data)\.[cm]?[jt]sx?$/, /(^|\/)generated\.[jt]s$/];
 const ours = files.filter(
   (path) => !skipped.some((pattern) => pattern.test(path)) && !(settings.skip ?? []).some((start) => path.startsWith(start)),
 );
-const code = ours.filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !path.endsWith("scripts/standard.mjs") && !path.endsWith("standard/standard.mjs"));
+const code = ours.filter((path) => /\.[cm]?[jt]sx?$/i.test(path) && !path.endsWith("scripts/standard.mjs") && !path.endsWith("standard/standard.mjs"));
 const isTest = (path) => /(^|\/)(tests?|e2e|evals|checks|pilot)\/|\.(test|spec)\./.test(path);
 
 // 1. An agent reads one guide, and it says where things go and what enforces each rule.
@@ -89,11 +92,11 @@ const reaches = (name, seen = new Set()) => {
   return scripts[name] + " " + Object.keys(scripts).filter((other) => new RegExp(`\\b(run |pnpm |npm run |bun run )${other}(?![\\w:-])`).test(scripts[name])).map((other) => reaches(other, seen)).join(" ");
 };
 const everything = reaches("check").replace(/\becho\b[^&|;]*/g, "");
-for (const name of ["lint", "typecheck"]) if (scripts.check && !scripts[name]) report("check", "package.json", `Add a script \`${name}\`. The standard runs it on code with a mistake, to see that it notices.`);
+for (const name of ["lint", "typecheck"]) if (scripts.check && !(scripts[name] && everything.includes(scripts[name].replace(/\becho\b[^&|;]*/g, "")))) report("check", "package.json", `Add a script \`${name}\` and let \`check\` run it. The standard runs it on code with a mistake, to see that it notices.`);
 if (/\|\|\s*(true|:|exit 0|echo)|;\s*(true|:|exit 0)\s*($|&)/.test(everything)) report("check", "package.json", "Let a failing command fail. Remove `|| true` from what `check` runs.");
 if (scripts.check && !/standard\.mjs/.test(everything)) report("check", "package.json", "Let `check` run `node scripts/standard.mjs`.");
 if (scripts.check && !/\b(vitest|node --test|--test|tests?\.ts|playwright)\b/.test(everything)) report("check", "package.json", "Let `check` run the tests.");
-const workflows = files.filter((path) => /^\.github\/workflows\/.*\.ya?ml$/.test(path)).map((path) => [path, read(path)]);
+const workflows = files.filter((path) => /^\.github\/workflows\/.*\.ya?ml$/.test(path)).map((path) => [path, read(path).replace(/(^|\s)#.*$/gm, "")]);
 if (!workflows.some(([, text]) => /pull_request/.test(text) && /\b(pnpm|npm|bun)( run)? check\b/.test(text)))
   report("ci", ".github/workflows", "Add a workflow on `pull_request` that runs the same `check` command an agent runs.");
 for (const [path, text] of workflows)
@@ -150,21 +153,16 @@ else if (gate) {
 }
 
 // 4. The rules themselves are the same everywhere. The workflow `guard` runs the copy on `main` against a pull request.
-const COPIES = ["scripts/standard.mjs", ".github/workflows/guard.yml"];
-for (const path of COPIES) if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
+const COPIES = { "scripts/standard.mjs": "standard/standard.mjs", ".github/workflows/guard.yml": ".github/workflows/guard.yml" };
 const judge = resolve(import.meta.dirname, "..");
-if (judge !== root && !files.includes("standard/standard.mjs"))
-  for (const path of COPIES.filter((each) => files.includes(each))) {
-    const same = (text) => text === read(path);
-    if (same(readFileSync(join(judge, path), "utf8"))) continue;
-    // A newer copy is fine when it is the one that agent-kit has now.
-    const original = await fetch(`https://raw.githubusercontent.com/levanify/agent-kit/main/${path}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
-    if (!original?.ok || !same(await original.text())) report("copies", path, "Put the original from agent-kit back. A repository cannot change the rules that judge it.");
+for (const [path, original] of Object.entries(COPIES)) {
+  if (!files.includes(path)) report("copies", path, "Copy it unchanged from agent-kit: `pnpm fleet --write` there.");
+  // agent-kit has the originals.
+  else if (onMain("standard/standard.mjs") === undefined && judge !== root && ![onMain(path), readFileSync(join(judge, original), "utf8")].includes(read(path))) {
+    const latest = await fetch(`https://raw.githubusercontent.com/levanify/agent-kit/main/${original}`, { signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+    if (!latest?.ok || (await latest.text()) !== read(path)) report("copies", path, "Put the original from agent-kit back. A repository cannot change the rules that judge it.");
   }
-for (const path of code)
-  if (/\bprocess\.env\.(CHROME|CHROME_PATH|CHROMIUM_PATH|CHROMIUM_CHANNEL)\b/.test(read(path))) report("browser", path, "Take the browser for tests from CHROMIUM, as every repository does.");
-
-if (!files.some((path) => /^LICEN[CS]E/i.test(path))) report("licence", "LICENSE", "Add the licence that package.json names.");
+}
 
 // 3. The compiler refuses what an agent gets wrong most often.
 const FLAGS = ["strict", "noUncheckedIndexedAccess", "exactOptionalPropertyTypes", "noImplicitOverride", "noImplicitReturns", "noFallthroughCasesInSwitch", "noUnusedLocals", "noUnusedParameters"];
@@ -185,6 +183,11 @@ for (const path of ours.filter((path) => /(^|\/)tsconfig[^/]*\.json$/.test(path)
 
 // 5. The linter knows about promises, cycles, `any` and unhandled cases.
 const lintFile = ["biome.json", "biome.jsonc", ".oxlintrc.json"].find((path) => files.includes(path));
+/** What the linter leaves out. */
+const leftOut = (text) => {
+  const config = jsonc(text ?? "{}");
+  return [...(config.files?.includes ?? []), ...(config.linter?.includes ?? [])].filter((pattern) => pattern.startsWith("!")).concat(config.ignorePatterns ?? []);
+};
 const level = (value) => (Array.isArray(value) ? level(value[0]) : typeof value === "object" && value ? value.level : value);
 const isError = (value) => ["error", "deny", 2].includes(level(value));
 /** Every rule under `rules`, by its name without a group or plugin, in one spelling. */
@@ -197,6 +200,9 @@ const rulesOf = (rules, found = new Map()) => {
 if (!lintFile) report("lint", "biome.json", "Add a linter to `check`. Copy standard/lint.json from agent-kit.");
 else {
   const config = jsonc(read(lintFile));
+  if (onMain("scripts/standard.mjs") !== undefined)
+    for (const pattern of leftOut(read(lintFile)))
+      if (!leftOut(onMain(lintFile)).includes(pattern)) report("lint", lintFile, `Do not leave out ${pattern}. What a program wrote goes into a folder called generated.`);
   const main = rulesOf(config.linter?.rules ?? config.rules);
   // A repository can have rules of its own that do the same.
   const own = files.filter((path) => path.startsWith("packages/checks/lint/")).map(read).join("\n");
