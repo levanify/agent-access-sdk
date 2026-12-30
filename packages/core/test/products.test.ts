@@ -103,7 +103,8 @@ describe("what agents did", () => {
 
   test("of a product that nobody knows any more, only that something was done is kept", async () => {
     // It could be somebody's memory, which was disconnected or got another handle meanwhile.
-    const one = action({ product: "memory", action: "forget_doctor", item: "note_9" });
+    const trace = crypto.randomUUID();
+    const one = action({ product: "memory", action: "forget_doctor", item: "note_9", trace });
     await world.call(kit, "record", { actions: [one] });
     expect(await listed()).toMatchObject([{ action: "private", item: null, outcome: "ok" }]);
   });

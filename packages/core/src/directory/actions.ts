@@ -64,13 +64,12 @@ interface Row {
 }
 const PAGE = 100;
 
-/** One for each call: what Kit says counts only until the product said how it ended. */
-const EACH_ONCE = `(g.kind IS NULL OR g.kind <> 'gateway' OR a.trace IS NULL OR NOT EXISTS (
+/** One for each call: what Kit says about a product counts only until the product said how it ended. */
+const EACH_ONCE = `(a.reported_by = a.project_id OR a.trace IS NULL OR NOT EXISTS (
   SELECT 1 FROM agent_actions b WHERE b.trace = a.trace AND b.project_id = a.project_id
     AND b.organization_id = a.organization_id AND b.reported_by = b.project_id))`;
 const SELECT = `SELECT a.*, u.name AS person, p.name AS product FROM agent_actions a
-  LEFT JOIN auth_user u ON u.id = a.person_id LEFT JOIN projects p ON p.id = a.project_id
-  LEFT JOIN projects g ON g.id = a.reported_by`;
+  LEFT JOIN auth_user u ON u.id = a.person_id LEFT JOIN projects p ON p.id = a.project_id`;
 const toAction = (row: Row): RecordedAction => ({
   ...{ id: row.id, at: row.at, person: row.person_id, personName: row.person },
   ...{ connection: row.connection_id, agent: row.agent ?? "Removed agent" },
