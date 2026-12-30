@@ -6,7 +6,7 @@
 import { AccessError } from "@agent-access/client";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { first, sql } from "../db/sql.ts";
-import { allow, availableProducts, clientLabel } from "../directory/connections.ts";
+import { allow, chosenProducts, clientLabel, productChoices } from "../directory/connections.ts";
 import { accept, hasOpenInvitation, invitationOf } from "../directory/invitations.ts";
 import { organizationsOf } from "../directory/organizations.ts";
 import {
@@ -399,8 +399,11 @@ export function createAuth(ctx: Context): Auth {
     const asked = await readConsent(signed);
     if (!asked) return messagePage(400, EXPIRED, AGAIN);
     const { client, project, query, scopes } = asked;
+    const organizations = await organizationsOf(ctx, person.id);
     const products =
-      ctx.config.kit?.gateway === project.id ? await availableProducts(ctx, person.id) : undefined;
+      ctx.config.kit?.gateway === project.id
+        ? await productChoices(ctx, person.id, organizations)
+        : undefined;
     if (products && !products.length)
       return messagePage(
         403,
@@ -410,7 +413,7 @@ export function createAuth(ctx: Context): Auth {
     return consentPage({
       products,
       person,
-      organizations: await organizationsOf(ctx, person.id),
+      organizations,
       project,
       clientName: clientLabel(client.name),
       verifiedHost: client.discovery ? new URL(client.id).host : null,
@@ -432,10 +435,7 @@ export function createAuth(ctx: Context): Auth {
       const chosen = asked.scopes.filter((s) => form.getAll("scope").includes(s));
       const allowed = await allow(ctx, person, asked.client, {
         ...(asked.project.id === ctx.config.kit?.gateway && {
-          targets: [
-            ...form.getAll("product").filter((id) => id !== "*"),
-            ...(form.get("allProducts") === "yes" ? ["*"] : []),
-          ],
+          targets: chosenProducts(form),
         }),
         project: asked.project,
         organization: form.get("organization") || null,

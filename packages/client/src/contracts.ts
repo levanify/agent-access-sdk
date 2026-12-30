@@ -161,7 +161,7 @@ export interface Api {
   search: { input: { person: string; organization: string; text: string }; output: Listed[] };
   describe: { input: { principals: Principal[] }; output: Listed[] };
   /** For what needs people and not principals: whom one can mention, or assign something to. */
-  members: { input: { principals: Principal[] }; output: Members[] };
+  members: { input: { principals: Principal[]; offset?: number | undefined }; output: Members[] };
   /** For a public item: its visitor has no identity that would say. */
   rules: { input: { organization: string }; output: Rules };
   invite: {

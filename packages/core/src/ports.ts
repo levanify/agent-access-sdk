@@ -43,6 +43,14 @@ export interface Mail {
 export type SendMail = (mail: Mail) => Promise<void>;
 
 export interface Ports {
+  /** A best-effort observer. Its arguments exclude tokens and request bodies. */
+  audit?(entry: {
+    trace?: string;
+    operation: string;
+    project: string;
+    status: number;
+    ms: number;
+  }): void;
   db: Sql;
   outbound: Outbound;
   /** Absent when there is no mail server: links are then shown, for people to pass on. */

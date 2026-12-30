@@ -23,6 +23,10 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
   const access = createAccess(
     {
       db,
+      audit(entry) {
+        if (process.env.AGENT_ACCESS_AUDIT === "1")
+          console.log(JSON.stringify({ at: new Date().toISOString(), event: "access", ...entry }));
+      },
       outbound: createOutbound(),
       mail: settings.mail && openMail(settings.mail),
       now: () => new Date(),

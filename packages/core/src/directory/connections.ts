@@ -382,6 +382,28 @@ export async function availableProducts(ctx: Context, person: string, organizati
     .map((p) => ({ ...p, personal: policy?.personal?.includes(p.id) === true }));
 }
 
+/** Keep each organization's defaults separate even when the same person belongs to both. */
+export async function productChoices(
+  ctx: Context,
+  person: string,
+  organizations: { id: string; name: string }[],
+) {
+  const choices = [];
+  for (const org of organizations) {
+    const products = await availableProducts(ctx, person, org.id);
+    if (products.length) choices.push({ ...org, products });
+  }
+  return choices;
+}
+export function chosenProducts(form: URLSearchParams) {
+  const org = form.get("organization");
+  const suffix = form.has("grouped") ? "." + org : "";
+  return [
+    ...form.getAll("product" + suffix).filter((id) => id !== "*"),
+    ...(form.get("allProducts" + suffix) === "yes" ? ["*"] : []),
+  ];
+}
+
 async function permitted(ctx: Context, gateway: Project, target: Project, sourceHash: string) {
   const policy = ctx.config.kit;
   if (!policy || gateway.id !== policy.gateway || gateway.id === target.id) return null;

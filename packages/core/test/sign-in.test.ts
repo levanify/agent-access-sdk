@@ -388,6 +388,23 @@ describe("with Agent Kit", () => {
     return { world, olive, id, boards, kit };
   }
 
+  test("each organization has its own product choices", async () => {
+    const { world, olive, kit, boards, id } = await start();
+    const second = await organization(olive, "Elsewhere");
+    const other = await world.project("Kanban", ["read", "write"], "https://kanban.example.com");
+    world.config.kit?.grants.push({
+      target: other.id,
+      principals: [`organization:${second}`],
+      scopes: ["read"],
+    });
+    const { page } = await askConsent(olive, await registerAgent(world), {
+      resource: kit.resource,
+      scope: "read write",
+    });
+    expect(page).toContain(`name="product.${id}" value="${boards.id}"`);
+    expect(page).not.toContain(`name="product.${id}" value="${other.id}"`);
+    expect(page).toContain(`name="product.${second}" value="${other.id}"`);
+  });
   test("publishing is something that people have to choose", async () => {
     const { world, olive, kit, boards } = await start();
     const client = await registerAgent(world);

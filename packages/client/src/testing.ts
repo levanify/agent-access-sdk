@@ -210,8 +210,11 @@ export function pretendPeople(options: ProjectOptions): Pretend {
         .slice(0, 20);
     },
     describe: ({ principals }) => principals.map(listed),
-    members: ({ principals }) =>
-      principals.map((principal) => ({ principal, people: everybody(principal), more: false })),
+    members: ({ principals, offset = 0 }) =>
+      principals.map((principal) => {
+        const people = everybody(principal).slice(offset);
+        return { principal, people: people.slice(0, 1000), more: people.length > 1000 };
+      }),
     invite({ person, organization, about, returnTo, ...given }) {
       const email = given.email.trim().toLowerCase();
       if (!/^\S+@\S+$/.test(email)) throw new AccessError("invalid", "Type an email address.");

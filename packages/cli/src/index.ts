@@ -6,7 +6,7 @@ export {
   SecretMissing,
 } from "./ensure.ts";
 export { connectOperator, type Operator, readServer } from "./operator.ts";
-export { PRODUCTS, type ProductDefaults, type ProductId } from "./products.ts";
+export { KIT_GATEWAY, PRODUCTS, type ProductDefaults, type ProductId } from "./products.ts";
 export {
   readEnv,
   readSettings,

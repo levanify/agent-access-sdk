@@ -4,9 +4,10 @@ import { Products, WorksFor } from "../auth/pages.tsx";
 import { redirect } from "../auth/request.ts";
 import {
   allow,
-  availableProducts,
+  chosenProducts,
   connectionsOf,
   createKey,
+  productChoices,
   removeConnection,
 } from "../directory/connections.ts";
 import {
@@ -272,8 +273,11 @@ export const allowProject: PortalPage = {
   async view(visit) {
     const { ctx, person } = visit;
     const { from, to, back } = await readAsked(visit);
+    const organizations = await organizationsOf(ctx, person.id);
     const products =
-      ctx.config.kit?.gateway === to.id ? await availableProducts(ctx, person.id) : undefined;
+      ctx.config.kit?.gateway === to.id
+        ? await productChoices(ctx, person.id, organizations)
+        : undefined;
     return show(visit, {
       title: `Allow ${from.name} to use ${to.name}?`,
       place: "agents",
@@ -284,11 +288,7 @@ export const allowProject: PortalPage = {
             Agents in {from.name} will work in {to.name} on your behalf. You can end it at any time
             under Agents.
           </p>
-          <WorksFor
-            organizations={await organizationsOf(ctx, person.id)}
-            businessOnly={!!products}
-          />
-          {products && <Products products={products} />}
+          {products ? <Products choices={products} /> : <WorksFor organizations={organizations} />}
           <fieldset>
             <legend>It will be able to</legend>
             {to.scopes.map((scope) => (
@@ -315,10 +315,7 @@ export const allowProject: PortalPage = {
     await allow(visit.ctx, visit.person, from, {
       ...{ project: to, stays: true },
       ...(visit.ctx.config.kit?.gateway === to.id && {
-        targets: [
-          ...form.getAll("product").filter((id) => id !== "*"),
-          ...(form.get("allProducts") === "yes" ? ["*"] : []),
-        ],
+        targets: chosenProducts(form),
       }),
       organization: form.get("organization") || null,
       scopes: form.getAll("scope"),

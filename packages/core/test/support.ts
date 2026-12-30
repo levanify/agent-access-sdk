@@ -109,9 +109,10 @@ export class World {
     name = "Boards",
     scopes = ["read", "write"],
     origin = `https://${name.toLowerCase()}.example.com`,
+    path = "/mcp",
   ): Promise<Project> {
     const callback = `${origin}/access/callback`;
-    const resource = `${origin}/mcp`;
+    const resource = `${origin}${path}`;
     const response = await this.fetch("/v1/operator/connect", {
       method: "POST",
       headers: { authorization: `Bearer ${OWNER_KEY}` },

@@ -273,13 +273,17 @@ export async function describe(ctx: Context, principals: Principal[]): Promise<L
 const MOST_MEMBERS = 1_000;
 
 /** The people behind principals, by the same rules as `identityOf`: who would have it right now. */
-export async function membersOf(ctx: Context, principals: Principal[]): Promise<Members[]> {
+export async function membersOf(
+  ctx: Context,
+  principals: Principal[],
+  offset = 0,
+): Promise<Members[]> {
   const { db } = ctx.ports;
   const from = (rest: Statement): Promise<(Omit<Person, "confirmed"> & { confirmed: number })[]> =>
     all(db, {
       sql: `SELECT p.id, p.name, p.email, p.email_verified AS confirmed FROM auth_user p ${rest.sql}
-            ORDER BY LOWER(p.name), p.id LIMIT ${MOST_MEMBERS + 1}`,
-      params: rest.params,
+            ORDER BY LOWER(p.name), p.id LIMIT ${MOST_MEMBERS + 1} OFFSET ?`,
+      params: [...(rest.params ?? []), offset],
     });
   const behind = (principal: Principal): Statement | null => {
     const [kind, first = "", second = ""] = principal.split(":");

@@ -12,7 +12,7 @@ pnpm --filter @agent-access/client pack --pack-destination dist
 ```
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.2.2.tgz
+pnpm add ./vendor/agent-access-client-0.2.3.tgz
 ```
 
 Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
@@ -310,3 +310,11 @@ is simpler.
 Expected failures are an `AccessError` with a `code`, a `status` for HTTP and a `message` for people.
 `upstream` means that Agent Access cannot be reached. Who people are is then remembered for up to ten
 minutes, and everything else fails.
+
+### Organization-scoped products
+
+For an Agent Kit connection the sign-in page groups eligible services by organization. Choosing another organization replaces this application's previous connection. Future work products and personal products need separate choices. After a role change the next request is checked against current policy.
+
+The CLI now includes Kanban (4610), CRM (4620, managed path `/kit/mcp`) and Video (4800). Register the gateway separately on 4600. The client accepts an optional zero-based `offset` for `members`. When `more` is true advance by the number of people returned. Older servers can ignore this input, so stop if the page repeats. Verify current membership again before assignment.
+
+Set `AGENT_ACCESS_AUDIT=1` on the Node server for one JSON access result per authenticated project request. It includes project ID, operation, status, elapsed milliseconds and an optional validated correlation UUID from the gateway. It excludes the credentials, arguments and response. Retain organization activity separately for changes to grants.

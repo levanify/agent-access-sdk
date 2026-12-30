@@ -47,6 +47,12 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     }, 60_000);
     afterAll(() => harness?.close());
 
+    test("member pages continue from the selected directory", async () => {
+      const principals: Principal[] = [`organization:${acme}`];
+      const [first] = await world.call(boards, "members", { principals });
+      const [tail] = await world.call(boards, "members", { principals, offset: 1 });
+      expect(tail?.people).toEqual(first?.people.slice(1));
+    });
     test("servers that start together on an empty database both get every table", async () => {
       const [one, two] = harness.empty;
       await Promise.all([migrate(one), migrate(two)]);
