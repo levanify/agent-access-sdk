@@ -1,0 +1,115 @@
+/** Products in Kit: who may use them, and what agents did there. The rest is in conformance.ts. */
+import type { ActionRecord, Principal, RecordedAction } from "@agent-access/client";
+import { beforeEach, describe, expect, test } from "vitest";
+import {
+  type Browser,
+  connectAgent,
+  idOf,
+  interruptible,
+  join,
+  organization,
+  type Project,
+  shown,
+  World,
+} from "./support.ts";
+
+let world: World;
+let olive: Browser;
+let mia: Browser;
+let miaId: string;
+let acme: string;
+let boards: Project;
+let kit: Project;
+let interrupt: ReturnType<typeof interruptible>;
+
+beforeEach(async () => {
+  interrupt = interruptible();
+  world = await World.start({}, interrupt.db);
+  olive = await world.operator();
+  acme = await organization(olive);
+  [boards, kit] = [await world.project(), await world.gateway()];
+  mia = await join(olive, acme, { name: "Mia", email: "mia@example.com" });
+  miaId = await idOf(mia, boards);
+});
+
+const permits = async () =>
+  ((await world.operate("server", {})) as { permits: { principal: Principal }[] }).permits.map(
+    ({ principal }) => principal,
+  );
+
+describe("what agents did", () => {
+  const action = (more: Partial<ActionRecord> = {}): ActionRecord => ({
+    ...{ id: crypto.randomUUID(), at: new Date().toISOString(), trace: null },
+    ...{ organization: acme, person: miaId, connection: "con_1", action: "edit_board" },
+    ...{ outcome: "ok", item: "board_1", ms: 12, ...more },
+  });
+  const listed = async () =>
+    ((await world.operate("actions", { organization: acme })) as { actions: RecordedAction[] })
+      .actions;
+
+  test("one record that is refused does not take the others with it", async () => {
+    const good = [action(), action()];
+    const bad = action({ action: "Edited the plan" });
+    const [first, second] = good as [ActionRecord, ActionRecord];
+    await expect(world.call(boards, "record", { actions: [first, bad, second] })).rejects.toThrow(
+      "invalid",
+    );
+    expect((await listed()).map(({ id }) => id).sort()).toEqual(good.map(({ id }) => id).sort());
+  });
+
+  test("an id that not every database can keep is refused, or it would be sent for ever", async () => {
+    // Postgres fails on it, and the product takes that for a server that is away.
+    await expect(
+      world.call(boards, "record", { actions: [action({ item: "board\u0000" })] }),
+    ).rejects.toThrow("invalid");
+  });
+
+  test("whatever trace a product accepts is accepted here", async () => {
+    // `traceOf` in the client takes it, and an agent can send any.
+    const trace = "00000000-1111-0000-0000-000000000001";
+    await world.call(boards, "record", { actions: [action({ trace })] });
+    expect((await listed()).map((one) => one.trace)).toEqual([trace]);
+  });
+
+  test("of a product that nobody knows any more, only that something was done is kept", async () => {
+    // It could be somebody's memory, which was disconnected or got another handle meanwhile.
+    const one = action({ product: "memory", action: "forget_doctor", item: "note_9" });
+    await world.call(kit, "record", { actions: [one] });
+    expect(await listed()).toMatchObject([{ action: "private", item: null, outcome: "ok" }]);
+  });
+});
+
+describe("a permit", () => {
+  test("ends with the person it was for", async () => {
+    await world.permit(boards, `member:${acme}:${miaId}`);
+    await olive.submit("/server/people", "remove", { person: miaId });
+    expect(await permits()).toEqual([]);
+  });
+
+  test("is not given to somebody who leaves at the same moment", async () => {
+    const mine = `member:${acme}:${miaId}` as const;
+    interrupt.before("INSERT INTO product_permits", () =>
+      olive.submit(`/organizations/${acme}/people`, "remove", { person: miaId }),
+    );
+    await expect(world.permit(boards, mine)).rejects.toThrow("Reload");
+    expect(interrupt.happened()).toBe(true);
+    expect(await permits()).toEqual([]);
+
+    // Otherwise it would be waiting for them when they are invited again.
+    const page = await olive.submit(`/organizations/${acme}/people`, "invite", {
+      email: "mia@example.com",
+    });
+    await mia.post(shown(page));
+    await expect(connectAgent(mia, kit, acme, undefined, undefined, [boards.id])).rejects.toThrow();
+  });
+
+  test("is not given to a group that is removed at the same moment", async () => {
+    const path = `/organizations/${acme}/groups`;
+    const page = await olive.submit(path, "create", { name: "Design" });
+    const group = /name="group" value="(grp_\w+)"/.exec(page)?.[1] ?? "";
+    interrupt.before("INSERT INTO product_permits", () => olive.submit(path, "delete", { group }));
+    await expect(world.permit(boards, `group:${group}`)).rejects.toThrow("Reload");
+    expect(interrupt.happened()).toBe(true);
+    expect(await permits()).toEqual([]);
+  });
+});

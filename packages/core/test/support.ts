@@ -46,6 +46,27 @@ export function memorySql(): Sql {
   };
 }
 
+/** Runs `meanwhile` just before the first batch that contains this text. */
+export function interruptible() {
+  const db = memorySql();
+  let waiting: { text: string; meanwhile: () => Promise<unknown> } | null = null;
+  const batch: Sql["batch"] = async (statements) => {
+    const now = waiting;
+    if (now && statements.some(({ sql }) => sql.includes(now.text))) {
+      waiting = null;
+      await now.meanwhile();
+    }
+    return db.batch(statements);
+  };
+  return {
+    db: { ...db, batch } as Sql,
+    before(text: string, meanwhile: () => Promise<unknown>) {
+      waiting = { text, meanwhile };
+    },
+    happened: () => waiting === null,
+  };
+}
+
 export const OWNER_KEY = "test-owner-key-test-owner";
 export const testConfig: Config = {
   appOrigin: "http://localhost:8788",
