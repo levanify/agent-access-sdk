@@ -309,6 +309,8 @@ export async function removePerson(ctx: Context, by: Account, id: string): Promi
         ),
       ...endSessions(ctx, id),
       endConnections(id),
+      sql`DELETE FROM product_permits WHERE principal IN (
+            SELECT 'member:' || organization_id || ':' || person_id FROM memberships WHERE person_id = ${id})`,
       sql`DELETE FROM memberships WHERE person_id = ${id}`,
       sql`DELETE FROM group_members WHERE person_id = ${id}`,
       sql`DELETE FROM invitations WHERE accepted_by = ${id} OR email = ${person.email}`,

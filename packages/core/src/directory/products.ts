@@ -1,10 +1,10 @@
 /** Which products people may use through Kit. The operator permits them for each organization. */
 import { AccessError, type Permit, type Principal, type Scope } from "@agent-access/client";
 import { all, first, guard, guarded, sql } from "../db/sql.ts";
-import type { Context } from "../ports.ts";
+import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
-import { type Account, personById } from "./people.ts";
+import type { Account } from "./people.ts";
 import { onlyScopes, type Project, projectById, projects, requireOperator } from "./projects.ts";
 
 interface PermitRow {
@@ -34,30 +34,23 @@ export async function everyPermit({ ports }: Context): Promise<Permit[]> {
   return rows.map(toPermit);
 }
 
-/** What people read in the activity of the organization, and the organization itself. */
-async function named(ctx: Context, principal: Principal) {
-  const [kind = "", one = "", person = ""] = principal.split(":");
-  const { db } = ctx.ports;
-  if (
-    kind === "organization" &&
-    (await first(db, sql`SELECT 1 AS n FROM organizations WHERE id = ${one}`))
-  )
-    return { organization: one, who: "everybody" };
-  if (kind === "group") {
-    const group = await first<{ organization_id: string; name: string }>(
-      db,
-      sql`SELECT organization_id, name FROM people_groups WHERE id = ${one}`,
-    );
-    if (group) return { organization: group.organization_id, who: group.name };
-  }
-  if (kind === "member") {
-    const found = await first(
-      db,
-      sql`SELECT 1 AS n FROM memberships WHERE organization_id = ${one} AND person_id = ${person}`,
-    );
-    const account = found ? await personById(ctx, person) : null;
-    if (account) return { organization: one, who: account.name };
-  }
+/** Finds an organization, a group or a member, with its organization and what people read there. */
+function findPrincipal(principal: Principal): Statement {
+  const [kind, one = "", person = ""] = principal.split(":");
+  if (kind === "group")
+    return sql`SELECT organization_id AS organization, name AS who FROM people_groups WHERE id = ${one}`;
+  if (kind === "member")
+    return sql`SELECT m.organization_id AS organization, p.name AS who
+               FROM memberships m JOIN auth_user p ON p.id = m.person_id
+               WHERE m.organization_id = ${one} AND m.person_id = ${person}`;
+  return sql`SELECT id AS organization, 'everybody' AS who FROM organizations WHERE id = ${one}`;
+}
+async function named({ ports }: Context, principal: Principal) {
+  const found = await first<{ organization: string; who: string }>(
+    ports.db,
+    findPrincipal(principal),
+  );
+  if (found) return found;
   throw new AccessError(
     "not_found",
     "There is no such organization, group or member. Reload the page.",
@@ -82,10 +75,13 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
   const scopes = product.scopes.filter((scope) => wanted.scopes.includes(scope));
   if (!scopes.includes("read"))
     throw new AccessError("invalid", "Whoever may use a product may at least read in it.");
+  const principal = findPrincipal(wanted.principal);
   await guarded(
     ctx.ports.db,
     [
       guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`),
+      // Whoever is invited again would find it waiting for them.
+      guard({ sql: `EXISTS (${principal.sql})`, params: principal.params ?? [] }),
       sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
           VALUES (${product.id}, ${wanted.principal}, ${organization}, ${JSON.stringify(scopes)})
           ON CONFLICT (project_id, principal) DO UPDATE SET scopes = excluded.scopes`,
@@ -95,7 +91,7 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
         scopes,
       }),
     ],
-    () => new AccessError("conflict", `${product.name} was disconnected meanwhile.`),
+    () => new AccessError("conflict", "Something was removed meanwhile. Reload the page."),
   );
 }
 
