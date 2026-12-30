@@ -67,6 +67,7 @@ export async function cast() {
   };
   const { boards, harness, kit } = projects;
   const ids = {
+    olive: await idOf(olive, boards),
     mia: await idOf(mia, boards),
     noa: await idOf(noa, boards),
     ada: await idOf(ada, boards),
