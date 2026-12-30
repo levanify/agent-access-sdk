@@ -2,7 +2,9 @@
  * The app that a project is part of, which has people of its own. Its server signs a short message
  * that says who somebody is (a JSON Web Token, HS256), and this trusts it.
  */
+
 import { type Directory, roleOf } from "./access.ts";
+import { unrecorded } from "./actions.ts";
 import {
   base64url,
   bytes,
@@ -155,6 +157,7 @@ export function hostApp(
   }
 
   return {
+    ...unrecorded,
     kind: "host",
     credits: null,
     passes: null,

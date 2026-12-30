@@ -1,5 +1,6 @@
 /** One person, who holds the owner key. For running a project alone, without Agent Access. */
 import { roleOf } from "./access.ts";
+import { unrecorded } from "./actions.ts";
 import { createBrowser, escaped, go, hmacKey, isSigned, page, sign } from "./browser.ts";
 import {
   AccessError,
@@ -116,6 +117,7 @@ export function justMe(
   }
 
   return {
+    ...unrecorded,
     kind: "me",
     credits: null,
     passes: null,

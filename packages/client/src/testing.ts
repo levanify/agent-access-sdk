@@ -4,6 +4,7 @@
  * for anything that runs, because whoever asks is signed in.
  */
 import { type Directory, roleOf } from "./access.ts";
+import type { Done } from "./actions.ts";
 import { go } from "./browser.ts";
 import {
   AccessError,
@@ -49,6 +50,8 @@ export interface Pretend extends People {
   letIn(person: string, resource: string, organization?: string | null): void;
   /** What happens when they take that back. */
   takeBack(person: string, resource: string): void;
+  /** What agents did, as the project reported it. */
+  readonly actions: (Done & { person: string; organization: string | null })[];
   /** Agent Access cannot be reached while this is true. */
   away: boolean;
 }
@@ -241,7 +244,10 @@ export function pretendPeople(options: ProjectOptions): Pretend {
   };
 
   const pretend: Pretend = {
-    ...{ kind: "access", credits: null, away: false },
+    ...{ kind: "access", credits: null, away: false, actions: [] },
+    record: ({ person, organization }, done) =>
+      void pretend.actions.push({ ...done, person: person.id, organization }),
+    recorded: async () => {},
     organization(name, rules = {}) {
       const id = newId("org");
       organizations.set(id, {

@@ -5,25 +5,29 @@ import { parseArgs } from "node:util";
 import {
   AccessError,
   type ConnectedProject,
+  PROJECT_KINDS,
+  type Principal,
   type ProjectInput,
+  type ProjectKind,
   SCOPES,
   type Scope,
 } from "@agent-access/client";
 import * as ask from "@clack/prompts";
 import { projectAt } from "./ensure.ts";
 import { connectOperator, type Operator, readServer } from "./operator.ts";
-import { PRODUCTS, type ProductDefaults } from "./products.ts";
+import { KIT_GATEWAY, PRODUCTS, type ProductDefaults } from "./products.ts";
 import { type Settings, settingsText, writeSettings } from "./settings.ts";
 
 const HELP = `Connects products to Agent Access.
 
   agent-access connect [product]     connect a product of Agent Kit, or an app of your own
   agent-access list                  what is connected
-  agent-access update <project>      change its name, addresses, or what agents may do
+  agent-access update <project>      change its name, addresses, handle, or what agents may do
+  agent-access permit <project>      let an organization use it through Agent Kit: --to and --scopes
   agent-access new-secret <project>  when its secret was lost or seen. The old one stops at once
   agent-access disconnect <project>  nobody can sign in to it any more. Its own data stays
 
-Products: ${Object.keys(PRODUCTS).join(", ")}.
+Products: kit, ${Object.keys(PRODUCTS).join(", ")}.
 A project is named by its product, its name or its id.
 
   --server <address>    Agent Access. Otherwise AGENT_ACCESS_URL, or http://localhost:8788
@@ -33,6 +37,9 @@ A project is named by its product, its name or its id.
   --callback <address>  where it takes people back to. Otherwise its address with /access/callback
   --agents <address>    where agents reach it. Otherwise its address with /mcp, or "none"
   --scopes <list>       what agents may be allowed: ${SCOPES.join(",")}
+  --handle <word>       what the names of its tools begin with in Agent Kit
+  --kind <kind>         ${PROJECT_KINDS.join(", ")}. Otherwise work
+  --to <who>            for permit: the name of an organization, or group:<id>
   --yes                 do not ask before something is stopped
 
 It asks for the owner key. For scripts, set AGENT_ACCESS_OWNER_KEY.`;
@@ -65,7 +72,14 @@ function readArguments() {
       allowPositionals: true,
       options: {
         ...{ server: text, out: text, name: text, url: text, callback: text, agents: text },
-        ...{ scopes: text, yes: { type: "boolean" }, help: { type: "boolean", short: "h" } },
+        ...{
+          scopes: text,
+          handle: text,
+          kind: text,
+          to: text,
+          yes: { type: "boolean" },
+          help: { type: "boolean", short: "h" },
+        },
       },
     });
   } catch (error) {
@@ -120,6 +134,11 @@ const readScopes = (text: string): Scope[] =>
       if (!scope) throw new Stop(`--scopes is a list of ${SCOPES.join(", ")}, not "${one}".`);
       return scope;
     });
+const readKind = (text: string): ProjectKind => {
+  const kind = PROJECT_KINDS.find((known) => known === text);
+  if (!kind) throw new Stop(`--kind is one of ${PROJECT_KINDS.join(", ")}, not "${text}".`);
+  return kind;
+};
 const below = (url: string, path: string) => new URL(path, `${new URL(url).origin}/`).href;
 function readAddress(text: string, what: string): string {
   if (!URL.canParse(text)) throw new Stop(`${what} must be a full address, not "${text}".`);
@@ -127,7 +146,7 @@ function readAddress(text: string, what: string): string {
 }
 
 /** Everything that was given wins over what the product usually has. */
-function describe(from: ProductDefaults): ProjectInput {
+function describe(from: ProductDefaults, handle?: string): ProjectInput {
   const url = readAddress(values.url ?? from.url, "--url");
   const agents = values.agents ?? below(url, from.path);
   const resource = agents === "none" ? null : readAddress(agents, "--agents");
@@ -137,13 +156,17 @@ function describe(from: ProductDefaults): ProjectInput {
     callback: values.callback ?? below(url, "/access/callback"),
     resource,
     scopes: resource ? (values.scopes ? readScopes(values.scopes) : [...from.scopes]) : [],
+    kind: values.kind ? readKind(values.kind) : from.kind,
+    handle: values.handle ?? handle,
   };
 }
 
 const productOf = (text: string): ProductDefaults | undefined =>
-  Object.hasOwn(PRODUCTS, text.toLowerCase())
-    ? PRODUCTS[text.toLowerCase() as keyof typeof PRODUCTS]
-    : undefined;
+  text.toLowerCase() === "kit"
+    ? KIT_GATEWAY
+    : Object.hasOwn(PRODUCTS, text.toLowerCase())
+      ? PRODUCTS[text.toLowerCase() as keyof typeof PRODUCTS]
+      : undefined;
 
 async function whatToConnect(named: string | undefined): Promise<ProjectInput> {
   let product = named === undefined ? undefined : productOf(named);
@@ -155,6 +178,7 @@ async function whatToConnect(named: string | undefined): Promise<ProjectInput> {
       ask.select({
         message: "What do you want to connect?",
         options: [
+          { value: "kit", label: KIT_GATEWAY.name },
           ...Object.entries(PRODUCTS).map(([value, { name }]) => ({ value, label: name })),
           { value: "", label: "An app of my own" },
         ],
@@ -171,7 +195,8 @@ async function whatToConnect(named: string | undefined): Promise<ProjectInput> {
           validate: checked,
         }),
       );
-    return describe(product);
+    const [handle] = Object.entries(PRODUCTS).find(([, one]) => one === product) ?? [];
+    return describe(product, handle);
   }
   values.name ??= named;
   if (isAsking) {
@@ -212,7 +237,10 @@ async function whatToConnect(named: string | undefined): Promise<ProjectInput> {
     }
   }
   if (!values.name) throw new Stop("Add --name, which people see when they sign in.");
-  return describe({ name: values.name, url: "", path: "/mcp", scopes: ["read", "write"] });
+  return describe({
+    ...{ name: values.name, url: "", path: "/mcp", kind: "work" },
+    scopes: ["read", "write"],
+  });
 }
 
 function hand(settings: Settings): void {
@@ -278,17 +306,22 @@ const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
   async list() {
     const { projects, url } = await (await open()).call("server", {});
     if (!projects.length) console.log(`Nothing is connected to ${url} yet.`);
-    for (const { id, name, url: address, resource, scopes } of projects)
+    for (const { id, name, url: address, resource, scopes, handle, kind } of projects) {
+      const agents = `agents: ${scopes.join(", ")} at ${resource}`;
+      const inKit = kind === "gateway" ? "the gateway" : `in Agent Kit: ${handle}`;
       console.log(
-        `${name}\n  ${address}\n  ${resource ? `agents: ${scopes.join(", ")} at ${resource}` : "not for agents"}\n  ${id}`,
+        `${name}\n  ${address}\n  ${resource ? `${agents}\n  ${inKit}` : "not for agents"}\n  ${id}`,
       );
+    }
   },
   async update(named) {
     const operator = await open();
     const { id, ...before } = await find(operator, named);
-    const { name, url, callback, agents, scopes } = values;
-    if ([name, url, callback, agents, scopes].every((value) => value === undefined))
-      throw new Stop("Say what to change: --name, --url, --callback, --agents or --scopes.");
+    const { name, url, callback, agents, scopes, handle, kind } = values;
+    if ([name, url, callback, agents, scopes, handle, kind].every((one) => one === undefined))
+      throw new Stop(
+        "Say what to change: --name, --url, --callback, --agents, --scopes, --handle or --kind.",
+      );
     // A new host moves the other two addresses along.
     const moved = (address: string) => {
       const { pathname, search } = new URL(address);
@@ -306,6 +339,8 @@ const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
       callback: callback ?? moved(before.callback),
       resource,
       scopes: resource ? (scopes ? readScopes(scopes) : before.scopes) : [],
+      ...(kind && { kind: readKind(kind) }),
+      ...(handle && { handle }),
     };
     if (before.resource && resource !== before.resource) {
       const question = `Agents reach ${before.name} at ${before.resource} now, and have to connect again.`;
@@ -313,6 +348,27 @@ const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
     }
     await operator.call("update", { id, ...wanted });
     console.log(`${wanted.name} is changed. Its secret is the same.`);
+  },
+  async permit(named) {
+    if (values.to === undefined || values.scopes === undefined)
+      throw new Stop(
+        'Say who and what: --to "Acme" --scopes read,write. With --scopes none it ends.',
+      );
+    const operator = await open();
+    const project = await find(operator, named);
+    const { organizations } = await operator.call("server", {});
+    const { to } = values;
+    const organization = organizations.find(({ id, name }) => id === to || name === to);
+    if (!organization && !/^(group|member):/.test(to))
+      throw new Stop(`There is no organization called ${to}.`);
+    const principal = (organization ? `organization:${organization.id}` : to) as Principal;
+    const scopes = values.scopes === "none" ? [] : readScopes(values.scopes);
+    await operator.call("permit", { project: project.id, principal, scopes });
+    console.log(
+      scopes.length
+        ? `${to} may use ${project.name} through Agent Kit: ${scopes.join(", ")}.`
+        : `${to} may not use ${project.name} through Agent Kit any more.`,
+    );
   },
   async "new-secret"(named) {
     const operator = await open();

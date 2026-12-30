@@ -2,20 +2,14 @@
 import { AccessError } from "@agent-access/client";
 import { Products, WorksFor } from "../auth/pages.tsx";
 import { redirect } from "../auth/request.ts";
-import {
-  allow,
-  chosenProducts,
-  connectionsOf,
-  createKey,
-  productChoices,
-  removeConnection,
-} from "../directory/connections.ts";
+import { allow, connectionsOf, createKey, removeConnection } from "../directory/connections.ts";
 import {
   createOrganization,
   mayCreateOrganizations,
   organizationsOf,
 } from "../directory/organizations.ts";
 import { changePassword, signOutEverywhere } from "../directory/people.ts";
+import { chosenProducts, productChoices } from "../directory/products.ts";
 import { projects } from "../directory/projects.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
 import {
@@ -191,7 +185,7 @@ export const agents: PortalPage = {
                     <label for="project">For</label>
                     <select id="project" name="project">
                       {open
-                        .filter(({ id }) => id !== ctx.config.kit?.gateway)
+                        .filter(({ kind }) => kind !== "gateway")
                         .map(({ id, name }) => (
                           <option value={id}>{name}</option>
                         ))}
@@ -224,7 +218,7 @@ export const agents: PortalPage = {
     const project = (await projects(ctx)).find(({ id }) => id === form.get("project"));
     if (!project?.resource) throw new AccessError("invalid", "Choose what the key is for.");
     // Kit does what somebody chose on the consent page, and a key has no such choice.
-    if (project.id === ctx.config.kit?.gateway)
+    if (project.kind === "gateway")
       throw new AccessError(
         "invalid",
         `${project.name} needs somebody to choose products in a browser. Make a key for each product instead.`,
@@ -275,9 +269,7 @@ export const allowProject: PortalPage = {
     const { from, to, back } = await readAsked(visit);
     const organizations = await organizationsOf(ctx, person.id);
     const products =
-      ctx.config.kit?.gateway === to.id
-        ? await productChoices(ctx, person.id, organizations)
-        : undefined;
+      to.kind === "gateway" ? await productChoices(ctx, person.id, organizations) : undefined;
     return show(visit, {
       title: `Allow ${from.name} to use ${to.name}?`,
       place: "agents",
@@ -314,7 +306,7 @@ export const allowProject: PortalPage = {
     const { from, to, back } = await readAsked(visit);
     await allow(visit.ctx, visit.person, from, {
       ...{ project: to, stays: true },
-      ...(visit.ctx.config.kit?.gateway === to.id && {
+      ...(to.kind === "gateway" && {
         targets: chosenProducts(form),
       }),
       organization: form.get("organization") || null,

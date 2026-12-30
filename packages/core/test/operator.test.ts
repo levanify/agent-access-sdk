@@ -42,7 +42,13 @@ const projectOf = ({ id, secret }: { id: string; secret: string }) => ({
 test("a new server is set up without opening a page", async () => {
   const world = await World.start();
   expect(await call(world, "server", {})).toEqual({
-    ...{ url: world.config.appOrigin, operator: null, organizations: [], projects: [] },
+    ...{
+      url: world.config.appOrigin,
+      operator: null,
+      organizations: [],
+      projects: [],
+      permits: [],
+    },
   });
   await expect(call(world, "organization", { name: "Harbour" })).rejects.toThrow("Nobody runs");
   const olive = { name: "Olive Owner", email: "olive@example.com" };

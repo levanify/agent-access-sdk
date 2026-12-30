@@ -10,6 +10,7 @@ import {
   type Item,
   type Reaching,
 } from "./access.ts";
+import { createRecorder, type Recorder } from "./actions.ts";
 import { createAgents } from "./agents.ts";
 import { escaped, page } from "./browser.ts";
 import {
@@ -24,7 +25,7 @@ import {
 } from "./contracts.ts";
 import { createSignIn } from "./sign-in.ts";
 
-export interface People extends Directory {
+export interface People extends Directory, Recorder {
   /** Agent Access, one person who holds the owner key, or the app that this project is part of. */
   readonly kind: "access" | "me" | "host";
   /** Answers the pages for signing in and out, and tells agents how to. Null for anything else. */
@@ -100,6 +101,7 @@ export function agentAccess(
   const signIn = createSignIn({ access, origin: options.origin, path: options.path, now });
   const agents = createAgents({ access, resource, scopes });
   return {
+    ...createRecorder(access, { waitUntil }),
     ...{ kind: "access", who: signIn.who, ask: signIn.ask, agent: agents.who },
     ...{ rules: access.rules, call: access.call, roleOf: access.roleOf },
     handle: (request) =>

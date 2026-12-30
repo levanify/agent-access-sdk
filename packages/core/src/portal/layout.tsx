@@ -13,7 +13,7 @@ export type Place =
   | "server/projects"
   | OrganizationPlace;
 export type OrganizationPlace =
-  "overview" | "people" | "groups" | "usage" | "settings" | "activity";
+  "overview" | "people" | "groups" | "usage" | "products" | "actions" | "settings" | "activity";
 
 /** The organization that a page is about, for the navigation. */
 export interface Inside {
@@ -86,6 +86,8 @@ const ORGANIZATION_LINKS: [OrganizationPlace, string, "admin" | "all"][] = [
   ["people", "People", "all"],
   ["groups", "Groups", "all"],
   ["usage", "Usage", "all"],
+  ["products", "Products", "admin"],
+  ["actions", "Agent actions", "admin"],
   ["settings", "Settings", "admin"],
   ["activity", "Activity", "admin"],
 ];

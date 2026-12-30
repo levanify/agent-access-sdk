@@ -1,5 +1,5 @@
 /** What an organization's admins can look back on. Written in the same batch as what it is about. */
-import type { OrganizationRole, Rules } from "@agent-access/client";
+import type { OrganizationRole, Rules, Scope } from "@agent-access/client";
 import { all, sql } from "../db/sql.ts";
 import { newId } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
@@ -21,6 +21,8 @@ export interface ActivityDetails {
   "invitation.accepted": { email: string; about: string };
   "invitation.removed": { email: string; about: string };
   "credits.added": { credits: number; note: string };
+  "product.permitted": { product: string; who: string; scopes: Scope[] };
+  "product.ended": { product: string; who: string };
   "agent.connected": { agent: string; project: string };
   "agent.removed": { agent: string; project: string };
 }

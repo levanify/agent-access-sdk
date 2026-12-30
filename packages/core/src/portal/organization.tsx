@@ -1,5 +1,5 @@
 /** The pages of one organization. Members see most of them, and only admins can change anything. */
-import { AccessError, type OrganizationRole } from "@agent-access/client";
+import type { OrganizationRole } from "@agent-access/client";
 import type { Child } from "hono/jsx";
 import { redirect } from "../auth/request.ts";
 import { decimals } from "../currency.ts";
@@ -17,7 +17,6 @@ import {
   groupMembers,
   groups,
   members,
-  type Organization,
   openOrganization,
   putInGroup,
   removeGroup,
@@ -30,24 +29,26 @@ import {
 } from "../directory/organizations.ts";
 import { CHECKOUT, packKey, startCheckout } from "../payments.ts";
 import type { Pack } from "../ports.ts";
-import { Field, type Inside, type OrganizationPlace, organizationPath } from "./layout.tsx";
+import { actionsPage } from "./actions.tsx";
+import { Field, type OrganizationPlace, organizationPath } from "./layout.tsx";
+import { productsPage } from "./products.tsx";
 import {
   Act,
   amount,
   done,
+  insideOf,
   once,
   type PortalPage,
   readAmount,
   show,
   Table,
+  unknownAction,
   When,
 } from "./shared.tsx";
 
-type Opened = Organization & { role: OrganizationRole };
 const Tag = ({ kind, children }: { kind?: "outside" | "square"; children: Child }) => (
   <span class={`tag ${kind ?? ""}`}>{children}</span>
 );
-const insideOf = ({ id, name, role }: Opened): Inside => ({ id, name, admin: role === "admin" });
 
 function overview(id: string): PortalPage {
   return {
@@ -289,8 +290,6 @@ function people(id: string): PortalPage {
     },
   };
 }
-const unknownAction = () => new AccessError("invalid", "This page has changed. Reload it.");
-
 const Invitations = ({ rows }: { rows: InvitationListed[] }) => (
   <Table head={["Address", "For", "Invited by", "State", ""]}>
     {rows.map((row) => (
@@ -672,6 +671,10 @@ function sentence({ action, detail }: ActivityEntry): string {
       return `Removed the invitation of ${detail.email}`;
     case "credits.added":
       return `Added ${amount(detail.credits)} credits: ${detail.note}`;
+    case "product.permitted":
+      return `Let ${detail.who} use ${detail.product} through Agent Kit: ${detail.scopes.join(", ")}`;
+    case "product.ended":
+      return `Ended ${detail.product} through Agent Kit for ${detail.who}`;
     case "agent.connected":
       return `Connected ${detail.agent} to ${detail.project}`;
     case "agent.removed":
@@ -712,5 +715,7 @@ export const organizationPages: Record<OrganizationPlace, (id: string) => Portal
   groups: groupsPage,
   usage: usagePage,
   settings,
+  products: productsPage,
+  actions: actionsPage,
   activity,
 };

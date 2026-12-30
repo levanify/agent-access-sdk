@@ -1,7 +1,15 @@
 /** The API for projects: `POST /v1/{operation}`, with the project's id and secret as Basic auth. */
-import { AccessError, type Api, type Operation, type Principal } from "@agent-access/client";
+import {
+  AccessError,
+  type Api,
+  type Operation,
+  OUTCOMES,
+  type Principal,
+} from "@agent-access/client";
 import { z } from "zod";
-import { agentOf, delegate, passFor, reachableFor } from "./directory/connections.ts";
+import { recordActions } from "./directory/actions.ts";
+import { agentOf, productsFor } from "./directory/agents.ts";
+import { passFor, reachableFor } from "./directory/connections.ts";
 import { reserve, settle } from "./directory/credits.ts";
 import {
   describe,
@@ -21,6 +29,17 @@ const Id = z.string().min(1).max(100);
 const Text = z.string().max(300);
 const isPrincipal = (text: string): text is Principal =>
   /^(everyone|(person|group|organization|invite):\w+|member:\w+:\w+)$/.test(text);
+
+/** Unknown fields are refused, so that nothing that somebody wrote gets in by mistake. */
+const Action = z.strictObject({
+  ...{ id: z.uuid(), at: z.iso.datetime(), organization: Id, person: Id, connection: Id },
+  trace: z.uuid().nullable(),
+  action: z.string().regex(/^[\w.-]{1,128}$/),
+  outcome: z.enum(OUTCOMES),
+  item: z.string().max(200).nullable(),
+  ms: z.int().min(0).max(86_400_000).nullable(),
+  product: z.string().max(20).optional(),
+});
 
 const gone = () => new AccessError("not_found", "There is no such person.");
 
@@ -95,10 +114,15 @@ const OPERATIONS: Record<
   reachable: operation("reachable", z.object({ person: Id }), (ctx, project, { person }) =>
     reachableFor(ctx, project, person),
   ),
-  delegate: operation(
-    "delegate",
-    z.strictObject({ token: z.string().min(1).max(500), resource: z.string().max(2000) }),
-    delegate,
+  products: operation(
+    "products",
+    z.object({ token: z.string().min(1).max(500), handle: z.string().max(20).optional() }),
+    productsFor,
+  ),
+  record: operation(
+    "record",
+    z.object({ actions: z.array(Action).min(1).max(100) }),
+    recordActions,
   ),
   pass: operation(
     "pass",

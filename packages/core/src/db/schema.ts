@@ -139,6 +139,27 @@ export const MIGRATIONS: string[][] = [
       connection_id TEXT NOT NULL, target_id TEXT NOT NULL, scopes TEXT NOT NULL, expires_at TEXT NOT NULL)`,
     `CREATE INDEX kit_expiry ON kit_passes (expires_at)`,
   ],
+  [
+    // `handle` is what the names of its tools begin with in Kit. Null when agents cannot use it.
+    `ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'work'`,
+    `ALTER TABLE projects ADD COLUMN handle TEXT`,
+    `CREATE UNIQUE INDEX projects_by_handle ON projects (handle)`,
+    `CREATE UNIQUE INDEX projects_one_gateway ON projects (kind) WHERE kind = 'gateway'`,
+    // Who may use which product through Kit. The organization is that of the principal.
+    `CREATE TABLE product_permits (
+      project_id TEXT NOT NULL, principal TEXT NOT NULL, organization_id TEXT NOT NULL,
+      scopes TEXT NOT NULL, PRIMARY KEY (project_id, principal))`,
+    `CREATE INDEX product_permits_by_organization ON product_permits (organization_id)`,
+    // What agents did. `reported_by` is the product itself or the gateway. `agent` is its name then.
+    `CREATE TABLE agent_actions (
+      reported_by TEXT NOT NULL, id TEXT NOT NULL, organization_id TEXT NOT NULL,
+      project_id TEXT NOT NULL, person_id TEXT NOT NULL, connection_id TEXT NOT NULL, agent TEXT,
+      trace TEXT, action TEXT NOT NULL, outcome TEXT NOT NULL, item TEXT, ms INTEGER,
+      at TEXT NOT NULL, recorded_at TEXT NOT NULL, PRIMARY KEY (reported_by, id))`,
+    `CREATE INDEX agent_actions_by_organization ON agent_actions (organization_id, recorded_at, id)`,
+    `CREATE INDEX agent_actions_by_trace ON agent_actions (trace)`,
+    `CREATE INDEX agent_actions_by_age ON agent_actions (recorded_at)`,
+  ],
 ];
 
 /**

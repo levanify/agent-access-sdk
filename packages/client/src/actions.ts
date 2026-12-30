@@ -1,0 +1,87 @@
+/** Tells Agent Access what agents did. It never makes an agent wait, and never fails its call. */
+import type { Access, Reaching } from "./access.ts";
+import { AccessError, type ActionRecord, type AgentIdentity, type Outcome } from "./contracts.ts";
+
+/** What a project says about one call. The rest is known from who called. */
+export interface Done {
+  /** The name of the tool. */
+  action: string;
+  outcome: Outcome;
+  /** From `traceOf(request)`. */
+  trace?: string | null | undefined;
+  /** The id of what it was about. Never a title or anything else that somebody wrote. */
+  item?: string | null | undefined;
+  ms?: number | undefined;
+  /** Only the gateway says this. */
+  product?: string | undefined;
+}
+
+export interface Recorder {
+  /** Call it for each tool that an agent used, however that ended. Returns at once. */
+  record(agent: AgentIdentity, done: Done): void;
+  /** When everything until now was sent or given up. For a server that stops. */
+  recorded(): Promise<void>;
+}
+
+/** Where nobody else would read it. */
+export const unrecorded: Recorder = { record() {}, recorded: async () => {} };
+
+const TRACE = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+/** Agent Kit gives each call a trace, so that what both say about it can be joined. */
+export function traceOf(request: Request): string | null {
+  const trace = request.headers.get("x-kit-trace");
+  return trace && TRACE.test(trace) ? trace.toLowerCase() : null;
+}
+
+const MOST_AT_ONCE = 100;
+/** While Agent Access is away. More than this is lost, so that memory stays bounded. */
+const MOST_WAITING = 5_000;
+const PAUSES = [500, 2_000, 8_000];
+
+export function createRecorder(
+  access: Pick<Access, "call">,
+  { waitUntil }: Pick<Reaching, "waitUntil"> = {},
+  pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): Recorder {
+  const waiting: ActionRecord[] = [];
+  let sending: Promise<void> | null = null;
+
+  async function send() {
+    let tries = 0;
+    while (waiting.length) {
+      const actions = waiting.slice(0, MOST_AT_ONCE);
+      try {
+        await access.call("record", { actions });
+      } catch (error) {
+        const away = !(error instanceof AccessError) || error.code === "upstream";
+        const wait = PAUSES[tries++];
+        // What is still waiting goes out with the next action.
+        if (away && wait === undefined) return;
+        if (away && wait !== undefined) {
+          await pause(wait);
+          continue;
+        }
+        // It will never be taken, and must not hold up the others.
+      }
+      waiting.splice(0, actions.length);
+      tries = 0;
+    }
+  }
+
+  return {
+    record({ organization, person, agent }, { trace = null, item = null, ms, ...done }) {
+      if (!organization || waiting.length >= MOST_WAITING) return;
+      waiting.push({
+        ...{ id: crypto.randomUUID(), at: new Date().toISOString() },
+        ...{ organization, person: person.id, connection: agent.id },
+        ...{ trace, item, ms: ms === undefined ? null : Math.round(ms), ...done },
+      });
+      if (sending !== null) return;
+      sending = send().finally(() => {
+        sending = null;
+      });
+      waitUntil?.(sending);
+    },
+    recorded: async () => sending ?? undefined,
+  };
+}

@@ -1,6 +1,6 @@
 {
   "name": "@agent-access/cli",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "Connects products to Agent Access from a terminal or a program.",

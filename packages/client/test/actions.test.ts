@@ -1,0 +1,89 @@
+import { expect, test } from "vitest";
+import { createRecorder, traceOf } from "../src/actions.ts";
+import { AccessError, type ActionRecord, type AgentIdentity } from "../src/index.ts";
+
+const agent = {
+  person: { id: "usr_1" },
+  agent: { id: "con_1", name: "Claude" },
+  organization: "org_1",
+} as AgentIdentity;
+
+/** Agent Access that answers with these, one after the other, and then takes everything. */
+function access(...answers: AccessError[]) {
+  const got: ActionRecord[][] = [];
+  let asked = 0;
+  const call = async (_: string, input: unknown) => {
+    asked++;
+    const refusal = answers.shift();
+    if (refusal) throw refusal;
+    got.push((input as { actions: ActionRecord[] }).actions);
+    return {};
+  };
+  return { got, asked: () => asked, access: { call: call as never } };
+}
+const away = () => new AccessError("upstream", "Agent Access cannot be reached.");
+const atOnce = async () => {};
+
+test("an agent never waits, and what comes meanwhile goes out together", async () => {
+  const { got, access: to } = access();
+  const recorder = createRecorder(to, {}, atOnce);
+  for (const action of ["read_board", "edit_board", "read_board"])
+    recorder.record(agent, { action, outcome: "ok" });
+  await recorder.recorded();
+  expect(got.flat().map(({ action }) => action)).toEqual([
+    "read_board",
+    "edit_board",
+    "read_board",
+  ]);
+  expect(got.length).toBeLessThan(3);
+  expect(got.flat()[0]).toMatchObject({
+    ...{ organization: "org_1", person: "usr_1", connection: "con_1", trace: null, item: null },
+  });
+});
+
+test("a short outage loses nothing, and a retry sends the same id", async () => {
+  const { got, access: to } = access(away(), away());
+  const recorder = createRecorder(to, {}, atOnce);
+  recorder.record(agent, { action: "edit_board", outcome: "ok" });
+  await recorder.recorded();
+  expect(got.flat()).toHaveLength(1);
+});
+
+test("after a long outage the next action takes the earlier ones along", async () => {
+  const { got, access: to } = access(away(), away(), away(), away());
+  const recorder = createRecorder(to, {}, atOnce);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await recorder.recorded();
+  expect(got).toEqual([]);
+  recorder.record(agent, { action: "second", outcome: "ok" });
+  await recorder.recorded();
+  expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+});
+
+test("what is refused does not hold up what follows, and is not sent again", async () => {
+  const { got, asked, access: to } = access(new AccessError("not_found", "An older server."));
+  const recorder = createRecorder(to, {}, atOnce);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await recorder.recorded();
+  recorder.record(agent, { action: "second", outcome: "ok" });
+  await recorder.recorded();
+  expect(got.flat().map(({ action }) => action)).toEqual(["second"]);
+  expect(asked()).toBe(2);
+});
+
+test("work outside any organization has nobody to report to", async () => {
+  const { asked, access: to } = access();
+  const recorder = createRecorder(to, {}, atOnce);
+  recorder.record({ ...agent, organization: null }, { action: "read_board", outcome: "ok" });
+  await recorder.recorded();
+  expect(asked()).toBe(0);
+});
+
+test("a trace counts only when it is one", () => {
+  const trace = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  const from = (value: string) =>
+    traceOf(new Request("https://b.example", { headers: { "x-kit-trace": value } }));
+  expect(from(trace.toUpperCase())).toBe(trace);
+  expect(from("x".repeat(36))).toBeNull();
+  expect(traceOf(new Request("https://b.example"))).toBeNull();
+});

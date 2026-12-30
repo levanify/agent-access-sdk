@@ -6,7 +6,7 @@
 import { AccessError } from "@agent-access/client";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { first, sql } from "../db/sql.ts";
-import { allow, chosenProducts, clientLabel, productChoices } from "../directory/connections.ts";
+import { allow, clientLabel } from "../directory/connections.ts";
 import { accept, hasOpenInvitation, invitationOf } from "../directory/invitations.ts";
 import { organizationsOf } from "../directory/organizations.ts";
 import {
@@ -27,6 +27,7 @@ import {
   tooMany,
   useSignInLink,
 } from "../directory/people.ts";
+import { chosenProducts, productChoices } from "../directory/products.ts";
 import { isProjectId, projectAt, projectOf, projects } from "../directory/projects.ts";
 import { hashToken, sameText } from "../ids.ts";
 import { mailSignInLink } from "../mail.ts";
@@ -401,9 +402,7 @@ export function createAuth(ctx: Context): Auth {
     const { client, project, query, scopes } = asked;
     const organizations = await organizationsOf(ctx, person.id);
     const products =
-      ctx.config.kit?.gateway === project.id
-        ? await productChoices(ctx, person.id, organizations)
-        : undefined;
+      project.kind === "gateway" ? await productChoices(ctx, person.id, organizations) : undefined;
     if (products && !products.length)
       return messagePage(
         403,
@@ -434,7 +433,7 @@ export function createAuth(ctx: Context): Auth {
     if (accepted) {
       const chosen = asked.scopes.filter((s) => form.getAll("scope").includes(s));
       const allowed = await allow(ctx, person, asked.client, {
-        ...(asked.project.id === ctx.config.kit?.gateway && {
+        ...(asked.project.kind === "gateway" && {
           targets: chosenProducts(form),
         }),
         project: asked.project,

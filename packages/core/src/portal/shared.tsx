@@ -1,5 +1,7 @@
+import { AccessError, type OrganizationRole } from "@agent-access/client";
 import type { Child } from "hono/jsx";
 import { redirect } from "../auth/request.ts";
+import type { Organization } from "../directory/organizations.ts";
 import type { Account } from "../directory/people.ts";
 import type { Context } from "../ports.ts";
 import { Copy, htmlPage, type Inside, type Place, Problem } from "./layout.tsx";
@@ -11,6 +13,14 @@ export interface Visit {
   /** Why the form that was just sent did not work. The page is shown again with it. */
   problem?: { text: string; status: number };
 }
+
+export const unknownAction = () => new AccessError("invalid", "This page has changed. Reload it.");
+
+export const insideOf = ({
+  id,
+  name,
+  role,
+}: Organization & { role: OrganizationRole }): Inside => ({ id, name, admin: role === "admin" });
 
 export interface PortalPage {
   view(visit: Visit): Promise<Response>;

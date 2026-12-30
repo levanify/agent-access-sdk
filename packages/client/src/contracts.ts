@@ -150,12 +150,62 @@ export interface Pass {
   expiresAt: string;
 }
 
+/**
+ * What a project is to Agent Kit. `work` belongs to an organization. `personal` holds what is one
+ * person's own, so each person chooses it separately and nobody else reads what agents did in it. The
+ * one `gateway` is Kit itself, through which agents reach the others.
+ */
+export const PROJECT_KINDS = ["work", "personal", "gateway"] as const;
+export type ProjectKind = (typeof PROJECT_KINDS)[number];
+
+/** A product that one connection to the gateway may use at this moment. */
+export interface KitProduct {
+  /** What the names of its tools begin with, such as `tables`. */
+  handle: string;
+  name: string;
+  /** Its MCP address. */
+  resource: string;
+  personal: boolean;
+  scopes: Scope[];
+  /** Good for this product only, for a minute. */
+  pass: Pass;
+}
+
+/**
+ * How a call of an agent ended. `ok`: done. `refused`: the product said no, and nothing changed.
+ * `denied`: it never reached the product, for lack of rights. `failed`: it ended with an error, and
+ * nothing changed. `unconfirmed`: nobody heard how it ended.
+ */
+export const OUTCOMES = ["ok", "refused", "denied", "failed", "unconfirmed"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+/** One call of an agent, without anything that somebody wrote. */
+export interface ActionRecord {
+  /** Made by whoever reports it. The same one again changes nothing. */
+  id: string;
+  at: string;
+  organization: string;
+  person: string;
+  /** `agent.id` of the identity that it came with. */
+  connection: string;
+  /** Joins what the gateway and the product say about the same call. */
+  trace: string | null;
+  /** The name of the tool, as the product has it. */
+  action: string;
+  outcome: Outcome;
+  /** The id of what it was about. Never its title. */
+  item: string | null;
+  ms: number | null;
+  /** Only the gateway says this: the handle of the product that it called. */
+  product?: string | undefined;
+}
+
 /** The API for projects. Each is `POST /v1/{name}` with the project's id and secret as Basic auth. */
 export interface Api {
-  delegate: {
-    input: { token: string; resource: string };
-    output: Pass & { scopes: Scope[]; personal: boolean };
-  };
+  /** Only for the gateway: what this token may use, all of it or the one with this handle. */
+  products: { input: { token: string; handle?: string | undefined }; output: KitProduct[] };
+  /** What agents did, for the admins of their organization. At most 100 at a time. */
+  record: { input: { actions: ActionRecord[] }; output: Record<string, never> };
   identity: { input: { person: string }; output: Identity };
   agent: { input: { token: string }; output: AgentIdentity };
   search: { input: { person: string; organization: string; text: string }; output: Listed[] };
@@ -189,9 +239,20 @@ export interface ProjectInput {
   /** Address that agents use. Null when they cannot use it. */
   resource: string | null;
   scopes: Scope[];
+  /** Left out: `work` for a new project, and unchanged for one that is connected. */
+  kind?: ProjectKind | undefined;
+  /** Letters and digits. Left out: made from its name, and unchanged for one that is connected. */
+  handle?: string | undefined;
 }
 export interface ConnectedProject extends ProjectInput {
   id: string;
+}
+/** Who may use a product through Kit. Several for one person add up. */
+export interface Permit {
+  project: string;
+  /** `organization:…`, `group:…` or `member:…`. */
+  principal: Principal;
+  scopes: Scope[];
 }
 
 /**
@@ -208,6 +269,8 @@ export interface OperatorApi {
       operator: { name: string; email: string } | null;
       organizations: { id: string; name: string }[];
       projects: ConnectedProject[];
+      /** Left out by servers before 0.3. */
+      permits?: Permit[];
     };
   };
   /** Says who runs this server. Changes nothing when somebody does already. */
@@ -224,8 +287,22 @@ export interface OperatorApi {
   /** Makes a new secret. The one before stops working at once. */
   secret: { input: { id: string }; output: { secret: string } };
   disconnect: { input: { id: string }; output: Record<string, never> };
+  /** Lets somebody use a product through Kit. Replaces what they had, and no scopes ends it. */
+  permit: { input: Permit; output: Record<string, never> };
+  /** What agents did in an organization, oldest first. Send `next` back as `after` for more. */
+  actions: {
+    input: { organization: string; after?: string | undefined };
+    output: { actions: RecordedAction[]; next: string | null };
+  };
 }
 export type OperatorOperation = keyof OperatorApi;
+
+/** With the names as they were then. */
+export interface RecordedAction extends Omit<ActionRecord, "organization" | "product"> {
+  agent: string;
+  personName: string | null;
+  product: string;
+}
 
 export const ERROR_CODES = {
   invalid: 400,

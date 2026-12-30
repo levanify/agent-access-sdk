@@ -3,9 +3,12 @@ import {
   AccessError,
   type OperatorApi,
   type OperatorOperation,
+  PROJECT_KINDS,
+  type Principal,
   SCOPES,
 } from "@agent-access/client";
 import { z } from "zod";
+import { actionsAfter } from "./directory/actions.ts";
 import { inviteMember } from "./directory/invitations.ts";
 import { createOrganization, everyOrganization } from "./directory/organizations.ts";
 import {
@@ -16,6 +19,7 @@ import {
   tooMany,
   usedUp,
 } from "./directory/people.ts";
+import { everyPermit, permit } from "./directory/products.ts";
 import {
   connectProject,
   disconnectProject,
@@ -37,7 +41,11 @@ const Project = z.object({
   callback: Address,
   resource: Address.nullable(),
   scopes: z.array(z.enum(SCOPES)),
+  kind: z.enum(PROJECT_KINDS).optional(),
+  handle: z.string().max(20).optional(),
 });
+const isPermitted = (text: string): text is Principal =>
+  /^(organization:\w+|group:\w+|member:\w+:\w+)$/.test(text);
 
 const operation = <Name extends OperatorOperation>(
   _name: Name,
@@ -61,16 +69,18 @@ const OPERATIONS: Record<
   { run: (ctx: Context, body: unknown) => Promise<unknown> }
 > = {
   server: operation("server", z.object({}), async (ctx) => {
-    const [person, organizations, projects] = await Promise.all([
+    const [person, organizations, projects, permits] = await Promise.all([
       operatorOf(ctx),
       everyOrganization(ctx),
       projectsInFull(ctx),
+      everyPermit(ctx),
     ]);
     return {
       url: ctx.config.appOrigin,
       operator: person && { name: person.name, email: person.email },
       organizations: organizations.map(({ id, name }) => ({ id, name })),
       projects,
+      permits,
     };
   }),
   begin: operation(
@@ -111,6 +121,26 @@ const OPERATIONS: Record<
     await disconnectProject(ctx, await operator(ctx), id);
     return {};
   }),
+  permit: operation(
+    "permit",
+    z.object({
+      project: Id,
+      principal: z
+        .string()
+        .max(300)
+        .refine(isPermitted, "Name an organization, a group or a member."),
+      scopes: z.array(z.enum(SCOPES)),
+    }),
+    async (ctx, wanted) => {
+      await permit(ctx, await operator(ctx), wanted);
+      return {};
+    },
+  ),
+  actions: operation(
+    "actions",
+    z.object({ organization: Id, after: z.string().max(200).optional() }),
+    actionsAfter,
+  ),
 };
 
 export async function operatorApi(ctx: Context, request: Request): Promise<Response> {

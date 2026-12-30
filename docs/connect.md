@@ -311,10 +311,23 @@ Expected failures are an `AccessError` with a `code`, a `status` for HTTP and a 
 `upstream` means that Agent Access cannot be reached. Who people are is then remembered for up to ten
 minutes, and everything else fails.
 
-### Organization-scoped products
+## Agent Kit
 
-For an Agent Kit connection the sign-in page groups eligible services by organization. Choosing another organization replaces this application's previous connection. Future work products and personal products need separate choices. After a role change the next request is checked against current policy.
+A product that is connected here also works in Agent Kit, once the operator permits it for an organization
+([how](self-hosting.md#agent-kit)). The token that comes from there is checked by the same `people.agent(request)`.
+`agent.kit.personal` says that the person allowed what is only theirs.
 
-The CLI now includes Kanban (4610), CRM (4620, managed path `/kit/mcp`) and Video (4800). Register the gateway separately on 4600. The client accepts an optional zero-based `offset` for `members`. When `more` is true advance by the number of people returned. Older servers can ignore this input, so stop if the page repeats. Verify current membership again before assignment.
+Report each tool call that the product ran, however it ended. The admins of the organization see it:
 
-Set `AGENT_ACCESS_AUDIT=1` on the Node server for one JSON access result per authenticated project request. It includes project ID, operation, status, elapsed milliseconds and an optional validated correlation UUID from the gateway. It excludes the credentials, arguments and response. Retain organization activity separately for changes to grants.
+```ts
+people.record(agent, { action: "edit_board", outcome: "ok", item: board.id, trace: traceOf(request), ms });
+```
+
+It returns at once, sends in the background, tries again when Agent Access is away, and never fails the call. Never put
+a title or anything else that somebody wrote in it: `item` is an id. Before a server stops, wait for `people.recorded()`.
+
+`members` takes an `offset` that starts at 0. While `more` is true, go on by the number of people returned. An older
+server ignores it, so stop when a page repeats.
+
+`AGENT_ACCESS_AUDIT=1` on the Node server writes one line of JSON for each request of a project: the project, operation,
+status, time and trace. It has no credentials, input or answer.

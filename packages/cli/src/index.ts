@@ -1,6 +1,7 @@
 export {
   type Ensured,
   ensureOrganization,
+  ensurePermits,
   ensureProject,
   projectAt,
   SecretMissing,
