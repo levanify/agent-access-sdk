@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!**/dist", "!**/*.md", "!**/scripts/standard.mjs"]
+    "includes": ["**", "!**/dist", "!**/*.md", "!**/scripts/standard.mjs", "!**/scripts/bench.mjs"]
   },
   "formatter": {
     "indentStyle": "space",
