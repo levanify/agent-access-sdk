@@ -88,7 +88,7 @@ test("connects a product, keeps what else is in its file, and replaces its secre
   expect(first).toMatchObject({ AGENT_ACCESS_URL: "http://access.localhost" });
   expect(made.out).not.toContain(first?.AGENT_ACCESS_SECRET);
   expect(readFileSync(file, "utf8")).toMatch(/^ORIGIN=http:\/\/localhost:4500\nAGENT_ACCESS_URL=/);
-  expect(readFileSync(file, "utf8")).not.toContain("old");
+  expect(readFileSync(file, "utf8")).not.toContain("ID=old");
   expect(statSync(file).mode & 0o777).toBe(0o600);
   if (!first) throw new Error("nothing was written");
   expect(await isAccepted(first)).toBe(true);

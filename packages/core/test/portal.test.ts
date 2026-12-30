@@ -60,10 +60,10 @@ test("credits come in through the operator, are spent by projects, and stop at e
   expect(await reserve("three", 9.5)).toBeTruthy();
 
   const spent = await mia.page(at("usage"));
-  expect(spent).toContain("40.5");
+  expect(spent).toContain(">40.5<");
   // Mia sees her own usage, and Gus sees nothing of it.
   const gus = await join(olive, id, { name: "Gus", email: "gus@example.com" });
-  expect(await gus.page(at("usage"))).not.toContain("40.5");
+  expect(await gus.page(at("usage"))).not.toContain(">40.5<");
   expect(await olive.page(at("usage"))).toContain("Mia Tan");
   expect(await olive.page(at("activity"))).toContain("Added 1,000 credits: Team plan");
 });

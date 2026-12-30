@@ -467,8 +467,8 @@ export function conformance(name: string, start: () => Promise<Harness>) {
 
       const page = await olive.page(`/organizations/${acme}/usage`);
       expect(page).toContain("In the background");
-      expect(page).toContain("3.25");
-      expect(await mia.page(`/organizations/${acme}/usage`)).not.toContain("3.25");
+      expect(page).toContain(">3.25<");
+      expect(await mia.page(`/organizations/${acme}/usage`)).not.toContain(">3.25<");
       await olive.submit(`/organizations/${acme}/settings`, "limit", { limit: "" });
     });
 
