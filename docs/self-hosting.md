@@ -185,3 +185,30 @@ sqlite3 agent-access.db ".backup backup.db"
 Copying the file alone can miss the last changes. With Postgres use `pg_dump`, or the backups of your
 provider. Keep `MASTER_KEY` somewhere else. An update changes the database when it starts.
 Several servers can share one Postgres database and start at the same time.
+
+### From 0.2 to 0.3
+
+The setting `KIT_POLICY` is gone. The database now holds which project is Kit, which are personal, and who may use what
+through Kit. People, organizations, products, keys and connected agents stay as they are. Agents that go through Kit
+get nothing there from the moment you update until step 5, and then go on without connecting again.
+
+1. Make a backup.
+2. Keep a copy of `KIT_POLICY` and remove it. The server does not start while it is set.
+3. Update this server and Agent Kit together. Kit 0.2 cannot work with this server. Products may stay on 0.2.
+4. Run `agent-access list`. Agent Kit must be "the gateway", and every project under `personal` in your copy must say
+   "personal". The update knows them by what people chose. Where nobody had chosen anything, say it now:
+
+   ```bash
+   agent-access update "Agent Kit" --kind gateway
+   agent-access update memory --kind personal
+   ```
+
+   Do this before the next step. Otherwise what is personal is open to every agent that was allowed all work products.
+5. Repeat each of `grants` in your copy, with an id or name for the product, and the `principals` one by one:
+
+   ```bash
+   agent-access permit tables --to "Acme" --scopes read,write
+   agent-access permit tables --to group:grp_… --scopes read
+   ```
+
+Products report what agents did from version 0.3 on. Until then, only what Kit asked for is in *Agent actions*.

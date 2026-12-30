@@ -17,8 +17,8 @@ export function readConfig(env: Env, options: { production: boolean }): Config {
   // Left in place it would look as if it still decided something.
   if (env.KIT_POLICY)
     throw new ConfigError(
-      "KIT_POLICY is not read any more. Remove it, and say who may use which product on the page " +
-        "Products of an organization, or with: agent-access permit",
+      "KIT_POLICY is not read any more. Keep a copy, remove it, and say who may use which product " +
+        'with: agent-access permit. "From 0.2 to 0.3" in docs/self-hosting.md has every step.',
     );
   const app = parseOrigin(
     need(env, "APP_ORIGIN", "this server's address: https://access.example.com"),

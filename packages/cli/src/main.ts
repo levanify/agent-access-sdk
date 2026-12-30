@@ -308,7 +308,10 @@ const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
     if (!projects.length) console.log(`Nothing is connected to ${url} yet.`);
     for (const { id, name, url: address, resource, scopes, handle, kind } of projects) {
       const agents = `agents: ${scopes.join(", ")} at ${resource}`;
-      const inKit = kind === "gateway" ? "the gateway" : `in Agent Kit: ${handle}`;
+      const inKit =
+        kind === "gateway"
+          ? "the gateway"
+          : `in Agent Kit: ${handle ?? "not permitted yet"}${kind === "personal" ? ", personal" : ""}`;
       console.log(
         `${name}\n  ${address}\n  ${resource ? `${agents}\n  ${inKit}` : "not for agents"}\n  ${id}`,
       );

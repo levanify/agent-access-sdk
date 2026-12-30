@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { type RunningServer, startServer } from "@agent-access/node/server";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -153,6 +154,12 @@ test("lets an organization use a product through Kit, and ends it", async () => 
   expect(await permits()).toEqual([{ project: memory?.id, principal, scopes: ["read", "write"] }]);
   await ensurePermits(operator, id, []);
   expect(await permits()).toEqual([]);
+  expect((await run(["list"])).out).toContain("in Agent Kit: memory, personal");
+  // As after an upgrade from 0.2, which had no handles.
+  const db = new DatabaseSync(join(folder, "agent-access.db"));
+  db.exec("UPDATE projects SET handle = NULL");
+  db.close();
+  expect((await run(["list"])).out).toContain("in Agent Kit: not permitted yet, personal");
 });
 
 test("explains what it cannot do", async () => {
