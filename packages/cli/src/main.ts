@@ -13,6 +13,7 @@ import {
   type Scope,
 } from "@agent-access/client";
 import * as ask from "@clack/prompts";
+import { type Command, usage } from "./commands.ts";
 import { projectAt } from "./ensure.ts";
 import { connectOperator, type Operator, readServer } from "./operator.ts";
 import { KIT_GATEWAY, PRODUCTS, type ProductDefaults } from "./products.ts";
@@ -20,12 +21,7 @@ import { type Settings, settingsText, writeSettings } from "./settings.ts";
 
 const HELP = `Connects products to Agent Access.
 
-  agent-access connect [product]     connect a product of Agent Kit, or an app of your own
-  agent-access list                  what is connected
-  agent-access update <project>      change its name, addresses, handle, or what agents may do
-  agent-access permit <project>      let an organization use it through Agent Kit: --to and --scopes
-  agent-access new-secret <project>  when its secret was lost or seen. The old one stops at once
-  agent-access disconnect <project>  nobody can sign in to it any more. Its own data stays
+${usage()}
 
 Products: kit, ${Object.keys(PRODUCTS).join(", ")}.
 A project is named by its product, its name or its id.
@@ -288,7 +284,7 @@ async function sure(question: string): Promise<boolean> {
   return given(ask.confirm({ message: question, initialValue: false }));
 }
 
-const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
+const RUN: Record<Command, (named: string | undefined) => Promise<void>> = {
   async connect(named) {
     const wanted = await whatToConnect(named);
     const operator = await open();
@@ -392,9 +388,10 @@ const COMMANDS: Record<string, (named: string | undefined) => Promise<void>> = {
   },
 };
 
+const isCommand = (text: string): text is Command => Object.hasOwn(RUN, text);
 const [command, named, ...rest] = positionals;
 if (values.help || command === undefined) console.log(HELP);
-else if (!Object.hasOwn(COMMANDS, command) || rest.length) {
+else if (!isCommand(command) || rest.length) {
   console.error(
     rest.length ? `"${rest[0]}" is too much. Put a name of several words in quotes.\n` : "",
   );
@@ -402,7 +399,7 @@ else if (!Object.hasOwn(COMMANDS, command) || rest.length) {
   process.exitCode = 2;
 } else
   try {
-    await COMMANDS[command]?.(named);
+    await RUN[command](named);
   } catch (error) {
     if (!(error instanceof Stop || error instanceof AccessError)) throw error;
     console.error(error.message);
