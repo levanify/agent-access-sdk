@@ -50,9 +50,12 @@ describe("what agents did", () => {
     ...{ organization: acme, person: miaId, connection: "con_1", action: "edit_board" },
     ...{ outcome: "ok", item: "board_1", ms: 12, ...more },
   });
-  const listed = async () =>
-    ((await world.operate("actions", { organization: acme })) as { actions: RecordedAction[] })
-      .actions;
+  const listed = async () => {
+    // They are given out once nothing older can come any more.
+    world.ports.clock = new Date(world.ports.clock.getTime() + 60_000);
+    const answer = await world.operate("actions", { organization: acme });
+    return (answer as { actions: RecordedAction[] }).actions;
+  };
 
   test("one record that is refused does not take the others with it", async () => {
     const good = [action(), action()];

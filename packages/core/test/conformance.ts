@@ -195,9 +195,11 @@ export function conformance(name: string, start: () => Promise<Harness>) {
               },
             ],
           });
-        const list = async (organization = team) =>
-          ((await world.operate("actions", { organization })) as { actions: RecordedAction[] })
-            .actions;
+        const list = async (organization = team) => {
+          world.ports.clock = new Date(world.ports.clock.getTime() + 60_000);
+          const answer = await world.operate("actions", { organization });
+          return (answer as { actions: RecordedAction[] }).actions;
+        };
         const trace = crypto.randomUUID();
         const lost = crypto.randomUUID();
         const id = crypto.randomUUID();
@@ -221,6 +223,62 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         const page = await olive.page(`/organizations/${team}/actions?show=trouble`);
         expect(page).toContain("Not confirmed");
         expect(page).not.toContain("Done");
+      });
+
+      test("a program that follows the list gets each call once, and hears what replaces one", async () => {
+        const team = await organization(olive, "Followed");
+        const start = world.ports.clock.getTime();
+        const at = (seconds: number) => {
+          world.ports.clock = new Date(start + seconds * 1000);
+        };
+        const report = async (from: Project, count = 1, more: Partial<ActionRecord> = {}) => {
+          const actions = Array.from({ length: count }, () => ({
+            ...{ id: crypto.randomUUID(), at: new Date().toISOString(), trace: null },
+            ...{ organization: team, person: "usr_1", connection: "con_1", action: "edit_board" },
+            ...{ outcome: "ok" as const, item: null, ms: 1, ...more },
+          }));
+          await world.call(from, "record", { actions });
+          return actions.map(({ id }) => id).sort();
+        };
+        let after = "";
+        const follow = async () => {
+          const input = { organization: team, after };
+          const { actions, next } = (await world.operate("actions", input)) as {
+            actions: RecordedAction[];
+            next: string;
+          };
+          after = next;
+          return actions;
+        };
+        expect(await follow()).toEqual([]);
+
+        const trace = crypto.randomUUID();
+        const [asked] = await report(kit, 1, { trace, product: "boards", outcome: "unconfirmed" });
+        at(60);
+        expect(await follow()).toMatchObject([{ id: asked, outcome: "unconfirmed" }]);
+        expect((await follow())[0]).toBeUndefined();
+        const [done] = await report(boards, 1, { trace });
+        at(120);
+        expect(await follow()).toMatchObject([{ id: done, trace, outcome: "ok", replaces: asked }]);
+
+        // Two servers: what the slower one began first is stored after what the other one stored.
+        at(140);
+        const second = await report(boards);
+        at(145);
+        await follow();
+        at(139);
+        const first = await report(boards);
+        at(200);
+        expect((await follow()).map(({ id }) => id)).toEqual([...first, ...second]);
+
+        // More at one moment than fit in an answer.
+        const many = [...(await report(boards, 100)), ...(await report(boards, 50))].sort();
+        at(260);
+        const pages = [await follow(), await follow()];
+        expect(pages.map(({ length }) => length)).toEqual([100, 50]);
+        expect(pages.flat().map(({ id }) => id)).toEqual(many);
+        expect(pages.flat().some((one) => "replaces" in one)).toBe(false);
+        expect(await follow()).toEqual([]);
       });
     });
 

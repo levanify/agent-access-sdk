@@ -289,10 +289,13 @@ export interface OperatorApi {
   disconnect: { input: { id: string }; output: Record<string, never> };
   /** Lets somebody use a product through Kit. Replaces what they had, and no scopes ends it. */
   permit: { input: Permit; output: Record<string, never> };
-  /** What agents did in an organization, oldest first. Send `next` back as `after` for more. */
+  /**
+   * What agents did in an organization, oldest first, half a minute after it was recorded. Send `next`
+   * back as `after`, at once or days later. It is always there. No actions means none until now.
+   */
   actions: {
     input: { organization: string; after?: string | undefined };
-    output: { actions: RecordedAction[]; next: string | null };
+    output: { actions: RecordedAction[]; next: string };
   };
 }
 export type OperatorOperation = keyof OperatorApi;
@@ -302,6 +305,11 @@ export interface RecordedAction extends Omit<ActionRecord, "organization" | "pro
   agent: string;
   personName: string | null;
   product: string;
+  /**
+   * The id of what Kit said about the same call before the product did. Whoever kept that takes this
+   * instead.
+   */
+  replaces?: string;
 }
 
 export const ERROR_CODES = {

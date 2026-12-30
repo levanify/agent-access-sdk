@@ -61,20 +61,28 @@ interface Row {
   outcome: Outcome;
   item: string | null;
   ms: number | null;
+  replaces: string | null;
 }
 const PAGE = 100;
+/** Longer than it takes to store a record, or a follower would pass by one that is still on its way. */
+const SETTLED_MS = 30_000;
 
 /** One for each call: what Kit says about a product counts only until the product said how it ended. */
 const EACH_ONCE = `(a.reported_by = a.project_id OR a.trace IS NULL OR NOT EXISTS (
   SELECT 1 FROM agent_actions b WHERE b.trace = a.trace AND b.project_id = a.project_id
     AND b.organization_id = a.organization_id AND b.reported_by = b.project_id))`;
-const SELECT = `SELECT a.*, u.name AS person, p.name AS product FROM agent_actions a
+const SELECT = `SELECT a.*, u.name AS person, p.name AS product,
+  CASE WHEN a.reported_by = a.project_id THEN (SELECT MIN(k.id) FROM agent_actions k
+    WHERE k.trace = a.trace AND k.project_id = a.project_id
+      AND k.organization_id = a.organization_id AND k.reported_by <> k.project_id) END AS replaces
+  FROM agent_actions a
   LEFT JOIN auth_user u ON u.id = a.person_id LEFT JOIN projects p ON p.id = a.project_id`;
 const toAction = (row: Row): RecordedAction => ({
   ...{ id: row.id, at: row.at, person: row.person_id, personName: row.person },
   ...{ connection: row.connection_id, agent: row.agent ?? "Removed agent" },
   ...{ product: row.product ?? "Removed product", action: row.action, outcome: row.outcome },
   ...{ trace: row.trace, item: row.item, ms: row.ms },
+  ...(row.replaces !== null && { replaces: row.replaces }),
 });
 
 /** Newest first. `trouble` leaves out what went well. */
@@ -95,18 +103,19 @@ export async function latestActions(
 /** Oldest first, for a program that keeps its own copy. */
 export async function actionsAfter(
   { ports }: Context,
-  { organization, after }: { organization: string; after?: string | undefined },
-): Promise<{ actions: RecordedAction[]; next: string | null }> {
-  const [recorded = "", id = ""] = after?.split("|") ?? [];
+  { organization, after = "" }: { organization: string; after?: string | undefined },
+): Promise<{ actions: RecordedAction[]; next: string }> {
+  const [recorded = "", id = ""] = after.split("|");
+  const settled = new Date(ports.now().getTime() - SETTLED_MS).toISOString();
   const rows = await all<Row>(ports.db, {
     sql: `${SELECT} WHERE a.organization_id = ? AND ${EACH_ONCE}
-          AND (a.recorded_at > ? OR (a.recorded_at = ? AND a.id > ?))
+          AND (a.recorded_at > ? OR (a.recorded_at = ? AND a.id > ?)) AND a.recorded_at <= ?
           ORDER BY a.recorded_at, a.id LIMIT ${PAGE}`,
-    params: [organization, recorded, recorded, id],
+    params: [organization, recorded, recorded, id, settled],
   });
   const last = rows.at(-1);
   return {
     actions: rows.map(toAction),
-    next: last && rows.length === PAGE ? `${last.recorded_at}|${last.id}` : null,
+    next: last ? `${last.recorded_at}|${last.id}` : after,
   };
 }

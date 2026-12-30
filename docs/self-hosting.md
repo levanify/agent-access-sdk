@@ -92,8 +92,12 @@ Kit has no keys: scripts use a key for each product.
 
 The page *Agent actions* of an organization lists each call of an agent: who, with which app, in which product, which
 tool, and how it ended. It never has what was in the call. Products report what they did, and Kit what it asked for, so
-a call whose answer was lost shows as not confirmed. The list keeps 90 days. A program can fetch it with
-`POST /v1/operator/actions` and the owner key.
+a call whose answer was lost shows as not confirmed. The list keeps 90 days.
+
+A program can keep its own copy with `POST /v1/operator/actions` and the owner key. Send
+`{ "organization": "org_…" }`, and from then on also `after` with the `next` of the last answer, which is always there.
+Each call comes once, oldest first, half a minute after it was recorded. An empty list means that there is nothing new
+yet. When a product reports later than Kit did, its action has `replaces`: the `id` of the one that it stands for.
 
 ## Google
 

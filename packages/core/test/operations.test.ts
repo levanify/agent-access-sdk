@@ -288,8 +288,8 @@ const OPERATOR_API: {
   },
   actions: {
     input: (c) => ({ organization: c.acme }),
-    answer: () => ({ actions: [], next: null }),
-    unknown: [{ organization: "org_x" }, { actions: [], next: null }],
+    answer: () => ({ actions: [], next: "" }),
+    unknown: [{ organization: "org_x" }, { actions: [], next: "" }],
     early: true,
   },
 };
