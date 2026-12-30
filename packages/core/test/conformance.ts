@@ -225,6 +225,26 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         expect(page).not.toContain("Done");
       });
 
+      test("nothing readable is left of a product that becomes personal while it reports", async () => {
+        const team = await organization(olive, "Private");
+        const diary = await world.project("Diary");
+        const report = (at: number) =>
+          world.call(diary, "record", {
+            actions: Array.from({ length: 5 }, () => ({
+              ...{ id: crypto.randomUUID(), at: new Date().toISOString(), trace: null },
+              ...{ organization: team, person: "usr_1", connection: "con_1", ms: 1 },
+              ...{ action: "forget_doctor", outcome: "ok" as const, item: `note_${at}` },
+            })),
+          });
+        const { id, origin: url, callback, resource } = diary;
+        const change = { id, name: "Diary", url, callback, resource, kind: "personal" };
+        const update = () => world.operate("update", { ...change, scopes: ["read", "write"] });
+        await Promise.all([0, 1, 2, 3].map((at) => (at === 1 ? update() : report(at))));
+        const page = await olive.page(`/organizations/${team}/actions`);
+        expect(page).toContain("Diary");
+        expect(page).not.toMatch(/forget_doctor|note_/);
+      });
+
       test("a program that follows the list gets each call once, and hears what replaces one", async () => {
         const team = await organization(olive, "Followed");
         const start = world.ports.clock.getTime();

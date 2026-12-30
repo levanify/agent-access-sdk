@@ -10,7 +10,7 @@ import type { Context } from "../ports.ts";
 import { type Project, projects } from "./projects.ts";
 
 const KEPT_DAYS = 90;
-/** Stands for whatever somebody did with what is only theirs. */
+/** Stands for whatever somebody did with what is only theirs. Also in `updateProject`. */
 const PRIVATE = "private";
 
 /**
@@ -34,14 +34,18 @@ export async function recordActions(
     ...actions.map((one) => {
       const about = products.find(({ handle }) => handle && handle === one.product) ?? from;
       // One that is not known any more may have been personal.
-      const personal = about.kind === "personal" || (one.product !== undefined && about === from);
+      const unknown = one.product !== undefined && about === from;
+      const [action, item] = unknown ? [PRIVATE, null] : [one.action, one.item];
+      // The database says what is personal, because a product can become so at this moment.
       return sql`INSERT INTO agent_actions (reported_by, id, organization_id, project_id, person_id,
                    connection_id, agent, trace, action, outcome, item, ms, at, recorded_at)
-                 SELECT ${from.id}, ${one.id}, id, ${about.id}, ${one.person}, ${one.connection},
+                 SELECT ${from.id}, ${one.id}, o.id, ${about.id}, ${one.person}, ${one.connection},
                    (SELECT name FROM connections WHERE id = ${one.connection}), ${one.trace},
-                   ${personal ? PRIVATE : one.action}, ${one.outcome}, ${personal ? null : one.item},
-                   ${one.ms}, ${one.at}, ${at.toISOString()}
-                 FROM organizations WHERE id = ${one.organization}
+                   CASE WHEN p.id IS NULL THEN ${action} ELSE ${PRIVATE} END, ${one.outcome},
+                   CASE WHEN p.id IS NULL THEN ${item} END, ${one.ms}, ${one.at}, ${at.toISOString()}
+                 FROM organizations o
+                 LEFT JOIN projects p ON p.id = ${about.id} AND p.kind = 'personal'
+                 WHERE o.id = ${one.organization}
                  ON CONFLICT (reported_by, id) DO NOTHING`;
     }),
   ]);

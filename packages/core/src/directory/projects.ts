@@ -253,6 +253,10 @@ export async function updateProject(
     sql`UPDATE auth_oauth_client SET name = ${name}, redirect_uris = ${JSON.stringify([callback])},
           updated_at = ${real} WHERE client_id = ${id}`,
     ...address,
+    // Its admins could read what agents did in it until now.
+    ...(kind === "personal"
+      ? [sql`UPDATE agent_actions SET action = 'private', item = NULL WHERE project_id = ${id}`]
+      : []),
   ]);
 }
 

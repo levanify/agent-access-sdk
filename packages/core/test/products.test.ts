@@ -111,6 +111,44 @@ describe("what agents did", () => {
     await world.call(kit, "record", { actions: [one] });
     expect(await listed()).toMatchObject([{ action: "private", item: null, outcome: "ok" }]);
   });
+
+  describe("in a product that becomes personal", () => {
+    let memory: Project;
+    const becomesPersonal = () => {
+      const { id, origin: url, callback, resource } = memory;
+      const scopes = ["read", "write"];
+      const input = { id, name: "Memory", url, callback, resource, scopes, kind: "personal" };
+      return world.operate("update", input);
+    };
+    const forget = (more: Partial<ActionRecord> = {}) =>
+      action({ action: "forget_doctor", item: "note_9", ...more });
+    beforeEach(async () => {
+      memory = await world.project("Memory");
+    });
+
+    test("nobody can read any more what they did before, whoever reported it", async () => {
+      await world.call(memory, "record", { actions: [forget()] });
+      await world.call(kit, "record", { actions: [forget({ product: "memory" })] });
+      await world.call(boards, "record", { actions: [action()] });
+      expect(JSON.stringify(await listed())).toContain("forget_doctor");
+      await becomesPersonal();
+      const now = await listed();
+      expect(now.map(({ product, action, item }) => [product, action, item]).sort()).toEqual([
+        ["Boards", "edit_board", "board_1"],
+        ["Memory", "private", null],
+        ["Memory", "private", null],
+      ]);
+      const kept = JSON.stringify(await stored(world.ports.db));
+      expect([kept.includes("forget_doctor"), kept.includes("note_9")]).toEqual([false, false]);
+    });
+
+    test("what is reported at that moment is private too", async () => {
+      interrupt.before("INSERT INTO agent_actions", becomesPersonal);
+      await world.call(memory, "record", { actions: [forget()] });
+      expect(interrupt.happened()).toBe(true);
+      expect(await listed()).toMatchObject([{ product: "Memory", action: "private", item: null }]);
+    });
+  });
 });
 
 describe("a permit", () => {
