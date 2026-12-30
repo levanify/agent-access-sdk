@@ -155,7 +155,8 @@ return answerSharing(people, request, who, {
 organization or is allowed from outside, and that an owner remains who is still in the organization. Somebody from outside the
 organization changes nothing and does not see who else has access, whatever `roles` says. Two owners can
 remove each other at the same moment. That is why `put` and `remove` get `check`: call it with the shares as they are
-now, in the same transaction as the change. A store that does not call it still works, but can lose its last two owners so.
+now, in the same transaction as the change. A store that does not call it still works, but can lose its last two owners so, and somebody who
+is removed at that moment can still share.
 
 Somebody from outside gets an email if Agent Access has a mail server. The dialog shows the link either
 way, and says whether it still has to be sent.

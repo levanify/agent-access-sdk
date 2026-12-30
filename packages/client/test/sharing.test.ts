@@ -54,16 +54,38 @@ const careful: typeof simple = {
   },
 };
 
-async function change(by: Name, whom: Name, role: Role | null, store = simple) {
+async function change(
+  by: Name,
+  whom: Name,
+  role: Role | null,
+  store = simple,
+  /** What somebody else does while the body comes in, or once the shares were read. */
+  meanwhile: { body?: () => void; shares?: () => void } = {},
+) {
   const item = { name: "Plan", url: `${ORIGIN}/b/1`, organization: acme, roles, ...store };
-  const request = new Request(`${ORIGIN}/b/1/sharing`, {
+  const init = {
     method: role ? "POST" : "DELETE",
     headers: { origin: ORIGIN, "content-type": "application/json" },
-    body: JSON.stringify({ principal: principal(whom), role }),
-  });
+    duplex: "half",
+    body: new ReadableStream({
+      async start(body) {
+        await later();
+        meanwhile.body?.();
+        body.enqueue(
+          new TextEncoder().encode(JSON.stringify({ principal: principal(whom), role })),
+        );
+        body.close();
+      },
+    }),
+  };
+  const request = new Request(`${ORIGIN}/b/1/sharing`, init);
   const who = (await people.identity(id[by])) as Identity;
   const list = async () => shares;
-  return (await answerSharing(people, request, who, { ...item, list })).status;
+  const put: SharedItem["put"] = (share, check) => {
+    meanwhile.shares?.();
+    return store.put(share, check);
+  };
+  return (await answerSharing(people, request, who, { ...item, list, put })).status;
 }
 
 test.each([null, "editor"] as const)(
@@ -82,14 +104,14 @@ test.each([null, "editor"] as const)(
 );
 
 test.each([
-  ["each other", "Ann", "Lee"],
-  ["themselves", "Lee", "Ann"],
+  ["each other", "Ann", "Lee", 403],
+  ["themselves", "Lee", "Ann", 409],
 ] as const)(
   "two owners who remove %s at once leave one, when the store checks",
-  async (_, a, b) => {
+  async (_, a, b, no) => {
     owned("Lee", "Ann");
     const answers = [change("Lee", a, null, careful), change("Ann", b, null, careful)];
-    expect((await Promise.all(answers)).sort()).toEqual([200, 409]);
+    expect((await Promise.all(answers)).sort()).toEqual([200, no]);
     expect(owners()).toHaveLength(1);
   },
 );
@@ -102,4 +124,27 @@ test("two owners who take a lower role at once leave one, when the store checks"
   ];
   expect((await Promise.all(answers)).sort()).toEqual([200, 409]);
   expect(owners()).toHaveLength(1);
+});
+
+test.each([
+  ["they are no owner any more", null],
+  ["they have a lower role by then", "editor"],
+] as const)("nobody makes another person owner when %s", async (_, now) => {
+  const demoted = () => {
+    owned("Ann");
+    if (now) shares.push({ principal: principal("Lee"), role: now });
+  };
+  // In the step that changes it, for a store that checks.
+  owned("Lee", "Ann");
+  expect(await change("Lee", "Kim", "owner", careful, { shares: demoted })).toBe(403);
+  expect(owners()).toEqual([principal("Ann")]);
+  // While the request is still coming in, for every store.
+  owned("Lee", "Ann");
+  expect(await change("Lee", "Kim", "owner", simple, { body: demoted })).toBe(403);
+  expect(owners()).toEqual([principal("Ann")]);
+});
+
+test("whoever may share without being on the list still can", async () => {
+  owned("Ann");
+  expect(await change("Lee", "Kim", "viewer", careful)).toBe(200);
 });

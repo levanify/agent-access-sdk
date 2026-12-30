@@ -2,7 +2,7 @@
  * The server side of `<agent-share>`. The project says who asks and for which item, and stores the
  * result. This checks everything in between.
  */
-import type { Directory, Share } from "./access.ts";
+import { type Directory, roleFrom, type Share } from "./access.ts";
 import {
   AccessError,
   type Identity,
@@ -15,8 +15,8 @@ import {
 } from "./contracts.ts";
 
 /**
- * Whether the change may still be made to these shares. Throws an `AccessError` when it may not, such as
- * when it would take away the last owner.
+ * Whether the change may still be made to these shares. Throws an `AccessError` when it may not: it would
+ * take away the last owner, or whoever makes it lost their own role meanwhile.
  */
 export type Check = (shares: readonly Share[]) => void;
 
@@ -38,7 +38,8 @@ export interface SharedItem {
   list(): Promise<Share[]>;
   /**
    * Adds the principal, or changes its role. Call `check` with the shares as they are now, in the same
-   * step as the change. Without it, two owners who remove each other at once leave nobody.
+   * step as the change. Without it, two owners who remove each other at once leave nobody, and somebody
+   * who is removed at that moment can still share.
    */
   put(share: Share, check: Check): Promise<void>;
   remove(principal: Principal, check: Check): Promise<void>;
@@ -102,6 +103,12 @@ async function run(
     throw new AccessError("forbidden", "You cannot change who has access. Ask an owner.");
   if (!belongs(by, item))
     throw new AccessError("forbidden", "Only members of its organization can share this.");
+  // `item.roles` is from now. What follows takes a while, and the request decides how long.
+  const rankOf = (shares: readonly Share[]) => {
+    const own = roleFrom(shares, by, { sharePublicly: false });
+    return own ? ROLES.indexOf(own) : -1;
+  };
+  const rank = rankOf(await item.list());
   const input = await readChange(request, item);
   const { role } = input;
   if (request.method === "POST" && !(role && item.roles.includes(role)))
@@ -119,6 +126,8 @@ async function run(
   const now = before.find((share) => share.principal === principal);
   const gone = now?.role === "owner" && role !== "owner" ? await whoLeft(directory, before) : [];
   const check: Check = (shares) => {
+    if (rankOf(shares) < rank)
+      throw new AccessError("forbidden", "Your own access has just changed. Open the page again.");
     const current = shares.find((share) => share.principal === principal);
     // Somebody who may not give a role may not take it away either.
     if (current && !item.roles.includes(current.role))
