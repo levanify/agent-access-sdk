@@ -1,4 +1,4 @@
-import { AccessError, type OrganizationRole } from "@agent-access/client";
+import type { OrganizationRole } from "@agent-access/client";
 import type { Child } from "hono/jsx";
 import { redirect } from "../auth/request.ts";
 import type { Organization } from "../directory/organizations.ts";
@@ -14,18 +14,18 @@ export interface Visit {
   problem?: { text: string; status: number } | undefined;
 }
 
-export const unknownAction = () => new AccessError("invalid", "This page has changed. Reload it.");
-
 export const insideOf = ({
   id,
   name,
   role,
 }: Organization & { role: OrganizationRole }): Inside => ({ id, name, admin: role === "admin" });
 
+/** Answers with a redirect, or directly when it shows a link or key this once. */
+export type Action = (visit: Visit, form: URLSearchParams) => Promise<Response>;
 export interface PortalPage {
   view(visit: Visit): Promise<Response>;
-  /** Answers with a redirect, or directly when it shows a link or key this once. */
-  act?(visit: Visit, action: string, form: URLSearchParams): Promise<Response>;
+  /** By what the button sends as `do`. */
+  actions?: Record<string, Action>;
 }
 
 /** Messages after a redirect. The address carries only the key, so nobody can put words here. */

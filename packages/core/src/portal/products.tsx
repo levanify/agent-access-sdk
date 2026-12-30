@@ -1,10 +1,10 @@
 /** Which products an organization may use through Kit. Its admins see it, and the operator decides. */
-import { AccessError, type Principal, SCOPES } from "@agent-access/client";
+import { AccessError, type Principal, SCOPES, type Scope } from "@agent-access/client";
 import { administer, groups } from "../directory/organizations.ts";
 import { permit, permitsOf } from "../directory/products.ts";
 import { projects } from "../directory/projects.ts";
 import { Permission } from "./layout.tsx";
-import { Act, done, insideOf, type PortalPage, show, Table, unknownAction } from "./shared.tsx";
+import { Act, done, insideOf, type PortalPage, show, Table, type Visit } from "./shared.tsx";
 
 export function productsPage(id: string): PortalPage {
   return {
@@ -101,22 +101,34 @@ export function productsPage(id: string): PortalPage {
         ),
       });
     },
-    async act(visit, action, form) {
-      if (action !== "permit" && action !== "end") throw unknownAction();
-      const principal = (form.get("principal") ?? "") as Principal;
-      // The form is on the page of one organization, and changes nothing in another.
-      const isOurs =
-        principal === `organization:${id}` ||
-        principal.startsWith(`member:${id}:`) ||
-        (await groups(visit.ctx, id)).some((group) => principal === `group:${group.id}`);
-      if (!isOurs) throw new AccessError("invalid", "Choose somebody in this organization.");
-      await permit(visit.ctx, visit.person, {
-        project: form.get("project") ?? "",
-        principal,
-        scopes:
-          action === "end" ? [] : SCOPES.filter((scope) => form.getAll("scope").includes(scope)),
-      });
-      return done(visit, action === "end" ? "removed" : "saved");
+    actions: {
+      async permit(visit, form) {
+        const scopes = SCOPES.filter((scope) => form.getAll("scope").includes(scope));
+        if (!scopes.length)
+          throw new AccessError("invalid", "Leave at least one thing checked that agents may do.");
+        await permitHere(visit, id, form, scopes);
+        return done(visit, "saved");
+      },
+      async end(visit, form) {
+        await permitHere(visit, id, form, []);
+        return done(visit, "removed");
+      },
     },
   };
+}
+
+/** The form is on the page of one organization, and changes nothing in another. */
+async function permitHere(
+  { ctx, person }: Visit,
+  id: string,
+  form: URLSearchParams,
+  scopes: Scope[],
+) {
+  const principal = (form.get("principal") ?? "") as Principal;
+  const isOurs =
+    principal === `organization:${id}` ||
+    principal.startsWith(`member:${id}:`) ||
+    (await groups(ctx, id)).some((group) => principal === `group:${group.id}`);
+  if (!isOurs) throw new AccessError("invalid", "Choose somebody in this organization.");
+  await permit(ctx, person, { project: form.get("project") ?? "", principal, scopes });
 }

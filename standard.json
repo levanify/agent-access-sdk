@@ -1,7 +1,7 @@
 {
   "maxLines": {
     "packages/core/src/auth/index.ts": 639,
-    "packages/core/src/portal/organization.tsx": 721,
+    "packages/core/src/portal/organization.tsx": 716,
     "packages/core/test/sign-in.test.ts": 652
   }
 }

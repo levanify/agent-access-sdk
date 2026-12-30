@@ -75,7 +75,7 @@ const operation = <Name extends Operation>(
   run: (ctx: Context, project: Project, body: unknown) => run(ctx, project, input.parse(body)),
 });
 
-const OPERATIONS: Record<
+export const OPERATIONS: Record<
   Operation,
   { run: (ctx: Context, project: Project, body: unknown) => Promise<unknown> }
 > = {

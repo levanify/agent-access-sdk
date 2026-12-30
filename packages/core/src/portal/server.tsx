@@ -91,20 +91,23 @@ export const serverOrganizations: PortalPage = {
       ),
     });
   },
-  async act(visit, action, form) {
-    requireOperator(visit);
-    const { ctx, person } = visit;
-    const organization = form.get("organization") ?? "";
-    if (action === "credits") {
-      await addCredits(ctx, person, organization, {
+  actions: {
+    async credits(visit, form) {
+      await addCredits(visit.ctx, visit.person, form.get("organization") ?? "", {
         credits: readAmount(form.get("credits")) ?? 0,
         note: (form.get("note") ?? "").slice(0, 200),
         reference: form.get("reference") ?? newId("manual"),
       });
       return done(visit, "credits-added");
-    }
-    await setUnlimited(ctx, person, organization, action === "unlimited");
-    return done(visit, "saved");
+    },
+    async unlimited(visit, form) {
+      await setUnlimited(visit.ctx, visit.person, form.get("organization") ?? "", true);
+      return done(visit, "saved");
+    },
+    async limited(visit, form) {
+      await setUnlimited(visit.ctx, visit.person, form.get("organization") ?? "", false);
+      return done(visit, "saved");
+    },
   },
 };
 
@@ -157,25 +160,25 @@ export const serverPeople: PortalPage = {
       ),
     });
   },
-  async act(visit, action, form) {
-    requireOperator(visit);
-    const { ctx, person } = visit;
-    const target = form.get("person") ?? "";
-    if (action === "remove") {
-      await removePerson(ctx, person, target);
+  actions: {
+    async remove(visit, form) {
+      await removePerson(visit.ctx, visit.person, form.get("person") ?? "");
       return done(visit, "removed");
-    }
-    const token = await createSignInLink(ctx, person, target);
-    return once(visit, {
-      title: "Sign-in link",
-      place: "server/people",
-      copies: [["Link", `${ctx.config.appOrigin}/signin/link/${token}`]],
-      children: (
-        <p>
-          Send it to them yourself. Whoever opens it can choose a new password, once, for 7 days.
-        </p>
-      ),
-    });
+    },
+    async link(visit, form) {
+      const { ctx, person } = visit;
+      const token = await createSignInLink(ctx, person, form.get("person") ?? "");
+      return once(visit, {
+        title: "Sign-in link",
+        place: "server/people",
+        copies: [["Link", `${ctx.config.appOrigin}/signin/link/${token}`]],
+        children: (
+          <p>
+            Send it to them yourself. Whoever opens it can choose a new password, once, for 7 days.
+          </p>
+        ),
+      });
+    },
   },
 };
 
@@ -234,11 +237,10 @@ export const serverProjects: PortalPage = {
       ),
     });
   },
-  async act(visit, action, form) {
-    requireOperator(visit);
-    const { ctx, person } = visit;
-    if (action !== "disconnect") throw new AccessError("invalid", "This page cannot do that.");
-    await disconnectProject(ctx, person, form.get("project") ?? "");
-    return done(visit, "removed");
+  actions: {
+    async disconnect(visit, form) {
+      await disconnectProject(visit.ctx, visit.person, form.get("project") ?? "");
+      return done(visit, "removed");
+    },
   },
 };

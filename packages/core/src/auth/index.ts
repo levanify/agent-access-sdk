@@ -46,7 +46,7 @@ import { AGENT_SCOPES, agentServer, authSecret, projectServer, providerServer } 
 
 const METHODS = ["GET", "POST"] as const;
 type Handler = (request: Request, url: URL) => Promise<Response>;
-interface Route {
+export interface Route {
   GET?: Handler;
   POST?: Handler;
   /** For programs. Answers errors as JSON, and pages elsewhere may call it. */
@@ -82,6 +82,8 @@ const AGAIN = "Go back to the app and connect again.";
 export interface Auth {
   /** Null when the address is not one of these. */
   handle(request: Request): Promise<Response | null>;
+  /** By path. `*` stands for a token. */
+  routes: Readonly<Record<string, Route>>;
   currentPerson(request: Request): Promise<Account | null>;
 }
 
@@ -542,6 +544,8 @@ export function createAuth(ctx: Context): Auth {
       POST: signIn,
     },
     "/signin/error": { GET: showError },
+    "/signin/link/*": { GET: showLink, POST: answerLink },
+    "/invitations/*": { GET: showInvitation, POST: answerInvitation },
     "/signout": { POST: signOut },
     "/oauth2/authorize": { GET: authorize },
     "/oauth2/consent": { GET: showConsent, POST: answerConsent },
@@ -559,12 +563,7 @@ export function createAuth(ctx: Context): Auth {
   }
   if (passwords && ports.mail)
     routes["/signin/forgot"] = { GET: async () => forgotPage(), POST: askForLink };
-  const routeOf = (path: string): Route | undefined => {
-    if (/^\/signin\/link\/[^/]+$/.test(path)) return { GET: showLink, POST: answerLink };
-    if (/^\/invitations\/[^/]+$/.test(path))
-      return { GET: (request, url) => showInvitation(request, url), POST: answerInvitation };
-    return Object.hasOwn(routes, path) ? routes[path] : undefined;
-  };
+  const routeOf = (path: string) => (Object.hasOwn(routes, path) ? routes[path] : undefined);
 
   async function answer(route: Route, request: Request, url: URL) {
     if (route.program && request.method === "OPTIONS") return new Response(null, { status: 204 });
@@ -591,13 +590,14 @@ export function createAuth(ctx: Context): Auth {
   return {
     async handle(request) {
       const url = new URL(request.url);
-      const route = routeOf(url.pathname);
+      const route = routeOf(url.pathname) ?? routeOf(url.pathname.replace(/[^/]+$/, "*"));
       if (!route) return null;
       const response = await answer(route, request, url);
       if (route.program)
         for (const [name, value] of Object.entries(CORS)) response.headers.set(name, value);
       return response;
     },
+    routes,
     currentPerson,
   };
 }

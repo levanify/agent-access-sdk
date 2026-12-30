@@ -14,6 +14,20 @@ export { migrate } from "./db/schema.ts";
 export { GuardFailed } from "./db/sql.ts";
 export * from "./ports.ts";
 
+/** For programs that are neither projects nor agents. */
+type Place = (ctx: Context, request: Request) => Promise<Response>;
+export const PLACES: Record<string, Place> = {
+  "/healthz": async () => json({ ok: true }),
+  // For whatever sends people here: not while the database is away. Restarting us would not help it.
+  async "/readyz"({ ports }) {
+    const ready = await first(ports.db, sql`SELECT COUNT(*) AS n FROM migrations`).catch(
+      () => null,
+    );
+    return json({ ok: ready !== null }, ready ? 200 : 503);
+  },
+  "/payments/stripe": stripeMessage,
+};
+
 export function createAccess(
   ports: Ports,
   config: Config,
@@ -23,15 +37,7 @@ export function createAccess(
 
   async function route(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (pathname === "/healthz") return json({ ok: true });
-    // For whatever sends people here: not while the database is away. Restarting us would not help it.
-    if (pathname === "/readyz") {
-      const ready = await first(ports.db, sql`SELECT COUNT(*) AS n FROM migrations`).catch(
-        () => null,
-      );
-      return json({ ok: ready !== null }, ready ? 200 : 503);
-    }
-    if (pathname === "/payments/stripe") return stripeMessage(ctx, request);
+    if (Object.hasOwn(PLACES, pathname)) return (PLACES[pathname] as Place)(ctx, request);
     if (pathname.startsWith("/v1/")) return api(ctx, request);
     return (await auth.handle(request)) ?? (await portal(ctx, auth, request));
   }

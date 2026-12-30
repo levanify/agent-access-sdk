@@ -64,7 +64,7 @@ async function operator(ctx: Context): Promise<Account> {
   return person;
 }
 
-const OPERATIONS: Record<
+export const OPERATIONS: Record<
   OperatorOperation,
   { run: (ctx: Context, body: unknown) => Promise<unknown> }
 > = {
