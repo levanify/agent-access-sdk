@@ -119,6 +119,57 @@ test("says what is wrong with what it was sent", async () => {
   expect((await world.fetch("/v1/operator/server")).status).toBe(405);
 });
 
+test("an address for agents that Kit would refuse is refused here, and one from before stays", async () => {
+  const { world, project } = await connected();
+  const other = { ...boards, name: "Other" };
+  for (const resource of [
+    ...["https://o.example.com/mcp?team=acme", "https://o.example.com/mcp#a"],
+    ...["https://u:p@o.example.com/mcp", "https://u@o.example.com/mcp"],
+    ...["http://tables.localhost:3000/mcp", "http://o.example.com/mcp", "ftp://localhost/mcp"],
+  ])
+    await expect(call(world, "connect", { ...other, resource }), resource).rejects.toThrow(
+      "Its MCP address must be written like https://tables.example.com/mcp",
+    );
+  for (const [at, host] of ["localhost:1", "127.0.0.1:1", "[::1]:1"].entries())
+    await call(world, "connect", { ...other, name: `L${at}`, resource: `http://${host}/mcp` });
+
+  const old = "http://boards.localhost:3000/mcp?team=acme";
+  await world.ports.db.batch([
+    { sql: "UPDATE projects SET resource = ? WHERE id = ?", params: [old, project.id] },
+    {
+      sql: "UPDATE auth_oauth_resource SET identifier = ? WHERE identifier = ?",
+      params: [old, boards.resource],
+    },
+  ]);
+  await call(world, "update", { ...boards, id: project.id, name: "Drawings", resource: old });
+  const { projects } = await call(world, "server", {});
+  expect(projects.find(({ id }) => id === project.id)).toMatchObject({
+    ...{ name: "Drawings", resource: old },
+  });
+});
+
+test.each(["kit", "open", "cut", "comment", "start", "render", "inspect", "load"])(
+  "no product takes the handle %s, because tools have such names already",
+  async (handle) => {
+    const { world, project } = await connected();
+    const other = { ...boards, name: handle, resource: "https://o.example.com/mcp" };
+    await expect(call(world, "connect", { ...other, handle })).rejects.toThrow(handle);
+    await call(world, "connect", other);
+    const all = async () => (await call(world, "server", {})).projects.map((one) => one.handle);
+    expect(await all()).toHaveLength(2);
+    expect(await all()).not.toContain(handle);
+    // Whoever has it from before keeps it.
+    const row = {
+      sql: "UPDATE projects SET handle = ? WHERE id = ?",
+      params: [handle, project.id],
+    };
+    await world.ports.db.batch([row]);
+    await call(world, "update", { ...boards, id: project.id, handle });
+    await call(world, "update", { ...boards, id: project.id });
+    expect(await all()).toContain(handle);
+  },
+);
+
 async function connected() {
   const world = await World.start();
   const olive = await world.operator();

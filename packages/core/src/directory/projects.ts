@@ -88,6 +88,19 @@ function readAddress(text: string, what: string): URL {
   return url;
 }
 
+/** As Kit wants it, which would not call any other. */
+function readResource(text: string): string {
+  const url = URL.canParse(text) ? new URL(text) : null;
+  const local = url && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const secure = url?.protocol === "https:" || (url?.protocol === "http:" && local);
+  if (!url || !secure || url.username || url.password || url.search || url.hash)
+    throw new AccessError(
+      "invalid",
+      "Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://.",
+    );
+  return url.href;
+}
+
 /** With where each takes people back to, which only the operator needs to see. */
 export async function projectsInFull({ ports }: Context): Promise<ConnectedProject[]> {
   const rows = await all<ProjectRow & { redirect_uris: string }>(
@@ -102,14 +115,14 @@ export async function projectsInFull({ ports }: Context): Promise<ConnectedProje
   }));
 }
 
-/** Kit's own tools begin with this. */
-const RESERVED = "kit";
+/** Tools of Kit itself, and of products whose old panels call them without a handle, begin with these. */
+const RESERVED = ["kit", "open", "cut", "comment", "start", "render", "inspect", "load"];
 /** One word, because what follows the first `_` in the name of a tool is the product's own name. */
 function readHandle(text: string): string {
-  if (!/^[a-z][a-z0-9]{1,19}$/.test(text) || text === RESERVED)
+  if (!/^[a-z][a-z0-9]{1,19}$/.test(text) || RESERVED.includes(text))
     throw new AccessError(
       "invalid",
-      `A handle is 2 to 20 small letters and digits, begins with a letter, and is not "${RESERVED}".`,
+      `A handle is 2 to 20 small letters and digits, begins with a letter, and is none of: ${RESERVED.join(", ")}.`,
     );
   return text;
 }
@@ -119,7 +132,8 @@ export async function freeHandle(ctx: Context, name: string): Promise<string> {
     .toLowerCase()
     .replace(/^agent\s+/, "")
     .replace(/[^a-z0-9]/g, "");
-  const word = /^[a-z][a-z0-9]/.test(plain) && plain !== RESERVED ? plain.slice(0, 16) : "product";
+  const word =
+    /^[a-z][a-z0-9]/.test(plain) && !RESERVED.includes(plain) ? plain.slice(0, 16) : "product";
   const taken = new Set((await projects(ctx)).map(({ handle }) => handle));
   for (let count = 1; ; count++) {
     const handle = count === 1 ? word : `${word}${count}`;
@@ -141,7 +155,8 @@ async function requireFree(
     throw new AccessError("conflict", "This server has a gateway already.");
 }
 
-function readProject(input: ProjectInput) {
+/** What `before` has already stays as it is, also when nobody could choose it now. */
+function readProject(input: ProjectInput, before?: Project) {
   const name = readName(input.name, "the project", 60);
   const url = readAddress(input.url, "Its address");
   const callback = readAddress(input.callback, "Its sign-in address");
@@ -150,9 +165,8 @@ function readProject(input: ProjectInput) {
       "invalid",
       "Its sign-in address must be on the same host as the project.",
     );
-  const resource = input.resource?.trim()
-    ? readAddress(input.resource, "Its MCP address").href
-    : null;
+  const address = input.resource?.trim();
+  const resource = !address ? null : address === before?.resource ? address : readResource(address);
   const scopes = onlyScopes(input.scopes);
   if (resource && !scopes.length)
     throw new AccessError("invalid", "Choose what agents may be allowed to do in it.");
@@ -213,11 +227,11 @@ export async function updateProject(
 ): Promise<void> {
   requireOperator(by);
   const before = await projectById(ctx, id);
-  const { name, url, callback, resource, scopes } = readProject(input);
+  const { name, url, callback, resource, scopes } = readProject(input, before);
   const kind = input.kind ?? before.kind;
   const handle = !resource
     ? null
-    : input.handle
+    : input.handle && input.handle !== before.handle
       ? readHandle(input.handle)
       : (before.handle ?? (await freeHandle(ctx, name)));
   await requireFree(ctx, id, { resource, handle, kind });
