@@ -83,16 +83,16 @@ const MOST_REMEMBERED = 10_000;
 
 /** How it reaches Agent Access. */
 export interface Reaching {
-  fetch?: typeof fetch;
+  fetch?: typeof fetch | undefined;
   /**
    * For hosts that drop what a request began when it ends, such as Cloudflare Workers: give the
    * `waitUntil` of `cloudflare:workers`. One question answers all requests that ask it at that moment,
    * so without this they could wait for one that was dropped.
    */
-  waitUntil?: (promise: Promise<unknown>) => void;
+  waitUntil?: ((promise: Promise<unknown>) => void) | undefined;
 }
 interface Options extends Reaching {
-  now?: () => number;
+  now?: (() => number) | undefined;
 }
 
 export function connectAccess(settings: AccessSettings, options: Options = {}): Access {

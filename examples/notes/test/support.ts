@@ -43,7 +43,7 @@ export async function start(options: Parameters<typeof World.start>[0] = {}) {
 export class Visitor {
   readonly cookies = new Map<string, string>();
   readonly #notes: (request: Request) => Promise<Response>;
-  readonly #access?: AccessBrowser;
+  readonly #access: AccessBrowser | undefined;
   constructor(notes: (request: Request) => Promise<Response>, access?: AccessBrowser) {
     this.#notes = notes;
     this.#access = access;
@@ -97,7 +97,7 @@ export class Visitor {
     const response = await this.send(`/notes/${note}/sharing${search}`, {
       method,
       headers: method === "GET" ? {} : headers,
-      body: typeof body === "object" ? JSON.stringify(body) : undefined,
+      body: typeof body === "object" ? JSON.stringify(body) : null,
     });
     return (await response.json()) as Answer;
   }

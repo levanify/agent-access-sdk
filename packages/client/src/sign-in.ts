@@ -11,8 +11,8 @@ export interface SignInOptions {
   /** Address of the project, such as https://boards.example.com. */
   origin: string;
   /** Where these pages are. Register `{origin}{path}/callback` as the sign-in address. */
-  path?: string;
-  now?: () => number;
+  path?: string | undefined;
+  now?: (() => number) | undefined;
 }
 
 export interface SignIn {

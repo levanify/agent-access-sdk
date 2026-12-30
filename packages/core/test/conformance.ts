@@ -193,7 +193,9 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         const list = async (organization = team) =>
           ((await world.operate("actions", { organization })) as { actions: RecordedAction[] })
             .actions;
-        const [trace, lost, id] = [1, 2, 3].map(() => crypto.randomUUID());
+        const trace = crypto.randomUUID();
+        const lost = crypto.randomUUID();
+        const id = crypto.randomUUID();
         await report(kit, { trace, product: "boards", outcome: "unconfirmed" });
         await report(kit, { trace: lost, product: "boards", outcome: "unconfirmed" });
         expect((await list()).map(({ outcome }) => outcome)).toEqual([

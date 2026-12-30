@@ -11,7 +11,7 @@ export interface Visit {
   url: URL;
   person: Account;
   /** Why the form that was just sent did not work. The page is shown again with it. */
-  problem?: { text: string; status: number };
+  problem?: { text: string; status: number } | undefined;
 }
 
 export const unknownAction = () => new AccessError("invalid", "This page has changed. Reload it.");
@@ -48,7 +48,7 @@ export function show(
     title: string;
     heading?: Child;
     place: Place;
-    inside?: Inside;
+    inside?: Inside | undefined;
     children: Child;
     formsLeadTo?: URL;
   },
@@ -87,7 +87,7 @@ export function once(
   page: {
     title: string;
     place: Place;
-    inside?: Inside;
+    inside?: Inside | undefined;
     copies: [string, string][];
     children: Child;
   },

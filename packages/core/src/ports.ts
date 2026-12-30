@@ -52,7 +52,7 @@ export interface Ports {
   db: Sql;
   outbound: Outbound;
   /** Absent when there is no mail server: links are then shown, for people to pass on. */
-  mail?: SendMail;
+  mail?: SendMail | undefined;
   now(): Date;
   /** Run work after the response. */
   defer(work: Promise<unknown>): void;

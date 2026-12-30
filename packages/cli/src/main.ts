@@ -198,7 +198,7 @@ async function whatToConnect(named: string | undefined): Promise<ProjectInput> {
     const [handle] = Object.entries(PRODUCTS).find(([, one]) => one === product) ?? [];
     return describe(product, handle);
   }
-  values.name ??= named;
+  if (named) values.name ??= named;
   if (isAsking) {
     values.name ??= await given(ask.text({ message: "What is it called?", validate: needed }));
     const url =

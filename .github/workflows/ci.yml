@@ -13,8 +13,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Lint, types and tests
+  check:
+    # The name that branch protection asks for.
+    name: check
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -24,14 +25,29 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24 # As in the Dockerfile.
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
       - run: pnpm exec playwright install chromium --only-shell
+      # Exactly what an agent runs before it is done.
+      - run: pnpm check
+
+  postgres:
+    name: Tests on Postgres
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Starts its own Postgres, the same way as on a laptop.
-      - run: pnpm --filter @agent-access/node test:containers packages targets examples
+      - run: pnpm --filter @agent-access/node test:containers packages/core targets
 
   image:
     name: Container image

@@ -23,7 +23,7 @@ export interface SharedItem {
   /** What this person may give and take away, weakest first. Empty when they may only look. */
   roles: readonly Role[];
   /** Shown before somebody new gets in, such as "They can read all 3,587 documents in it." */
-  warning?: string;
+  warning?: string | undefined;
   /**
    * False for something that is never open to people who are not signed in. New shares are refused,
    * and those from before are the project's to remove.
@@ -42,7 +42,7 @@ export interface Sharing {
   organization: { id: string; name: string } | null;
   /** What its organization allows, less what the project does not. */
   rules: Rules;
-  warning?: string;
+  warning?: string | undefined;
   shares: (Listed & { role: Role })[];
 }
 export interface Added {
@@ -50,7 +50,7 @@ export interface Added {
   /** To send to them, when they do not have it yet. */
   url: string | null;
   /** The link was sent to them by email as well. */
-  emailed?: boolean;
+  emailed?: boolean | undefined;
 }
 
 /** Answers one request about who can open an item. `by` has to be allowed to open it already. */
@@ -150,7 +150,7 @@ async function overview(directory: Directory, by: Identity, item: SharedItem): P
   };
 }
 
-type Change = { role?: Role } & ({ principal: Principal } | { email: string });
+type Change = { role?: Role | undefined } & ({ principal: Principal } | { email: string });
 
 async function readChange(request: Request, item: SharedItem): Promise<Change> {
   // A form on another site can send neither this type nor our origin.

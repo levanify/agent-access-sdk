@@ -28,8 +28,8 @@ interface PageProps {
   person: Account | null;
   /** The same nonce as in the Content-Security-Policy header. */
   nonce: string;
-  place?: Place;
-  inside?: Inside;
+  place?: Place | undefined;
+  inside?: Inside | undefined;
   children?: Child;
 }
 
@@ -100,8 +100,8 @@ function Navigation({
   inside,
 }: {
   person: Account;
-  place?: Place;
-  inside?: Inside;
+  place?: Place | undefined;
+  inside?: Inside | undefined;
 }) {
   const link = (to: Place, href: string, label: string) => (
     <a class="item" href={href} aria-current={to === place ? "page" : undefined}>
@@ -203,7 +203,7 @@ export function formTarget(url: URL): string | null {
 /** Render a page to a response. Takes everything `Page` does except the nonce. */
 export async function htmlPage(
   props: Omit<PageProps, "nonce">,
-  init: { status?: number; formsLeadTo?: URL | null } = {},
+  init: { status?: number | undefined; formsLeadTo?: URL | null | undefined } = {},
 ): Promise<Response> {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const target = init.formsLeadTo ? formTarget(init.formsLeadTo) : null;

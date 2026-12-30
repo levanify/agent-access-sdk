@@ -47,7 +47,7 @@ export function signInPage(page: {
   canMail: boolean;
   /** Where the person ends up after signing in, when that is a project. */
   leadsTo: URL | null;
-  problem?: { text: string; status: number };
+  problem?: { text: string; status: number } | undefined;
 }): Promise<Response> {
   const { returnTo, firstUse, providers, open, canMail, leadsTo, problem } = page;
   const passwords = providers.length === 0;
@@ -151,7 +151,7 @@ export const forgotPage = (problem?: { text: string; status: number }) =>
     problem?.status,
   );
 
-export const linkPage = (link: { email: string; problem?: string }) =>
+export const linkPage = (link: { email: string; problem?: string | undefined }) =>
   narrow(
     "Choose a new password",
     <form method="post" class="stack">
@@ -176,7 +176,7 @@ export function invitationPage(page: {
   /** Whoever holds the link may make the account here. */
   create: boolean;
   signIn: string;
-  problem?: string;
+  problem?: string | undefined;
 }): Promise<Response> {
   const { invitation, person, providers, create, signIn, problem } = page;
   const what = invitation.role ? (

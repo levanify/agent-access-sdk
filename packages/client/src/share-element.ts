@@ -127,7 +127,7 @@ export class AgentShare extends HTMLElement {
     const response = await fetch(url, {
       method,
       headers: body ? { "content-type": "application/json" } : {},
-      body: body ? JSON.stringify(body) : undefined,
+      body: body ? JSON.stringify(body) : null,
     }).catch(() => null);
     const answer: unknown = await response?.json().catch(() => null);
     if (response?.ok) return answer as Answer;

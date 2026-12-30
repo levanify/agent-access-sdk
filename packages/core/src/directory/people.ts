@@ -186,7 +186,7 @@ export async function changePassword(ctx: Context, person: Account, current: str
   const checked = await checkPassword(ctx, person.email, current);
   if (checked?.id !== person.id) throw wrong();
   const hash = await readPassword(next);
-  const { sql: found, params } = hasPassword(person.id, checked.hash);
+  const { sql: found, params = [] } = hasPassword(person.id, checked.hash);
   await guarded(
     ctx.ports.db,
     [guard({ sql: `EXISTS (${found})`, params }), ...storePassword(ctx, person.id, hash)],

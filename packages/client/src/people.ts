@@ -88,8 +88,8 @@ export interface ProjectOptions {
   /** What agents can be allowed to do here. */
   scopes: readonly Scope[];
   /** Where the pages for signing in are. */
-  path?: string;
-  now?: () => number;
+  path?: string | undefined;
+  now?: (() => number) | undefined;
 }
 
 /** People, organizations and agents as Agent Access knows them. */
