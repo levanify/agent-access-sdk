@@ -17,7 +17,10 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | A table or column | a new step at the end of `packages/core/src/db/schema.ts` |
 | What a cloud supplies | `packages/core/src/ports.ts`, then `targets/` |
 | What a product imports | `packages/client/src/` |
-| A test of behavior | `packages/core/test/`, over HTTP with `support.ts` |
+| An operation, page or button | also its row in `packages/core/test/operations.test.ts` or `pages.test.ts`, which the compiler or a test asks for |
+| Anything that others call | also `catalogue.json`, with the tests that fail when it breaks |
+| What opens something: a code, link, token, pass or key | also its row in `packages/core/test/ends.test.ts` |
+| A test of behavior | `packages/core/test/`, over HTTP with `support.ts`, or with everybody in `cast.ts` |
 | A test of what must hold on every database | `packages/core/test/conformance.ts` |
 
 ## Rules
@@ -25,18 +28,23 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Rule | Enforced by |
 | --- | --- |
 | `packages/core` and `packages/client` use web APIs only: no `node:` imports, `Buffer` or `process` | lint |
-| `packages/client` has no dependencies | `packages/cli/test/package.test.ts` |
+| `packages/client` has no dependencies, and both packages can be installed and imported | `packages/cli/test/package.test.ts` |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
 | A new field of an operation is refused until its schema has it | zod in `api.ts` and `operator.ts` |
 | What agents did is stored without anything that somebody wrote | `Action` in `api.ts` |
 | Every activity has a sentence on the page | the type of `sentence()` |
+| Every address, page, button, export and command is in `catalogue.json` | `packages/core/test/catalogue.test.ts` |
+| Who gets which products in Kit is what a short model says, for every combination | `packages/core/test/permitted.test.ts`, more of it at night |
+| Released migration steps never change, and a database of 0.2.3 opens | `packages/core/test/upgrade.ts` |
 | At most 500 lines in a file. Longer ones only shrink | `scripts/standard.mjs`, `standard.json` |
 
 ## Judgment
 
 Nothing fails when you skip these, so read them.
 
+- When a test or a rule looks wrong, or after three tries that failed, stop and say so in the pull request. Do not
+  change the check. `scripts/standard.mjs` and `guard.yml` are copies from agent-kit.
 - Behaviour belongs in `packages/core`. If a fix is only needed on one database, the port is leaking.
 - A server and its projects are upgraded apart. A new field of the API is optional for the reader.
 - What servers have stored keeps working. Append a migration step, never edit one that was released.
