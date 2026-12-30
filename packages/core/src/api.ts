@@ -25,7 +25,12 @@ import { answer, refuse } from "./http/answer.ts";
 import { OPERATOR_PATH, operatorApi } from "./operator.ts";
 import type { Context } from "./ports.ts";
 
-const Id = z.string().min(1).max(100);
+/** Without control characters: Postgres cannot store some of them. */
+const Id = z
+  .string()
+  .min(1)
+  .max(100)
+  .regex(/^\P{Cc}+$/u);
 const Text = z.string().max(300);
 const isPrincipal = (text: string): text is Principal =>
   /^(everyone|(person|group|organization|invite):\w+|member:\w+:\w+)$/.test(text);
@@ -33,13 +38,32 @@ const isPrincipal = (text: string): text is Principal =>
 /** Unknown fields are refused, so that nothing that somebody wrote gets in by mistake. */
 const Action = z.strictObject({
   ...{ id: z.uuid(), at: z.iso.datetime(), organization: Id, person: Id, connection: Id },
-  trace: z.uuid().nullable(),
+  // As `traceOf` in the client reads it. It comes from a header, so anybody can send one.
+  trace: z.guid().nullable(),
   action: z.string().regex(/^[\w.-]{1,128}$/),
   outcome: z.enum(OUTCOMES),
-  item: z.string().max(200).nullable(),
+  item: z
+    .string()
+    .max(200)
+    .regex(/^\P{Cc}*$/u)
+    .nullable(),
   ms: z.int().min(0).max(86_400_000).nullable(),
   product: z.string().max(20).optional(),
 });
+const Actions = z.object({ actions: z.array(z.unknown()).min(1).max(100) });
+
+/** Stores what it can: a product drops everything that it sent together with one that is refused. */
+async function record(ctx: Context, project: Project, body: unknown) {
+  const read = Actions.parse(body).actions.map((one) => Action.safeParse(one));
+  const actions = read.flatMap(({ data }) => data ?? []);
+  if (actions.length) await recordActions(ctx, project, actions);
+  for (const [at, { error }] of read.entries())
+    if (error)
+      throw new z.ZodError(
+        error.issues.map((issue) => ({ ...issue, path: ["actions", at, ...issue.path] })),
+      );
+  return {};
+}
 
 const gone = () => new AccessError("not_found", "There is no such person.");
 
@@ -119,11 +143,7 @@ const OPERATIONS: Record<
     z.object({ token: z.string().min(1).max(500), handle: z.string().max(20).optional() }),
     productsFor,
   ),
-  record: operation(
-    "record",
-    z.object({ actions: z.array(Action).min(1).max(100) }),
-    recordActions,
-  ),
+  record: { run: record },
   pass: operation(
     "pass",
     z.object({ person: Id, resource: z.string().max(2_000) }),

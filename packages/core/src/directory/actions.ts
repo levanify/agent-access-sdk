@@ -20,8 +20,8 @@ const PRIVATE = "private";
 export async function recordActions(
   ctx: Context,
   from: Project,
-  { actions }: { actions: ActionRecord[] },
-): Promise<Record<string, never>> {
+  actions: readonly ActionRecord[],
+): Promise<void> {
   const { db, now } = ctx.ports;
   const isGateway = from.kind === "gateway";
   if (!isGateway && actions.some(({ product }) => product !== undefined))
@@ -33,7 +33,8 @@ export async function recordActions(
         WHERE recorded_at < ${new Date(at.getTime() - KEPT_DAYS * 86_400_000).toISOString()}`,
     ...actions.map((one) => {
       const about = products.find(({ handle }) => handle && handle === one.product) ?? from;
-      const personal = about.kind === "personal";
+      // One that is not known any more may have been personal.
+      const personal = about.kind === "personal" || (one.product !== undefined && about === from);
       return sql`INSERT INTO agent_actions (reported_by, id, organization_id, project_id, person_id,
                    connection_id, agent, trace, action, outcome, item, ms, at, recorded_at)
                  SELECT ${from.id}, ${one.id}, id, ${about.id}, ${one.person}, ${one.connection},
@@ -44,7 +45,6 @@ export async function recordActions(
                  ON CONFLICT (reported_by, id) DO NOTHING`;
     }),
   ]);
-  return {};
 }
 
 interface Row {
