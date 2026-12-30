@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { type AddressInfo, createServer } from "node:net";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -87,6 +87,29 @@ test("starts with nothing set, keeps its keys and people, and stops cleanly", as
     "MASTER_KEY",
   );
 }, 60_000);
+
+test.each([
+  ["headers", "POST /signin HTTP/1.1\r\nHost: localhost\r\nContent-"],
+  ["body", "POST /oauth2/token HTTP/1.1\r\nHost: localhost\r\nContent-Length: 100\r\n\r\ngrant"],
+])(
+  "stops in time when somebody has sent half of the %s and nothing more",
+  async (_, half) => {
+    const port = await freePort();
+    const server = await run(port, { DATA_DIR: await mkdtemp(join(folder, "half-")) });
+    const healthy = async () => expect((await fetch(`${server.origin}/healthz`)).ok).toBe(true);
+    await vi.waitFor(healthy, 15_000);
+    const socket = connect(port, "localhost").on("error", () => {});
+    await once(socket, "connect");
+    socket.write(half);
+    // An answer to what came later: the half was read.
+    await healthy();
+    const start = Date.now();
+    expect(await server.stop()).toBe(0);
+    expect(Date.now() - start).toBeLessThan(15_000);
+    socket.destroy();
+  },
+  60_000,
+);
 
 test("production does not start half configured, and says what to set", async () => {
   const server = await run(await freePort(), { NODE_ENV: "production" });
