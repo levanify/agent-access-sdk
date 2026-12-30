@@ -93,6 +93,17 @@ test("what is refused does not hold up what follows, and is not sent again", asy
   expect(asked()).toBe(2);
 });
 
+test.each(["unauthorized", "forbidden", "conflict", "too_many"] as const)(
+  "what is refused with %s waits, because the reason can pass",
+  async (code) => {
+    const { got, access: to } = access(new AccessError(code, "Not now."));
+    const recorder = createRecorder(to, {}, atOnce);
+    recorder.record(agent, { action: "first", outcome: "ok" });
+    await recorder.recorded();
+    expect(got.flat().map(({ action }) => action)).toEqual(["first"]);
+  },
+);
+
 test("a batch that is too large goes out in parts, and only a record that is too large alone is lost", async () => {
   const got: string[] = [];
   const limit = 2_000;

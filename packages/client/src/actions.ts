@@ -59,15 +59,17 @@ export function createRecorder(
           most = Math.ceil(actions.length / 2);
           continue;
         }
-        const away = !(error instanceof AccessError) || error.code === "upstream";
+        // Of no use to say again. Any other reason can pass, as when the secret was just replaced.
+        const never =
+          error instanceof AccessError && ["invalid", "limit", "not_found"].includes(error.code);
         const wait = PAUSES[tries++];
         // What is still waiting goes out with the next action, or when the server stops.
-        if (away && wait === undefined) return;
-        if (away && wait !== undefined) {
+        if (!never && wait === undefined) return;
+        if (!never && wait !== undefined) {
           await pause(wait);
           continue;
         }
-        // It will never be taken, and must not hold up the others.
+        // It must not hold up the others.
       }
       waiting.splice(0, actions.length);
       if (actions.length === 1) most = MOST_AT_ONCE;
