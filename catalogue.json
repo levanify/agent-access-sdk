@@ -286,28 +286,35 @@
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/permitted.test.ts: a pass from before gives no more than it did, and no more than the rule gives now"
     ],
     "POST /v1/describe": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
-      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them"
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has"
     ],
     "POST /v1/identity": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
-      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them"
+      "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/portal.test.ts: changing a password signs every device out, here and in projects"
     ],
     "POST /v1/invite": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
-      "packages/core/test/conformance.ts: someone from outside is let in by the invitation they accepted, until it is removed"
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
+      "packages/core/test/conformance.ts: someone from outside is let in by the invitation they accepted, until it is removed",
+      "packages/core/test/portal.test.ts: turning off sharing with outsiders closes what they had, and turning it on opens it again"
     ],
     "POST /v1/members": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/conformance.ts: member pages continue from the selected directory"
     ],
     "POST /v1/operator/actions": [
@@ -361,49 +368,58 @@
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/sign-in.test.ts: gets passes once the person allowed it, until they take it back"
     ],
     "POST /v1/products": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/permitted.test.ts: a connection gets exactly the products that the rule gives it"
     ],
     "POST /v1/reachable": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/conformance.ts: another project may use exactly the products that a person chose for it"
     ],
     "POST /v1/record": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/products.test.ts: one record that is refused does not take the others with it",
-      "packages/core/test/products.test.ts: whatever trace a product accepts is accepted here"
+      "packages/core/test/products.test.ts: whatever trace a product accepts is accepted here",
+      "packages/core/test/conformance.ts: each call of an agent is listed once, and only in its organization"
     ],
     "POST /v1/reserve": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/conformance.ts: work that starts together cannot spend the same credits twice"
     ],
     "POST /v1/rules": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/portal.test.ts: turning off sharing with outsiders closes what they had, and turning it on opens it again"
     ],
     "POST /v1/search": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/conformance.ts: a colleague is found by any part of their name or address, and nobody else is"
     ],
     "POST /v1/settle": [
       "packages/core/test/operations.test.ts: answers its project, and the same again",
       "packages/core/test/operations.test.ts: answers another project only what is its own",
       "packages/core/test/operations.test.ts: answers nobody who is not a project, and changes nothing for them",
+      "packages/core/test/operations.test.ts: gives no more than what somebody still has",
       "packages/core/test/security.test.ts: is refused for work that was paid"
     ]
   },
