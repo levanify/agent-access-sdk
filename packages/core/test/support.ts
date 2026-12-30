@@ -295,7 +295,7 @@ export async function challengeFor(verifier: string): Promise<string> {
   return encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
 }
 
-const VERIFIER = "v".repeat(64);
+export const VERIFIER = "v".repeat(64);
 interface Tokens {
   access_token: string;
   id_token?: string;
