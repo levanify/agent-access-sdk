@@ -12,7 +12,7 @@ import type {
 } from "@agent-access/client";
 import { afterEach, beforeAll, describe, expect, test } from "vitest";
 import { type Cast, cast, stored } from "./cast.ts";
-import { OWNER_KEY } from "./support.ts";
+import { acceptAsNew, idOf, OWNER_KEY } from "./support.ts";
 
 type ProjectName = keyof Cast["projects"];
 /** What it answers: the code of a refusal, or what is in it. */
@@ -170,9 +170,14 @@ const project = {
   resource: "https://tables.example.com/mcp",
 } satisfies Partial<OperatorApi["connect"]["input"]>;
 
-interface OperatorExample<Input> {
+const accepts = async (c: Cast, by: { id: string; secret: string }) =>
+  (await c.world.ask(by, "describe", { principals: [] })).ok;
+
+interface OperatorExample<Input, Output> {
   input(c: Cast): Input;
   answer(c: Cast): Answer;
+  /** What is different afterwards, seen from somewhere else. */
+  proof?(c: Cast, made: Output): Promise<void>;
   /** The second time. The same where it is left out. */
   again?: Answer;
   /** About something that is not there. Left out where the input names nothing. */
@@ -181,13 +186,23 @@ interface OperatorExample<Input> {
   early?: true;
   adds?: true;
 }
-const OPERATOR_API: { [Name in OperatorOperation]: OperatorExample<OperatorApi[Name]["input"]> } = {
+const OPERATOR_API: {
+  [Name in OperatorOperation]: OperatorExample<
+    OperatorApi[Name]["input"],
+    OperatorApi[Name]["output"]
+  >;
+} = {
   server: {
     input: () => ({}),
     answer: (c) => ({
       operator: { email: "olive@example.com" },
       organizations: [{ id: c.acme }, { id: c.elsewhere }],
       projects: [{ kind: "gateway" }, { handle: "boards" }, {}, { handle: "sites" }],
+      permits: expect.arrayContaining(
+        [c.projects.boards, c.projects.sites].map(({ id }) => ({
+          ...{ project: id, principal: `organization:${c.acme}`, scopes: ["read", "write"] },
+        })),
+      ),
     }),
     early: true,
   },
@@ -199,22 +214,37 @@ const OPERATOR_API: { [Name in OperatorOperation]: OperatorExample<OperatorApi[N
   organization: {
     input: () => ({ name: "New" }),
     answer: () => ({ id: expect.stringMatching(/^org_/) }),
+    proof: async (c, { id }) =>
+      expect(await c.olive.page(`/organizations/${id}/overview`)).toContain("<h1>New</h1>"),
     adds: true,
   },
   invite: {
-    input: (c) => ({ organization: c.acme, email: "kim@example.com", role: "admin" }),
+    input: (c) => ({ organization: c.acme, email: "kim@example.com", role: "member" }),
     answer: () => ({ url: expect.stringContaining("/invitations/"), emailed: false }),
+    async proof(c, { url }) {
+      const kim = await acceptAsNew(c.world, url, "Kim");
+      const person = await idOf(kim, c.projects.boards);
+      const { organizations } = await c.world.call(c.projects.boards, "identity", { person });
+      expect(organizations).toMatchObject([{ id: c.acme, role: "member" }]);
+    },
     unknown: [{ organization: "org_x", email: "kim@example.com", role: "admin" }, "not_found"],
     adds: true,
   },
   connect: {
     input: () => project,
     answer: () => ({ secret: expect.stringMatching(/^secret_/) }),
+    proof: async (c, made) => expect(await accepts(c, made)).toBe(true),
     again: "conflict",
   },
   update: {
     input: (c) => ({ ...project, id: c.projects.sites.id }),
     answer: () => ({}),
+    async proof(c) {
+      const { projects } = (await c.world.operate("server", {})) as OperatorApi["server"]["output"];
+      expect(projects.find(({ id }) => id === c.projects.sites.id)).toMatchObject({
+        ...{ name: "Tables", callback: project.callback, resource: project.resource },
+      });
+    },
     unknown: [{ ...project, id: "project_x" }, "not_found"],
     // The time of the change.
     adds: true,
@@ -222,12 +252,19 @@ const OPERATOR_API: { [Name in OperatorOperation]: OperatorExample<OperatorApi[N
   secret: {
     input: (c) => ({ id: c.projects.sites.id }),
     answer: () => ({ secret: expect.stringMatching(/^secret_/) }),
+    async proof(c, { secret }) {
+      const { id, secret: old } = c.projects.sites;
+      expect([await accepts(c, { id, secret }), await accepts(c, { id, secret: old })]).toEqual([
+        ...[true, false],
+      ]);
+    },
     unknown: [{ id: "project_x" }, "not_found"],
     adds: true,
   },
   disconnect: {
     input: (c) => ({ id: c.projects.sites.id }),
     answer: () => ({}),
+    proof: async (c) => expect(await accepts(c, c.projects.sites)).toBe(false),
     unknown: [{ id: "project_x" }, {}],
   },
   permit: {
@@ -235,6 +272,13 @@ const OPERATOR_API: { [Name in OperatorOperation]: OperatorExample<OperatorApi[N
       ...{ project: c.projects.boards.id, principal: `group:${c.group}`, scopes: ["read"] },
     }),
     answer: () => ({}),
+    async proof(c) {
+      // Mia is in that group, and everybody may do more already.
+      await c.world.permit(c.projects.boards, `organization:${c.acme}`, []);
+      const { access_token: token } = c.inKit;
+      const products = await c.world.call(c.projects.kit, "products", { token });
+      expect(products[0]).toMatchObject({ handle: "boards", scopes: ["read"] });
+    },
     unknown: [
       { project: "project_x", principal: "organization:org_x", scopes: ["read"] },
       "not_found",
@@ -249,7 +293,10 @@ const OPERATOR_API: { [Name in OperatorOperation]: OperatorExample<OperatorApi[N
     early: true,
   },
 };
-const OPERATOR = Object.entries(OPERATOR_API) as [OperatorOperation, OperatorExample<never>][];
+const OPERATOR = Object.entries(OPERATOR_API) as [
+  OperatorOperation,
+  OperatorExample<never, never>,
+][];
 
 let c: Cast;
 beforeAll(async () => {
@@ -365,6 +412,8 @@ describe.each(OPERATOR)("POST /v1/operator/%s", (name, example) => {
     const once = await contents();
     isLike(await operate(name, input), example.again ?? example.answer(c));
     if (!example.adds) expect(await contents()).toEqual(once);
+    await c.reset();
+    await example.proof?.(c, (await c.world.operate(name, example.input(c))) as never);
   });
 
   test("answers nobody else, and changes nothing for them", async () => {

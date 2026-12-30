@@ -158,24 +158,31 @@ test("a connection gets exactly the products that the rule gives it", async () =
 }, 60_000);
 
 test("a pass from before gives no more than it did, and no more than the rule gives now", async () => {
-  await become(FULL);
-  const passes = new Map(
-    (await world.call(kit, "products", { token })).map(({ handle, pass }) => [handle, pass.token]),
-  );
   // All pairs take a while, so that is for the night. Each state and each product is in some.
   const step = process.env.NIGHTLY ? 1 : 9;
-  for (const [turn, state] of STATES.entries()) {
-    await become(state);
-    for (let at = turn % step; at < CASES.length; at += step) {
-      const [one, product] = [CASES[at] as Case, products[at] as Project];
-      const pass = passes.get(`p${at}`);
-      expect(Boolean(pass)).toBe(expected(one, FULL).length > 0);
-      if (!pass) continue;
-      const answer = await world.ask(product, "agent", { token: pass });
-      const { scopes = [] } = (await answer.json()) as { scopes?: Scope[] };
-      expect(scopes, JSON.stringify([one, state])).toEqual(expected(one, state));
-      const next = products[(at + 1) % products.length] as Project;
-      expect((await world.ask(next, "agent", { token: pass })).status).toBe(404);
+  for (const given of [FULL, { ...FULL, allowed: ["read"] } satisfies State]) {
+    await become(given);
+    const passes = new Map(
+      (await world.call(kit, "products", { token })).map(({ handle, pass }) => [
+        handle,
+        pass.token,
+      ]),
+    );
+    for (const [turn, state] of STATES.entries()) {
+      await become(state);
+      for (let at = turn % step; at < CASES.length; at += step) {
+        const [one, product] = [CASES[at] as Case, products[at] as Project];
+        const pass = passes.get(`p${at}`);
+        const before = expected(one, given);
+        expect(Boolean(pass)).toBe(before.length > 0);
+        if (!pass) continue;
+        const answer = await world.ask(product, "agent", { token: pass });
+        const { scopes = [] } = (await answer.json()) as { scopes?: Scope[] };
+        const wanted = expected(one, state).filter((scope) => before.includes(scope));
+        expect(scopes, JSON.stringify([one, state])).toEqual(wanted);
+        const next = products[(at + 1) % products.length] as Project;
+        expect((await world.ask(next, "agent", { token: pass })).status).toBe(404);
+      }
     }
   }
 }, 600_000);
