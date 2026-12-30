@@ -338,7 +338,9 @@ people.record(agent, { action: "edit_board", outcome: "ok", item: board.id, trac
 
 It returns at once, sends in the background, tries again when Agent Access is away, and never fails the call. Never put
 a title or anything else that somebody wrote in it: `item` is an id. Before a server stops, wait for `people.recorded()`,
-which tries again to send what is still waiting and takes eight seconds at most.
+which tries again to send what is still waiting. It takes five seconds at most, and then gives up. Docker kills a server
+ten seconds after it asked it to stop, so give the requests that are running three seconds at most before that, and close
+their connections then (`server.closeAllConnections()`).
 
 `members` takes an `offset` that starts at 0. While `more` is true, go on by the number of people returned. An older
 server ignores it, so stop when a page repeats.

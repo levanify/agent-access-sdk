@@ -480,7 +480,7 @@
       "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together",
       "packages/client/test/actions.test.ts: a server that stops sends what an outage left waiting",
       "packages/client/test/actions.test.ts: a batch that is too large goes out in parts, and only a record that is too large alone is lost",
-      "packages/client/test/actions.test.ts: a server that stops waits eight seconds at most when Agent Access %s"
+      "packages/client/test/actions.test.ts: a server that stops has ended after five seconds when Agent Access %s"
     ],
     "@agent-access/client hostApp": [
       "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time",

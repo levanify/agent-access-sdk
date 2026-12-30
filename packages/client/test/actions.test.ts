@@ -1,3 +1,7 @@
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { type AddressInfo, createServer } from "node:net";
+import { promisify } from "node:util";
 import { afterEach, expect, test, vi } from "vitest";
 import { createRecorder, traceOf } from "../src/actions.ts";
 import { AccessError, type ActionRecord, type AgentIdentity } from "../src/index.ts";
@@ -75,24 +79,64 @@ test("a server that stops while Agent Access is away does not wait for ever", as
   expect(asked()).toBe(8);
 });
 
-const refuses = () => Promise.reject(away());
-const hangs = () =>
-  // As the client does, which gives up after ten seconds.
-  new Promise((_, reject) => setTimeout(() => reject(away()), 10_000));
-test.each([
-  ["refuses", refuses],
-  ["hangs", hangs],
-])("a server that stops waits eight seconds at most when Agent Access %s", async (_, call) => {
+/** A server of its own process that has nothing else to do, with Agent Access at this address. */
+async function stopping(url: string) {
+  const script = `
+    import { agentAccess } from ${JSON.stringify(new URL("../src/index.ts", import.meta.url).href)};
+    const origin = "http://localhost:1";
+    const settings = { url: ${JSON.stringify(url)}, id: "project_1", secret: "s" };
+    const people = agentAccess({ origin, resource: origin + "/mcp", scopes: ["read"], settings });
+    for (let at = 0; at < 150; at++)
+      people.record(${JSON.stringify(agent)}, { action: "edit", outcome: "ok" });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const start = performance.now();
+    process.on("exit", () => console.log(performance.now() - start));
+    await people.recorded();
+    console.log(performance.now() - start);
+  `;
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    ...["--input-type=module", "--eval", script],
+  ]);
+  const [back = Number.NaN, ended = Number.NaN] = stdout.trim().split("\n").map(Number);
+  return { back, ended };
+}
+test.each(["refuses", "hangs"])(
+  "a server that stops has ended after five seconds when Agent Access %s",
+  async (how) => {
+    const silent = createServer(() => {}).listen(0, "127.0.0.1");
+    await once(silent, "listening");
+    const { port } = silent.address() as AddressInfo;
+    if (how === "refuses") silent.close();
+    const { back, ended } = await stopping(`http://127.0.0.1:${port}`);
+    silent.close();
+    expect(back).toBeLessThan(6_000);
+    expect(ended - back).toBeLessThan(500);
+  },
+  120_000,
+);
+
+test("a server that stops is not held up by a request that cannot be ended", async () => {
   vi.useFakeTimers();
-  const recorder = createRecorder({ call: call as never });
-  for (let at = 0; at < 150; at++) recorder.record(agent, { action: "edit", outcome: "ok" });
-  await vi.advanceTimersByTimeAsync(300);
-  let ended = false;
-  void recorder.recorded().then(() => {
-    ended = true;
-  });
-  await vi.advanceTimersByTimeAsync(8_000);
-  expect(ended).toBe(true);
+  const recorder = createRecorder({ call: () => new Promise(() => {}) });
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  const stopped = recorder.recorded();
+  await vi.advanceTimersByTimeAsync(5_000);
+  await stopped;
+});
+
+test("what was given up goes out with the next action", async () => {
+  vi.useFakeTimers();
+  const { got, access: to } = access(...Array.from({ length: 5 }, away));
+  const recorder = createRecorder(to);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  const stopped = recorder.recorded();
+  await vi.advanceTimersByTimeAsync(5_000);
+  await stopped;
+  expect(vi.getTimerCount()).toBe(0);
+  expect(got).toEqual([]);
+  recorder.record(agent, { action: "second", outcome: "ok" });
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
 });
 
 test("a server that stops tries at once, also when it would have waited for the next try", async () => {
@@ -105,6 +149,7 @@ test("a server that stops tries at once, also when it would have waited for the 
   void recorder.recorded();
   await vi.advanceTimersByTimeAsync(100);
   expect(got.flat()).toHaveLength(1);
+  expect(vi.getTimerCount()).toBe(0);
 });
 afterEach(() => void vi.useRealTimers());
 

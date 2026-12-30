@@ -19,7 +19,10 @@ export interface Done {
 export interface Recorder {
   /** Call it for each tool that an agent used, however that ended. Returns at once. */
   record(agent: AgentIdentity, done: Done): void;
-  /** When everything until now was sent or given up, after eight seconds at most. For a server that stops. */
+  /**
+   * When everything until now was sent or given up, after five seconds at most. For a server that stops:
+   * nothing goes on after it.
+   */
   recorded(): Promise<void>;
 }
 
@@ -37,27 +40,40 @@ const MOST_AT_ONCE = 100;
 /** While Agent Access is away. More than this is lost, so that memory stays bounded. */
 const MOST_WAITING = 5_000;
 const PAUSES = [500, 2_000, 8_000];
-/** For `recorded()`. Docker kills a server ten seconds after it asked it to stop. */
-const LONGEST_STOP = 8_000;
+/**
+ * For `recorded()`. Docker kills a server ten seconds after it asked it to stop, and the server needs some
+ * of them for the requests that are running.
+ */
+const LONGEST_STOP = 5_000;
+const rest = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 
 export function createRecorder(
   access: Pick<Access, "call">,
   { waitUntil }: Pick<Reaching, "waitUntil"> = {},
-  pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+  /** Ends early when the signal says so. */
+  pause: (ms: number, signal: AbortSignal) => Promise<void> = rest,
 ): Recorder {
   const waiting: ActionRecord[] = [];
   let sending: Promise<void> | null = null;
-  /** Ends the pause between two tries. */
-  let wake = () => {};
+  let resting = new AbortController();
+  let giveUp = new AbortController();
 
-  async function send() {
+  async function send({ signal }: AbortController) {
     let tries = 0;
     let most = MOST_AT_ONCE;
     while (waiting.length) {
       const actions = waiting.slice(0, most);
       try {
-        await access.call("record", { actions });
+        await access.call("record", { actions }, { signal });
       } catch (error) {
+        if (signal.aborted) return;
         // Only the server knows how much it takes.
         if (error instanceof AccessError && error.code === "limit" && actions.length > 1) {
           most = Math.ceil(actions.length / 2);
@@ -70,12 +86,9 @@ export function createRecorder(
         // What is still waiting goes out with the next action, or when the server stops.
         if (!never && wait === undefined) return;
         if (!never && wait !== undefined) {
-          await Promise.race([
-            pause(wait),
-            new Promise<void>((resolve) => {
-              wake = resolve;
-            }),
-          ]);
+          resting = new AbortController();
+          await pause(wait, resting.signal);
+          if (signal.aborted) return;
           continue;
         }
         // It must not hold up the others.
@@ -87,19 +100,19 @@ export function createRecorder(
   }
 
   async function start() {
-    sending = send().finally(() => {
+    sending = send(giveUp).finally(() => {
       sending = null;
     });
     waitUntil?.(sending);
     await sending;
   }
 
-  async function sendAll() {
+  async function sendAll({ signal }: AbortController) {
     // Nothing comes after this, so it does not wait for the next try.
-    wake();
+    resting.abort();
     await sending;
     // Agent Access may be back since the last try.
-    if (waiting.length) await (sending ?? start());
+    if (waiting.length && !signal.aborted) await (sending ?? start());
   }
 
   return {
@@ -113,11 +126,18 @@ export function createRecorder(
       if (sending === null) void start();
     },
     async recorded() {
+      const stop = giveUp;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, LONGEST_STOP);
+        timer = setTimeout(() => {
+          // What was not sent stays, for a server that goes on after all.
+          if (giveUp === stop) giveUp = new AbortController();
+          stop.abort();
+          resting.abort();
+          resolve();
+        }, LONGEST_STOP);
       });
-      await Promise.race([sendAll(), late]);
+      await Promise.race([sendAll(stop), late]);
       clearTimeout(timer);
     },
   };
