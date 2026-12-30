@@ -25,7 +25,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Rule | Enforced by |
 | --- | --- |
 | `packages/core` and `packages/client` use web APIs only: no `node:` imports, `Buffer` or `process` | lint |
-| `packages/client` has no dependencies | `packages/client/test/package.test.ts` |
+| `packages/client` has no dependencies | `packages/cli/test/package.test.ts` |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
 | A new field of an operation is refused until its schema has it | zod in `api.ts` and `operator.ts` |

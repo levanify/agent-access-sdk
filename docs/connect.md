@@ -5,18 +5,19 @@ of it in one small app.
 
 ## Install the client
 
-It is not on npm yet. Make a package in this repository, and put the file into yours:
+It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
+[latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
 
 ```bash
-pnpm --filter @agent-access/client pack --pack-destination dist
-```
-
-```bash
-pnpm add ./vendor/agent-access-client-0.2.3.tgz
+pnpm add ./vendor/agent-access-client-0.3.0.tgz
 ```
 
 Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
 dependencies, and runs in Node, Workers and browsers.
+
+A program that sets up Agent Access itself also takes `agent-access-cli-<version>.tgz`, for `ensureProject`,
+`ensurePermits` and the command. It needs the client, so say in `pnpm.overrides` that `@agent-access/client` is the file
+above.
 
 ## 1. Register it
 
