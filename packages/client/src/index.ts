@@ -22,4 +22,4 @@ export {
   type People,
   type ProjectOptions,
 } from "./people.ts";
-export { type Added, answerSharing, type SharedItem, type Sharing } from "./sharing.ts";
+export { type Added, answerSharing, type Check, type SharedItem, type Sharing } from "./sharing.ts";

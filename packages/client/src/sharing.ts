@@ -14,6 +14,12 @@ import {
   type Rules,
 } from "./contracts.ts";
 
+/**
+ * Whether the change may still be made to these shares. Throws an `AccessError` when it may not, such as
+ * when it would take away the last owner.
+ */
+export type Check = (shares: readonly Share[]) => void;
+
 export interface SharedItem {
   name: string;
   /** Full address, for whoever is invited to it. */
@@ -30,9 +36,12 @@ export interface SharedItem {
    */
   publicly?: boolean;
   list(): Promise<Share[]>;
-  /** Adds the principal, or changes its role. */
-  put(share: Share): Promise<void>;
-  remove(principal: Principal): Promise<void>;
+  /**
+   * Adds the principal, or changes its role. Call `check` with the shares as they are now, in the same
+   * step as the change. Without it, two owners who remove each other at once leave nobody.
+   */
+  put(share: Share, check: Check): Promise<void>;
+  remove(principal: Principal, check: Check): Promise<void>;
 }
 
 /** What `<agent-share>` reads. */
@@ -108,23 +117,38 @@ async function run(
   const principal = listed?.principal ?? ("principal" in input ? input.principal : null);
   const before = await item.list();
   const now = before.find((share) => share.principal === principal);
-  // Somebody who may not give a role may not take it away either.
-  if (now && !item.roles.includes(now.role))
-    throw new AccessError("forbidden", "You cannot change their access. Ask an owner.");
-  const owners = before.filter((share) => share.role === "owner");
-  if (now && now.role === "owner" && owners.length === 1 && role !== "owner")
-    throw new AccessError("conflict", "Somebody has to own it. Make another person owner first.");
+  const gone = now?.role === "owner" && role !== "owner" ? await whoLeft(directory, before) : [];
+  const check: Check = (shares) => {
+    const current = shares.find((share) => share.principal === principal);
+    // Somebody who may not give a role may not take it away either.
+    if (current && !item.roles.includes(current.role))
+      throw new AccessError("forbidden", "You cannot change their access. Ask an owner.");
+    const isOther = (share: Share) =>
+      share.role === "owner" && share.principal !== principal && !gone.includes(share.principal);
+    if (current?.role === "owner" && role !== "owner" && !shares.some(isOther))
+      throw new AccessError("conflict", "Somebody has to own it. Make another person owner first.");
+  };
+  check(before);
 
   if (!listed || !role) {
-    if (now) await item.remove(now.principal);
+    if (now) await item.remove(now.principal, check);
     return { removed: true };
   }
   if (listed.principal === "everyone" && role !== item.roles[0])
     throw new AccessError("invalid", `Everyone on the internet can only be ${item.roles[0]}.`);
   if (role === "owner" && listed.kind !== "person")
     throw new AccessError("invalid", "Only one person at a time can be made owner.");
-  await item.put({ principal: listed.principal, role });
+  await item.put({ principal: listed.principal, role }, check);
   return { share: { ...listed, role }, url, emailed };
+}
+
+/** The owners who are not in the organization any more, and so cannot open it. */
+async function whoLeft(directory: Directory, shares: readonly Share[]): Promise<Principal[]> {
+  const principals = shares
+    .filter(({ principal, role }) => role === "owner" && principal.startsWith("member:"))
+    .map(({ principal }) => principal);
+  const listed = await directory.call("describe", { principals });
+  return listed.filter((each) => each.organization === null).map(({ principal }) => principal);
 }
 
 const belongs = (by: Identity, { organization }: SharedItem) =>

@@ -138,16 +138,24 @@ return answerSharing(people, request, who, {
   organization: board.organization,
   roles: role === "owner" ? ["viewer", "editor", "owner"] : [], // What this person may give.
   list: () => shares(id),
-  put: (share) => saveShare(id, share),
-  remove: (principal) => deleteShare(id, principal),
+  put: (share, check) =>
+    transaction(() => {
+      check(shares(id)); // Throws when it would leave nobody who owns it.
+      saveShare(id, share);
+    }),
+  remove: (principal, check) =>
+    transaction(() => {
+      check(shares(id));
+      deleteShare(id, principal);
+    }),
 });
 ```
 
 `answerSharing` checks that the request comes from your page, that whoever is added belongs to the
-organization or is allowed from outside, and that an owner remains. Somebody from outside the
-organization changes nothing and does not see who else has access, whatever `roles` says. Two changes at the same moment can
-still take away the last two owners: if that matters, check it in `put` and `remove` as well, inside the
-transaction, and throw an `AccessError("conflict", …)`.
+organization or is allowed from outside, and that an owner remains who is still in the organization. Somebody from outside the
+organization changes nothing and does not see who else has access, whatever `roles` says. Two owners can
+remove each other at the same moment. That is why `put` and `remove` get `check`: call it with the shares as they are
+now, in the same transaction as the change. A store that does not call it still works, but can lose its last two owners so.
 
 Somebody from outside gets an email if Agent Access has a mail server. The dialog shows the link either
 way, and says whether it still has to be sent.
