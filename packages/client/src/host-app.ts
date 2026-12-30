@@ -35,6 +35,11 @@ const HOUR = 3600 * SECOND;
 /** A message can be copied on its way, so it is not good for long. */
 const LONGEST = HOUR;
 const SHORTEST_SECRET = 32;
+/**
+ * Node takes 16 KB for the address and all headers of a request. With a longer session it would refuse
+ * everything, also signing out, until the cookies end.
+ */
+const LONGEST_SESSION = 15_000;
 /** Never a colon, which separates the parts of a principal. */
 const isId = (id: unknown): id is string => typeof id === "string" && /^[\w.@|-]{1,200}$/.test(id);
 
@@ -154,6 +159,12 @@ export function hostApp(
     // As long as the message itself: the app decides how long somebody stays.
     const lifetime = found.until - now();
     const session = await browser.seal("session", { said: found.said }, lifetime, request);
+    const length = session.reduce((sum, each) => sum + each.indexOf(";") + 2, 0);
+    if (length > LONGEST_SESSION)
+      throw new AccessError(
+        "limit",
+        "You are in too many groups to sign in here. Ask whoever runs the app that sent you to name only the groups that this is shared with.",
+      );
     return go(browser.ownAddress(given.get("return")), session);
   }
 

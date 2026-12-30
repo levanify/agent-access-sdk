@@ -429,6 +429,14 @@ describe("a host app", () => {
     }
   });
 
+  test("refuses a session that servers would not take, and says why", async () => {
+    const token = await signHostPerson(SECRET, ORIGIN, inGroups(600), { now });
+    const answer = await people.handle(post("/access/enter", { token, return: "/" }));
+    expect(answer?.status).toBe(413);
+    expect(await answer?.text()).toContain("too many groups");
+    expect(answer?.headers.getSetCookie()).toEqual([]);
+  });
+
   test("cannot name somebody so that they pass for another", async () => {
     const id = "acme:mia";
     await expect(

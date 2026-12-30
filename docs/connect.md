@@ -281,7 +281,7 @@ for an agent, `agent: { id, name, scopes, organization }`.
 
 Node servers take 16 KB for the address and all headers of a request. With groups whose ids have 36 characters, that is
 about 180 groups in the address. For more, let the page of your app post a form with `token` and `return` to
-`/access/enter`: that works for 500. A message in `Authorization` has the same limit, so name only the groups that can matter there.
+`/access/enter`: that works for 500. A page says so when there are too many. A message in `Authorization` has the same limit, so name only the groups that can matter there.
 
 These kinds answer who somebody is and what they belong to. What that person may open is decided in one
 place, in your product. That is why another kind is a small thing to add: implement `People`, and run it
