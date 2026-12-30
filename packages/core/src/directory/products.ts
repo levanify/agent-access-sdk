@@ -5,7 +5,14 @@ import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
 import type { Account } from "./people.ts";
-import { onlyScopes, type Project, projectById, projects, requireOperator } from "./projects.ts";
+import {
+  freeHandle,
+  onlyScopes,
+  type Project,
+  projectById,
+  projects,
+  requireOperator,
+} from "./projects.ts";
 
 interface PermitRow {
   project_id: string;
@@ -76,12 +83,15 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
   if (!scopes.includes("read"))
     throw new AccessError("invalid", "Whoever may use a product may at least read in it.");
   const principal = findPrincipal(wanted.principal);
+  // Those from before there were handles have none.
+  const handle = product.handle ?? (await freeHandle(ctx, product.name));
   await guarded(
     ctx.ports.db,
     [
       guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`),
       // Whoever is invited again would find it waiting for them.
       guard({ sql: `EXISTS (${principal.sql})`, params: principal.params ?? [] }),
+      sql`UPDATE projects SET handle = ${handle} WHERE id = ${product.id} AND handle IS NULL`,
       sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
           VALUES (${product.id}, ${wanted.principal}, ${organization}, ${JSON.stringify(scopes)})
           ON CONFLICT (project_id, principal) DO UPDATE SET scopes = excluded.scopes`,

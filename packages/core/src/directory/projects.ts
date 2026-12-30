@@ -114,7 +114,7 @@ function readHandle(text: string): string {
   return text;
 }
 /** Two boards can be connected at once, so the second becomes `boards2`. */
-async function freeHandle(ctx: Context, name: string): Promise<string> {
+export async function freeHandle(ctx: Context, name: string): Promise<string> {
   const plain = name
     .toLowerCase()
     .replace(/^agent\s+/, "")

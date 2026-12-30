@@ -143,6 +143,12 @@ export const MIGRATIONS: string[][] = [
     // `handle` is what the names of its tools begin with in Kit. Null when agents cannot use it.
     `ALTER TABLE projects ADD COLUMN kind TEXT NOT NULL DEFAULT 'work'`,
     `ALTER TABLE projects ADD COLUMN handle TEXT`,
+    // Until 0.2.3 a setting said which project was Kit and which were personal. What people chose tells.
+    // A handle is made when the operator permits the product again.
+    `UPDATE projects SET kind = 'personal' WHERE EXISTS (SELECT 1 FROM connections c
+      WHERE REPLACE(c.kit_targets, '"private:' || projects.id || '"', '') <> c.kit_targets)`,
+    `UPDATE projects SET kind = 'gateway' WHERE id = (SELECT MIN(project_id) FROM connections
+      WHERE kit_targets <> '[]' HAVING COUNT(DISTINCT project_id) = 1)`,
     `CREATE UNIQUE INDEX projects_by_handle ON projects (handle)`,
     `CREATE UNIQUE INDEX projects_one_gateway ON projects (kind) WHERE kind = 'gateway'`,
     // Who may use which product through Kit. The organization is that of the principal.
