@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConnectedProject } from "@agent-access/client";
@@ -9,8 +9,10 @@ import {
   projectAt,
   readEnv,
   readServer,
+  readSettings,
   settingsText,
   writeEnv,
+  writeSettings,
 } from "../src/index.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "agent-access-parts-"));
@@ -37,13 +39,17 @@ test("a file of settings keeps what others wrote, and is closed to others", () =
   const file = join(folder, "deep", "er", ".env");
   expect(readEnv(file)).toEqual({});
   writeEnv(file, { ONE: "1" });
-  writeFileSync(file, "# mine\nexport ONE='1'\nTWO=a=b\nnot a setting\n", { mode: 0o644 });
+  writeFileSync(file, "# mine\nexport ONE='1'\nTWO=a=b\nnot a setting\n");
+  chmodSync(file, 0o644);
   expect(readEnv(file)).toEqual({ ONE: "1", TWO: "a=b" });
   writeEnv(file, { ONE: "new", THREE: "3" });
   expect(readFileSync(file, "utf8")).toBe("# mine\nTWO=a=b\nnot a setting\nONE=new\nTHREE=3\n");
   expect(readEnv(file)).toEqual({ ONE: "new", TWO: "a=b", THREE: "3" });
   expect(statSync(file).mode & 0o777).toBe(0o600);
   const settings = { AGENT_ACCESS_URL: "u", AGENT_ACCESS_ID: "i", AGENT_ACCESS_SECRET: "s" };
+  const fresh = join(folder, "fresh.env");
+  writeSettings(fresh, settings);
+  expect(readSettings(fresh)).toEqual(settings);
   const more = { ...settings, OWNER: "no" };
   expect(settingsText(more)).toBe("AGENT_ACCESS_URL=u\nAGENT_ACCESS_ID=i\nAGENT_ACCESS_SECRET=s");
 });

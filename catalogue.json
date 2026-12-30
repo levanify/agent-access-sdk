@@ -37,7 +37,8 @@
     ],
     "GET /oauth2/authorize": [
       "packages/core/test/sign-in.test.ts: sends someone who is not signed in to the sign-in page, which may lead back to it",
-      "packages/core/test/sign-in.test.ts: cannot have people sent to an address it did not register"
+      "packages/core/test/sign-in.test.ts: cannot have people sent to an address it did not register",
+      "packages/core/test/sign-in.test.ts: reaches any address below the registered one, and one app keeps several of them"
     ],
     "GET /oauth2/consent": [
       "packages/core/test/sign-in.test.ts: asks for one project, and gets what its person leaves checked, for one organization",
@@ -103,7 +104,8 @@
       "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account"
     ],
     "GET /signin/link/*": [
-      "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account"
+      "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account",
+      "packages/core/test/addresses.test.ts: a link to choose a password can be opened again, and used once, however close together"
     ],
     "GET /signin/with/company": [
       "packages/core/test/sign-in.test.ts: a company account puts people in the company's organization, once"
@@ -148,7 +150,8 @@
     ],
     "POST /oauth2/register": [
       "packages/core/test/sign-in.test.ts: cannot register itself as a project, or skip the question",
-      "packages/core/test/security.test.ts: of connecting agents, by registering many"
+      "packages/core/test/security.test.ts: of connecting agents, by registering many",
+      "packages/core/test/addresses.test.ts: guessing a password or registering apps ends for that network, and only there"
     ],
     "POST /oauth2/revoke": [
       "packages/core/test/addresses.test.ts: an agent can give its tokens back, and nobody else's"
@@ -269,7 +272,8 @@
     ],
     "POST /signin": [
       "packages/core/test/sign-in.test.ts: an invited person chooses a password and signs in with it later",
-      "packages/core/test/sign-in.test.ts: guessing is slowed down for one network, and forms on other sites are refused"
+      "packages/core/test/sign-in.test.ts: guessing is slowed down for one network, and forms on other sites are refused",
+      "packages/core/test/addresses.test.ts: guessing a password or registering apps ends for that network, and only there"
     ],
     "POST /signin/forgot": [
       "packages/core/test/mail.test.ts: a forgotten password is replaced by email, and nobody learns who has an account"
@@ -277,7 +281,8 @@
     "POST /signin/link/*": [
       "packages/core/test/ends.test.ts: works as often as it should, also at the same moment",
       "packages/core/test/ends.test.ts: after %s",
-      "packages/core/test/sign-in.test.ts: the operator can help someone who forgot their password"
+      "packages/core/test/sign-in.test.ts: the operator can help someone who forgot their password",
+      "packages/core/test/addresses.test.ts: a link to choose a password can be opened again, and used once, however close together"
     ],
     "POST /signout": [
       "packages/core/test/addresses.test.ts: signing out ends this browser and no other"
@@ -462,7 +467,8 @@
     ],
     "@agent-access/client createRecorder": [
       "packages/client/test/actions.test.ts: a short outage loses nothing, and a retry sends the same id",
-      "packages/client/test/actions.test.ts: what is refused does not hold up what follows, and is not sent again"
+      "packages/client/test/actions.test.ts: what is refused does not hold up what follows, and is not sent again",
+      "packages/client/test/actions.test.ts: an agent never waits, and what comes meanwhile goes out together"
     ],
     "@agent-access/client hostApp": [
       "packages/client/test/people.test.ts: is believed only for this project, with its secret, and for a short time"
@@ -488,7 +494,8 @@
     ],
     "@agent-access/client/share-element AgentShare": [
       "examples/notes/test/dialog.test.ts: finds a colleague with the keyboard alone, and gives them access",
-      "examples/notes/test/dialog.test.ts: opens to everybody, explains a refusal, and takes access away"
+      "examples/notes/test/dialog.test.ts: opens to everybody, explains a refusal, and takes access away",
+      "examples/notes/test/dialog.test.ts: shows a name as text, and invites an address that is not known with a link to pass on"
     ],
     "@agent-access/client/testing pretendPeople": [
       "packages/client/test/people.test.ts: somebody who signed in has a name, an organization, and what lets them in",
@@ -534,7 +541,8 @@
       "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
     ],
     "@agent-access/cli writeSettings": [
-      "packages/cli/test/cli.test.ts: reads settings as people write them"
+      "packages/cli/test/cli.test.ts: reads settings as people write them",
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
     ]
   },
   "commands": {

@@ -1,19 +1,23 @@
 /** The addresses for signing in, and those that programs call: what holds for each of them. */
 import { expect, test } from "vitest";
 import { createAuth } from "../src/auth/index.ts";
+import type { Sql } from "../src/index.ts";
 import {
   agentTokens,
   Browser,
   connectAgent,
+  idOf,
+  interruptible,
   join,
   location,
   organization,
   registerAgent,
+  shown,
   World,
 } from "./support.ts";
 
-async function start() {
-  const world = await World.start({ mail: true });
+async function start(db?: Sql) {
+  const world = await World.start({ mail: true }, db);
   const olive = await world.operator();
   const acme = await organization(olive);
   const boards = await world.project();
@@ -119,4 +123,52 @@ test("the page for a sign-in that failed says only what we wrote", async () => {
     expect(text).not.toContain("function");
     expect(text).toContain("try again");
   }
+});
+
+test("guessing a password or registering apps ends for that network, and only there", async () => {
+  const { world, olive, acme } = await start();
+  await join(olive, acme, { name: "Mia", email: "mia@example.com" });
+  const eve = new Browser(world);
+  eve.address = "192.0.2.9";
+  const signIn = async (password: string) =>
+    (await eve.post("/signin", { email: "mia@example.com", password })).status;
+  // At once, because counting after looking would let all of them through.
+  const guesses = await Promise.all(Array.from({ length: 23 }, () => signIn("a guess at it")));
+  expect(guesses.sort()).toEqual([...Array(20).fill(403), 429, 429, 429]);
+  // Or the guess that is right would still show.
+  expect(await signIn("a long password")).toBe(429);
+  eve.address = "198.51.100.7";
+  expect(await signIn("a long password")).toBe(303);
+
+  const register = async (address: string) =>
+    (
+      await world.fetch("/oauth2/register", {
+        ...{ method: "POST", body: "{}" },
+        headers: { "x-forwarded-for": address, "content-type": "application/json" },
+      })
+    ).status;
+  for (let time = 0; time < 100; time++) expect(await register("192.0.2.9")).toBe(400);
+  expect([await register("192.0.2.9"), await register("198.51.100.7")]).toEqual([429, 400]);
+});
+
+test("a link to choose a password can be opened again, and used once, however close together", async () => {
+  const { db, before, happened } = interruptible();
+  const { world, olive, acme, boards } = await start(db);
+  const mia = await join(olive, acme, { name: "Mia", email: "mia@example.com" });
+  const person = await idOf(mia, boards);
+  const link = shown(await olive.submit("/server/people", "link", { person }));
+  for (let time = 0; time < 2; time++)
+    expect(await new Browser(world).page(link)).toContain("mia@example.com");
+  const use = async (password: string) =>
+    (await new Browser(world).post(link, { password })).status;
+  let second = 0;
+  before("auth_account", async () => {
+    second = await use("somebody else's");
+  });
+  expect([await use("chosen by Mia"), second]).toEqual([303, 404]);
+  expect(happened()).toBe(true);
+  const signIn = async (password: string) =>
+    (await new Browser(world).post("/signin", { email: "mia@example.com", password })).status;
+  expect([await signIn("chosen by Mia"), await signIn("somebody else's")]).toEqual([303, 403]);
+  expect((await new Browser(world).send(link)).status).toBe(404);
 });
