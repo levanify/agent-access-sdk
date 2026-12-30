@@ -82,7 +82,7 @@ export function hostApp(
     secret: string;
     /** Part of the cookie's name, so that two projects on one computer do not share it. */
     project: string;
-    /** The app's page that sends people to `{path}/enter?token=…&return=…`. */
+    /** The app's page that sends people to `{path}/enter?token=…&return=…`, or posts the two there. */
     signInUrl: string;
     /** Whether an item can be opened to people who are not signed in. */
     sharePublicly?: boolean;
@@ -144,16 +144,17 @@ export function hostApp(
     return token ? read(token) : null;
   };
 
-  async function enter(url: URL): Promise<Response> {
-    const found = await read(url.searchParams.get("token") ?? "");
+  async function enter(request: Request, given: URLSearchParams): Promise<Response> {
+    const found = await read(given.get("token") ?? "");
     if (!found || found.said.agent)
       throw new AccessError(
         "forbidden",
         "This link is used up. Go back to the app and open it again.",
       );
     // As long as the message itself: the app decides how long somebody stays.
-    const session = await browser.seal("session", { said: found.said }, found.until - now());
-    return go(browser.ownAddress(url.searchParams.get("return")), [session]);
+    const lifetime = found.until - now();
+    const session = await browser.seal("session", { said: found.said }, lifetime, request);
+    return go(browser.ownAddress(given.get("return")), session);
   }
 
   return {
@@ -172,10 +173,12 @@ export function hostApp(
             return go(to.href);
           }
           case "GET /enter":
-            return enter(url);
+            return enter(request, url.searchParams);
+          case "POST /enter":
+            return enter(request, new URLSearchParams(await request.text()));
           case "POST /signout":
             fromOurPage(request, origin);
-            return go("/", [browser.forget("session")]);
+            return go("/", browser.forget("session", request));
           default:
             return null;
         }

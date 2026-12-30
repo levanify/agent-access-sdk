@@ -113,7 +113,7 @@ export function justMe(
     const to = form_.get("return");
     if (!(await isSame(form_.get("key") ?? "", ownerKey)))
       return form(to, "That is not the owner key.");
-    return go(browser.ownAddress(to), [await browser.seal("session", {}, MONTH)]);
+    return go(browser.ownAddress(to), await browser.seal("session", {}, MONTH, request));
   }
 
   return {
@@ -132,7 +132,7 @@ export function justMe(
             return signIn(request);
           case "POST /signout":
             fromOurPage(request, origin);
-            return go("/", [browser.forget("session")]);
+            return go("/", browser.forget("session", request));
           default:
             return null;
         }
