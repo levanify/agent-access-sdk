@@ -109,6 +109,23 @@ test("of a registration only what we use is kept", async () => {
     expect(kept).not.toContain(dropped);
 });
 
+test("an app that is registered with somebody's cookie does not become theirs", async () => {
+  const answer = await olive.send("/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      ...{ client_name: "Claude", redirect_uris: [AGENT_CALLBACK] },
+      token_endpoint_auth_method: "none",
+    }),
+  });
+  const { client_id: id } = (await answer.json()) as { client_id: string };
+  expect(answer.ok).toBe(true);
+  const [found] = await world.ports.db.batch([
+    { sql: "SELECT user_id FROM auth_oauth_client WHERE client_id = ?", params: [id] },
+  ]);
+  expect(found?.rows).toEqual([{ user_id: null }]);
+});
+
 test("nobody can send more than we read", async () => {
   const body = JSON.stringify({ person: "x".repeat(70 * 1024) });
   const answer = await world.ask(boards, "identity", JSON.parse(body));
