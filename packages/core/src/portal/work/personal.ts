@@ -98,11 +98,6 @@ export const allowProject = Effect.fn("portal.allowProject")(function* (
 export const account = Effect.map(Settings, ({ providers }) => ({
   passwords: providers.length === 0,
 }));
-export const newPassword = Effect.fn("portal.newPassword")(function* (
-  person: Account,
-  form: URLSearchParams,
-) {
-  yield* changePassword(person, form.get("current") ?? "", form.get("password") ?? "");
-  yield* signOutEverywhere(person.id);
-});
+export const newPassword = (person: Account, form: URLSearchParams) =>
+  changePassword(person, form.get("current") ?? "", form.get("password") ?? "");
 export const signOut = (person: Account) => signOutEverywhere(person.id);

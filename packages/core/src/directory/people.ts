@@ -206,6 +206,7 @@ export const isStillPassword = Effect.fn("people.isStillPassword")(function* ({
   return (yield* first(hasPassword(id, hash))) !== null;
 });
 
+/** Signs out everywhere too. */
 export const changePassword = Effect.fn("people.changePassword")(function* (
   person: Account,
   current: string,
@@ -219,7 +220,12 @@ export const changePassword = Effect.fn("people.changePassword")(function* (
   const hash = yield* readPassword(next);
   const { sql: found, params = [] } = hasPassword(person.id, checked.hash);
   yield* guarded(
-    [guard({ sql: `EXISTS (${found})`, params }), ...(yield* storePassword(person.id, hash))],
+    [
+      guard({ sql: `EXISTS (${found})`, params }),
+      ...(yield* storePassword(person.id, hash)),
+      // Together: whoever had the old password must not stay when only half of it is saved.
+      ...(yield* signOut(person.id)),
+    ],
     wrong,
   );
 });

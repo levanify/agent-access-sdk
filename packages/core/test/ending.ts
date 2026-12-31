@@ -4,16 +4,18 @@ import { all, sql } from "../src/db/sql.ts";
 import type { Sql } from "../src/index.ts";
 import {
   Browser,
+  connectAgent,
   idOf,
   interruptible,
   join,
   location,
   organization,
   type Project,
+  registerAgent,
   World,
 } from "./support.ts";
 
-const _PASSWORD = "a long password";
+const PASSWORD = "a long password";
 
 export function ending(database: () => Sql) {
   describe("what is taken away", () => {
@@ -136,6 +138,56 @@ export function ending(database: () => Sql) {
           expect(await admins(id)).toBeGreaterThanOrEqual(1);
         }
       }, 60_000);
+    });
+
+    test("an app that is allowed anew while it is removed is not called removed", async () => {
+      const eva = await newcomer();
+      const client = await registerAgent(world, { client_name: "Again" });
+      await connectAgent(eva, boards, acme, ["read"], client);
+      const id = /name="id" value="(con_\w+)"/.exec(await eva.page("/agents"))?.[1] ?? "";
+      gap.before("DELETE FROM connections WHERE id", async () => {
+        await connectAgent(eva, boards, acme, ["read", "write"], client);
+      });
+      const answer = await eva.post("/agents", { do: "remove", id });
+      expect(gap.happened()).toBe(true);
+      expect(answer.status).toBe(409);
+      expect(await eva.page("/agents")).toContain("Again");
+    });
+
+    test("a group, or a place in it, is taken away and listed once", async () => {
+      const groups = `/organizations/${acme}/groups`;
+      const person = await idOf(await newcomer(), boards);
+      const made = await olive.post(groups, { do: "create", name: "Passing" });
+      const id = /grp_\w+/.exec(location(made) + (await olive.page(groups)))?.[0] ?? "";
+      await olive.submit(groups, "put-in", { group: id, person });
+      const twice = async (action: string, text: string) => {
+        const form = { do: action, group: id, person };
+        gap.before(text, async () => {
+          expect((await olive.post(groups, form)).status).toBe(303);
+        });
+        expect((await olive.post(groups, form)).status).toBe(409);
+        expect(gap.happened()).toBe(true);
+      };
+      await twice("take-out", "DELETE FROM group_members WHERE group_id = ? AND person_id");
+      await twice("delete", "DELETE FROM people_groups");
+      const rows = await all<{ action: string }>(
+        world.ports.db,
+        sql`SELECT action FROM activity WHERE organization_id = ${acme}
+            AND action IN ('group.left', 'group.removed') ORDER BY action`,
+      );
+      expect(rows.map(({ action }) => action)).toEqual(["group.left", "group.removed"]);
+    });
+
+    test("a new password and the end of all sessions are saved together, or neither is", async () => {
+      const eva = await newcomer();
+      const copy = copyOf(eva);
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      gap.before("DELETE FROM auth_session WHERE user_id", fails);
+      const change = { do: "password", current: PASSWORD, password: "another long one" };
+      expect((await eva.post("/account", change)).status).toBe(500);
+      expect(gap.happened()).toBe(true);
+      expect((await eva.post("/account", change)).status).toBe(303);
+      expect(await isSignedIn(copy)).toBe(false);
     });
   });
 }
