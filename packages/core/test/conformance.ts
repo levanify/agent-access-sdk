@@ -3,13 +3,13 @@ import type { ActionRecord, Principal, RecordedAction } from "@agent-access/clie
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { all, sql } from "../src/db/sql.ts";
 import { migrate, type Sql } from "../src/index.ts";
+import { connecting } from "./connecting.ts";
 import {
   acceptAsNew,
   type Browser,
   connectAgent,
   idOf,
   join,
-  OWNER_KEY,
   organization,
   type Project,
   World,
@@ -65,6 +65,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     });
 
     upgrade(() => harness.old);
+    connecting(() => world);
 
     describe("Agent Kit", () => {
       let kit: Project;
@@ -178,46 +179,6 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         await olive.submit(`/organizations/${team}/people`, "remove", { person: id });
         await expect(who(boards, pass)).rejects.toThrow("not_found");
         expect(await productsOf(access_token)).toEqual([]);
-      });
-
-      test("an organization that is made while a product becomes standard gets it, and once", async () => {
-        const products: string[] = [];
-        for (const at of [1, 2, 3, 4]) products.push((await world.project(`Notes${at}`)).id);
-        let done = false;
-        const making = [1, 2, 3, 4].map(async () => {
-          while (!done) await world.operate("organization", { name: "At once" });
-        });
-        try {
-          for (const project of products)
-            await world.operate("standard", { project, scopes: ["read"], existing: true });
-        } finally {
-          done = true;
-          await Promise.all(making);
-        }
-        const { permits, organizations } = (await world.operate("server", {})) as {
-          permits: { project: string; principal: string }[];
-          organizations: { id: string }[];
-        };
-        const all = organizations.map(({ id }) => `organization:${id}`).sort();
-        for (const id of products) {
-          const has = permits.filter(({ project }) => project === id);
-          expect(has.map(({ principal }) => principal).sort()).toEqual(all);
-          await world.operate("disconnect", { id });
-        }
-      });
-
-      test("a product that is connected several times at one moment is there once", async () => {
-        const url = "https://twice.example.com";
-        const input = { name: "Twice", url, callback: `${url}/cb`, resource: `${url}/mcp` };
-        const connect = async () => {
-          const answer = await world.fetch("/v1/operator/connect", {
-            ...{ method: "POST", headers: { authorization: `Bearer ${OWNER_KEY}` } },
-            body: JSON.stringify({ ...input, scopes: ["read"] }),
-          });
-          return answer.status;
-        };
-        const answers = await Promise.all([1, 2, 3, 4].map(connect));
-        expect(answers.sort()).toEqual([200, 409, 409, 409]);
       });
 
       test("each call of an agent is listed once, and only in its organization", async () => {

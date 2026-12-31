@@ -1,4 +1,4 @@
-/** Products that every new organization gets by itself. Concurrent changes are in conformance.ts. */
+/** Products that every new organization gets by itself. Concurrent changes are in connecting.ts. */
 import type { OperatorApi, Permit, Scope } from "@agent-access/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Provider } from "../src/index.ts";
