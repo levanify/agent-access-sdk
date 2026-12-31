@@ -130,6 +130,7 @@ export const connect = Effect.fnUntraced(function* (options: Connection & Keepin
         : yield* response.arrayBuffer;
       return new Response(WITHOUT_BODY.has(response.status) ? null : body, {
         status: response.status,
+        statusText: web?.statusText ?? "",
         headers: web ? web.headers : { ...response.headers },
       });
     },
