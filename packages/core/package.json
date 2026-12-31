@@ -14,7 +14,6 @@
     "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.0.tgz",
     "@better-auth/oauth-provider": "1.7.31",
     "better-auth": "1.7.31",
-    "effect": "4.2.3",
-    "zod": "4.6.7"
+    "effect": "4.2.3"
   }
 }

@@ -15,7 +15,7 @@ import {
   useSignInLink,
 } from "../directory/people.ts";
 import { noAnswer } from "../errors.ts";
-import { Later, Mailer, Settings } from "../host.ts";
+import { type Host, Later, Mailer, Settings } from "../host.ts";
 import { readForm } from "../http/form.ts";
 import { redirect, returnUrl } from "../http/respond.ts";
 import { mailSignInLink } from "../mail.ts";
@@ -25,6 +25,8 @@ import { type Button, message, page } from "./replies.ts";
 import { asked, currentPerson, Servers } from "./servers.ts";
 
 export { currentPerson };
+/** What everything in this folder uses, at most. */
+export type Needs = Host | Servers;
 
 /** People choose a password only where nobody else can say who they are. */
 export const hasPasswords = ({ providers }: Config) => providers.length === 0;

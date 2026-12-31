@@ -4,7 +4,7 @@
  */
 import { AccessError } from "@agent-access/client";
 import { AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
-import { Cause, Clock, Context, Effect, Result, Scheduler } from "effect";
+import { Cause, Clock, Context, Effect, Exit, Result, Scheduler } from "effect";
 import { broken, route, secured } from "./access.ts";
 import * as better from "./auth/better.ts";
 import { createAuth } from "./auth/index.ts";
@@ -54,8 +54,15 @@ const whyNotSent = (error: unknown) => {
   return new MailFailed({ reason: String(code ?? name ?? "unknown reason") });
 };
 
-const start = <A, E, R>(context: Context.Context<R>, work: Effect.Effect<A, E, R>): Promise<A> =>
-  Effect.runPromiseWith(context)(work, { scheduler });
+/** Rejects with the error as it was, or as `to` has it. */
+const start = <A, E, R>(
+  context: Context.Context<R>,
+  work: Effect.Effect<A, E, R>,
+  to: (failure: unknown) => unknown = causeOf,
+): Promise<A> =>
+  Effect.runPromiseExitWith(context)(work, { scheduler }).then((exit) =>
+    Exit.isSuccess(exit) ? exit.value : Promise.reject(to(Cause.squash(exit.cause))),
+  );
 
 /** Every port is looked up when it is used, because a host may replace one later. */
 const databaseOf = (host: { readonly db: Sql }) =>
@@ -82,13 +89,12 @@ function servicesOf({ ports, config }: Given): Context.Context<Host> {
     Context.add(Mailer, {
       // Asked each time, because a host may find its mail server later.
       here: Effect.sync(() => Boolean(ports.mail)),
-      send: (mail) => Effect.tryPromise({ try: async () => ports.mail?.(mail), catch: whyNotSent }),
+      send: (mail) =>
+        Effect.tryPromise({ try: () => Promise.resolve(ports.mail?.(mail)), catch: whyNotSent }),
     }),
     Context.add(Later, {
       after: <E, R>(work: Effect.Effect<unknown, E, R>) =>
-        Effect.map(Effect.context<R>(), (context) =>
-          ports.defer(start(context, Effect.mapError(work, errorOf))),
-        ),
+        Effect.map(Effect.context<R>(), (context) => ports.defer(start(context, work, errorOf))),
       begin: <A, R>(work: Effect.Effect<A, never, R>) =>
         Effect.map(Effect.context<R>(), (context) => {
           const running = start(context, work);
@@ -111,7 +117,7 @@ function servicesOf({ ports, config }: Given): Context.Context<Host> {
 const partsOf = (given: Given, secret: string) => {
   const { ports, config } = given;
   const host = servicesOf(given);
-  const run: better.Run = (work) => start(host, Effect.mapError(work, causeOf));
+  const run: better.Run = (work) => start(host, work);
   return {
     ...{ config, secret, run },
     outbound: (request: Request) => ports.outbound(request),
@@ -150,8 +156,7 @@ const lazy = <S extends { $context: Promise<unknown> }>(
 
 function serversOf(given: Given, host: Context.Context<Host>) {
   const { config } = given;
-  const mayJoin = (email: string) =>
-    start(host, Effect.mapError(hasOpenInvitation(email), causeOf));
+  const mayJoin = (email: string) => start(host, hasOpenInvitation(email));
   return Context.make(Servers, {
     agents: lazy(config, (secret) => agentServer(given, secret, mayJoin)),
     people: lazy(config, (secret) => projectServer(given, secret)),
@@ -179,7 +184,7 @@ export function createAccess(
 
 /** Bring a database up to date. Safe to call on every start and from several servers at once. */
 export const migrate = (db: Sql, migrations?: string[][]): Promise<void> =>
-  start(databaseOf({ db }), Effect.mapError(bringUpToDate(migrations), causeOf));
+  start(databaseOf({ db }), bringUpToDate(migrations));
 
 /** Something the person starting the server must fix. The message says which variable to set. */
 export class ConfigError extends Error {
@@ -193,6 +198,6 @@ export function readConfig(env: Env, options: { production: boolean }): Config {
 
 /** For drivers and tests: every row of one statement. */
 export const all = <Row>(db: Sql, statement: Statement): Promise<Row[]> =>
-  start(databaseOf({ db }), Effect.mapError(database.all<Row>(statement), causeOf));
+  start(databaseOf({ db }), database.all<Row>(statement));
 export const hashToken = (token: string): Promise<string> =>
   Effect.runPromise(tokens.hashToken(token));

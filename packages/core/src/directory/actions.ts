@@ -6,6 +6,7 @@ import { all, batch } from "../db/database.ts";
 import { sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime } from "../host.ts";
+import { isoAfter } from "../times.ts";
 import { projects } from "./projects.ts";
 import type { Project } from "./types.ts";
 
@@ -28,7 +29,7 @@ export const recordActions = Effect.fn("actions.recordActions")(function* (
   const at = yield* currentTime;
   yield* batch([
     sql`DELETE FROM agent_actions
-        WHERE recorded_at < ${new Date(at.getTime() - KEPT_DAYS * 86_400_000).toISOString()}`,
+        WHERE recorded_at < ${isoAfter(at, -KEPT_DAYS * 86_400_000)}`,
     ...actions.map((one) => {
       const about = products.find(({ handle }) => handle && handle === one.product) ?? from;
       // One that is not known any more may have been personal.
@@ -110,7 +111,7 @@ export const actionsAfter = Effect.fn("actions.actionsAfter")(function* ({
   after?: string | undefined;
 }) {
   const [recorded = "", id = ""] = after.split("|");
-  const settled = new Date((yield* currentTime).getTime() - SETTLED_MS).toISOString();
+  const settled = isoAfter(yield* currentTime, -SETTLED_MS);
   const rows = yield* all<Row>({
     sql: `${SELECT} WHERE a.organization_id = ? AND ${EACH_ONCE}
           AND (a.recorded_at > ? OR (a.recorded_at = ? AND a.id > ?)) AND a.recorded_at <= ?

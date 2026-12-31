@@ -100,8 +100,3 @@ export interface Config {
   /** Without any, invited people choose a password. */
   providers: Provider[];
 }
-
-export interface Context {
-  ports: Ports;
-  config: Config;
-}

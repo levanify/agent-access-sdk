@@ -5,7 +5,6 @@
 import type { AccessFailure } from "@agent-access/client/effect";
 import { Effect } from "effect";
 import type { DatabaseFailed, SignInFailed, SignInRefused } from "../errors.ts";
-import type { Host } from "../host.ts";
 import type { Shown } from "../portal/shown.ts";
 import type { Config, Ports } from "../ports.ts";
 import { answerConsent, authorize, showConsent } from "./connect.ts";
@@ -20,12 +19,12 @@ import {
 } from "./pages.tsx";
 import { askPeople, forward, oauthMetadata, openIdMetadata } from "./programs.ts";
 import { message, type Page, type PageName, type Pages, type Reply } from "./replies.ts";
-import type { Servers } from "./servers.ts";
 import {
   answerLink,
   askForLink,
   comeBack,
   hasPasswords,
+  type Needs,
   showForgot,
   showLink,
   showSignIn,
@@ -38,11 +37,7 @@ const METHODS = ["GET", "POST"] as const;
 type Handler = (
   request: Request,
   url: URL,
-) => Effect.Effect<
-  Reply,
-  AccessFailure | DatabaseFailed | SignInFailed | SignInRefused,
-  Host | Servers
->;
+) => Effect.Effect<Reply, AccessFailure | DatabaseFailed | SignInFailed | SignInRefused, Needs>;
 export interface Route {
   GET?: Handler;
   POST?: Handler;

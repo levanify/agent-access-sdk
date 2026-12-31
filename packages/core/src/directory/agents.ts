@@ -7,6 +7,7 @@ import { sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, Later, realTime } from "../host.ts";
 import { storedTexts } from "../stored.ts";
+import { isoAfter } from "../times.ts";
 import { hashToken, newToken } from "../tokens.ts";
 import { identityOf } from "./identity.ts";
 import { permittedProducts } from "./products.ts";
@@ -77,7 +78,7 @@ const connectedAgent = Effect.fnUntraced(function* (project: Project, hash: stri
 });
 
 const touch = Effect.fnUntraced(function* ({ id, last_used_at }: Found) {
-  const minuteAgo = new Date((yield* currentTime).getTime() - 60_000).toISOString();
+  const minuteAgo = isoAfter(yield* currentTime, -60_000);
   if (last_used_at && last_used_at > minuteAgo) return;
   const at = (yield* currentTime).toISOString();
   yield* (yield* Later).after(
@@ -110,8 +111,8 @@ export const productsFor = Effect.fn("agents.productsFor")(function* (
   const found = yield* usable(gateway, source);
   if (!found) return [];
   // Passes go by the real clock, as the tokens of better-auth do.
-  const now = (yield* realTime).getTime();
-  const expiresAt = new Date(now + PASS_SECONDS * 1000).toISOString();
+  const now = yield* realTime;
+  const expiresAt = isoAfter(now, PASS_SECONDS * 1000);
   const made = yield* Effect.all(
     found.products
       .filter((product) => handle === undefined || product.handle === handle)
@@ -124,7 +125,7 @@ export const productsFor = Effect.fn("agents.productsFor")(function* (
     { concurrency: 8 },
   );
   yield* batch([
-    sql`DELETE FROM kit_passes WHERE expires_at <= ${new Date(now).toISOString()}`,
+    sql`DELETE FROM kit_passes WHERE expires_at <= ${now.toISOString()}`,
     ...made.map(
       ({ product, hash }) =>
         sql`INSERT INTO kit_passes (token_hash, source_hash, connection_id, target_id, scopes, expires_at)

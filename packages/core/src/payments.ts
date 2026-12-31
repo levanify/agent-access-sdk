@@ -3,37 +3,18 @@
  * says so in a signed message: coming back to our page proves nothing.
  */
 
-import { Console, Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import { packKey } from "./currency.ts";
 import { grantCredits } from "./directory/credits.ts";
 import { administer } from "./directory/organizations.ts";
 import type { Account } from "./directory/types.ts";
-import { noAnswer, refused } from "./errors.ts";
+import { refused } from "./errors.ts";
 import { currentTime, Settings } from "./host.ts";
 import { readText } from "./http/body.ts";
 import { json } from "./http/respond.ts";
-import { withCrypto } from "./tokens.ts";
+import { isSigned, openCheckout } from "./stripe.ts";
 
 export { packKey };
-
-const STRIPE = "https://api.stripe.com/v1/checkout/sessions";
-
-class StripeAway extends Schema.TaggedError<StripeAway, { readonly brand: unique symbol }>()(
-  "StripeAway",
-  {},
-) {}
-/** Null when nothing came. Why does not matter, and could quote what was asked. */
-const fromStripe = <A>(ask: () => Promise<A>) =>
-  Effect.tryPromise({ try: ask, catch: () => new StripeAway() }).pipe(
-    Effect.catchTag("StripeAway", () => Effect.succeed(null)),
-  );
-
-const Session = Schema.Struct({
-  url: Schema.String.check(
-    Schema.makeFilter((url) => URL.canParse(url) && new URL(url).protocol === "https:"),
-  ),
-});
-const readSession = Schema.decodeUnknownResult(Session);
 
 /** Returns the address of Stripe's page. */
 export const startCheckout = Effect.fn("payments.startCheckout")(function* (
@@ -47,32 +28,20 @@ export const startCheckout = Effect.fn("payments.startCheckout")(function* (
   if (!payments || !pack)
     return yield* refused("invalid", "This offer has changed. Reload the page and choose again.");
   const back = `${appOrigin}/organizations/${organization}/usage`;
-  const response = yield* fromStripe(() =>
-    fetch(STRIPE, {
-      method: "POST",
-      headers: { authorization: `Bearer ${payments.secretKey}` },
-      signal: AbortSignal.timeout(20_000),
-      body: new URLSearchParams({
-        mode: "payment",
-        "line_items[0][quantity]": "1",
-        "line_items[0][price_data][currency]": pack.currency,
-        "line_items[0][price_data][unit_amount]": String(pack.price),
-        "line_items[0][price_data][product_data][name]": `${pack.credits} credits for ${name}`,
-        "metadata[organization]": organization,
-        "metadata[credits]": String(pack.credits),
-        "metadata[person]": by.id,
-        customer_email: by.email,
-        success_url: `${back}?done=paid`,
-        cancel_url: back,
-      }),
-    }),
-  );
-  const answer = readSession(response && (yield* fromStripe(() => response.json())));
-  if (response?.ok && Result.isSuccess(answer)) return answer.success.url;
-  yield* Console.error(`Stripe refused to start a payment: status ${response?.status ?? "none"}`);
-  return yield* noAnswer("The payment page cannot be opened now. Try again later.");
+  return yield* openCheckout(payments.secretKey, {
+    mode: "payment",
+    "line_items[0][quantity]": "1",
+    "line_items[0][price_data][currency]": pack.currency,
+    "line_items[0][price_data][unit_amount]": String(pack.price),
+    "line_items[0][price_data][product_data][name]": `${pack.credits} credits for ${name}`,
+    "metadata[organization]": organization,
+    "metadata[credits]": String(pack.credits),
+    "metadata[person]": by.id,
+    customer_email: by.email,
+    success_url: `${back}?done=paid`,
+    cancel_url: back,
+  });
 });
-
 /** What we read of `checkout.session.completed` and `checkout.session.async_payment_succeeded`. */
 const Filled = Schema.String.check(Schema.isMinLength(1));
 const Paid = Schema.Struct({
@@ -127,31 +96,4 @@ export const stripeMessage = Effect.fn("payments.stripeMessage")(function* (requ
     ),
   );
   return json({ received: true });
-});
-
-/** How Stripe signs: https://docs.stripe.com/webhooks#verify-manually */
-const isSigned = Effect.fnUntraced(function* (
-  body: string,
-  header: string,
-  secret: string,
-  now: Date,
-) {
-  const parts = header.split(",").map((part) => part.trim().split("="));
-  const time = parts.find(([name]) => name === "t")?.[1] ?? "";
-  // An old message with a good signature may have been recorded by somebody.
-  if (!/^\d+$/.test(time) || Math.abs(now.getTime() / 1000 - Number(time)) > 5 * 60) return false;
-  const text = new TextEncoder();
-  const key = yield* withCrypto(() =>
-    crypto.subtle.importKey("raw", text.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-      "verify",
-    ]),
-  );
-  // More than one while the secret is being replaced.
-  for (const [name, hex = ""] of parts)
-    if (name === "v1" && /^[0-9a-f]{64}$/.test(hex)) {
-      const bytes = Uint8Array.from(hex.match(/../g) ?? [], (pair) => Number.parseInt(pair, 16));
-      const signed = text.encode(`${time}.${body}`);
-      if (yield* withCrypto(() => crypto.subtle.verify("HMAC", key, bytes, signed))) return true;
-    }
-  return false;
 });

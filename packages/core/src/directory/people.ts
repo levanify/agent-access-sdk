@@ -1,14 +1,15 @@
 /** Accounts: who exists, whose address is confirmed, passwords and links to set a new one. */
 
+import { email } from "@agent-kit/product/effect/schema";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
-import { Effect } from "effect";
-import { z } from "zod";
+import { Effect, Result, Schema } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
 import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import { networkOf } from "../network.ts";
 import type { Statement } from "../ports.ts";
+import { isoAfter } from "../times.ts";
 import { hashToken, newId, newToken, withCrypto } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import type { Account } from "./types.ts";
@@ -33,11 +34,11 @@ const toAccount = (row: PersonRow): Account => ({
   signedOutAt: row.signed_out_at,
 });
 
-const Email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const decodeEmail = Schema.decodeUnknownResult(email.check(Schema.isMaxCodePoints(254)));
 export const readEmail = Effect.fn("people.readEmail")(function* (text: string) {
-  const result = Email.safeParse(text);
-  if (!result.success) return yield* refused("invalid", "Enter a full email address.");
-  return result.data;
+  const read = decodeEmail(text.trim().toLowerCase());
+  if (Result.isFailure(read)) return yield* refused("invalid", "Enter a full email address.");
+  return read.success;
 });
 export const readName = Effect.fn("people.readName")(function* (
   text: string,
@@ -51,7 +52,7 @@ export const readName = Effect.fn("people.readName")(function* (
 });
 
 const inMs = Effect.fnUntraced(function* (ms: number) {
-  return new Date((yield* currentTime).getTime() + ms).toISOString();
+  return isoAfter(yield* currentTime, ms);
 });
 
 export { inMs as after };
@@ -417,10 +418,10 @@ export const expiredRows = Effect.fn("people.expiredRows")(function* () {
       params: [ours.toISOString()],
     })),
     // Anyone may register a client, so those that nobody allows do not stay.
-    sql`DELETE FROM auth_oauth_client WHERE updated_at < ${new Date(real.getTime() - DAY).toISOString()}
+    sql`DELETE FROM auth_oauth_client WHERE updated_at < ${isoAfter(real, -DAY)}
         AND client_id NOT IN (SELECT id FROM projects)
         AND client_id NOT IN (SELECT client_id FROM connections WHERE client_id IS NOT NULL)`,
     // Work whose server died long ago. Until then `settle` still finds it.
-    sql`DELETE FROM usage WHERE reserved_until < ${new Date(ours.getTime() - 7 * DAY).toISOString()}`,
+    sql`DELETE FROM usage WHERE reserved_until < ${isoAfter(ours, -7 * DAY)}`,
   ];
 });

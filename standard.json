@@ -1,7 +1,5 @@
 {
   "maxLines": {
-    "packages/core/src/auth/index.ts": 639,
-    "packages/core/src/portal/organization.tsx": 716,
     "packages/core/test/sign-in.test.ts": 652
   },
   "map": [
@@ -96,9 +94,239 @@
       "holds": "the entry with promises"
     },
     {
-      "path": "packages/core/",
+      "path": "packages/core/src/promises.ts",
+      "kind": "runtime",
+      "holds": "every function with a promise, and what the host supplies as services"
+    },
+    {
+      "path": "packages/core/src/index.ts",
+      "kind": "index",
+      "holds": "the entry"
+    },
+    {
+      "path": "packages/core/src/ids.ts",
+      "kind": "index",
+      "holds": "for tests: what is kept of a token"
+    },
+    {
+      "path": "packages/core/src/db/sql.ts",
+      "kind": "index",
+      "holds": "for drivers and tests: SQL and its errors"
+    },
+    {
+      "path": "packages/core/src/auth/server.ts",
+      "kind": "index",
+      "holds": "for tests: the better-auth servers"
+    },
+    {
+      "path": "packages/core/src/config.ts",
+      "kind": "rules",
+      "holds": "what the environment says, checked"
+    },
+    {
+      "path": "packages/core/src/ports.ts",
+      "kind": "data",
+      "holds": "what a host supplies and what is configured"
+    },
+    {
+      "path": "packages/core/src/host.ts",
+      "kind": "data",
+      "holds": "the same as services, and the two clocks"
+    },
+    {
+      "path": "packages/core/src/errors.ts",
+      "kind": "data",
+      "holds": "what can go wrong and is expected"
+    },
+    {
+      "path": "packages/core/src/inputs.ts",
+      "kind": "data",
+      "holds": "what both APIs take"
+    },
+    {
+      "path": "packages/core/src/currency.ts",
+      "kind": "rules",
+      "holds": "how money is counted, and the name of a pack"
+    },
+    {
+      "path": "packages/core/src/network.ts",
+      "kind": "rules",
+      "holds": "whom a request is counted against, and which host is this computer"
+    },
+    {
+      "path": "packages/core/src/stored.ts",
+      "kind": "rules",
+      "holds": "our own JSON in the database"
+    },
+    {
+      "path": "packages/core/src/tokens.ts",
       "kind": "services",
-      "holds": "the server: people, organizations, projects, agents, credits and its pages"
+      "holds": "ids, tokens and what is kept of them"
+    },
+    {
+      "path": "packages/core/src/times.ts",
+      "kind": "rules",
+      "holds": "times as the database keeps them"
+    },
+    {
+      "path": "packages/core/src/mail.ts",
+      "kind": "services",
+      "holds": "the letters that this server sends"
+    },
+    {
+      "path": "packages/core/src/stripe.ts",
+      "kind": "services",
+      "holds": "asking Stripe, and checking its signature"
+    },
+    {
+      "path": "packages/core/src/payments.ts",
+      "kind": "actions",
+      "holds": "buying credits with Stripe"
+    },
+    {
+      "path": "packages/core/src/places.ts",
+      "kind": "actions",
+      "holds": "addresses for programs that are neither projects nor agents"
+    },
+    {
+      "path": "packages/core/src/api.ts",
+      "kind": "actions",
+      "holds": "what projects ask, by name"
+    },
+    {
+      "path": "packages/core/src/operator.ts",
+      "kind": "actions",
+      "holds": "what the operator does with a program, by name"
+    },
+    {
+      "path": "packages/core/src/access.ts",
+      "kind": "edge",
+      "holds": "which part answers a request"
+    },
+    {
+      "path": "packages/core/src/db/",
+      "kind": "services",
+      "holds": "asking the database, and bringing it up to date"
+    },
+    {
+      "path": "packages/core/src/db/statement.ts",
+      "kind": "rules",
+      "holds": "SQL with its values"
+    },
+    {
+      "path": "packages/core/src/db/schema.ts",
+      "kind": "data",
+      "holds": "every step of the schema"
+    },
+    {
+      "path": "packages/core/src/directory/",
+      "kind": "services",
+      "holds": "people, organizations, projects, agents, credits, and who may do what"
+    },
+    {
+      "path": "packages/core/src/directory/types.ts",
+      "kind": "data",
+      "holds": "what the directory knows"
+    },
+    {
+      "path": "packages/core/src/directory/rules.ts",
+      "kind": "rules",
+      "holds": "what follows from that"
+    },
+    {
+      "path": "packages/core/src/http/",
+      "kind": "data",
+      "holds": "answers that every route shares"
+    },
+    {
+      "path": "packages/core/src/http/body.ts",
+      "kind": "services",
+      "holds": "reading a body that nobody vouches for"
+    },
+    {
+      "path": "packages/core/src/http/form.ts",
+      "kind": "actions",
+      "holds": "reading a form, which has to come from our own pages"
+    },
+    {
+      "path": "packages/core/src/http/answer.ts",
+      "kind": "actions",
+      "holds": "JSON in, and JSON or a refusal out"
+    },
+    {
+      "path": "packages/core/src/http/page.tsx",
+      "kind": "edge",
+      "holds": "a page as a response, with its headers"
+    },
+    {
+      "path": "packages/core/src/auth/",
+      "kind": "actions",
+      "holds": "signing in, invitations, letting apps in, tokens"
+    },
+    {
+      "path": "packages/core/src/auth/index.ts",
+      "kind": "edge",
+      "holds": "the addresses for signing in"
+    },
+    {
+      "path": "packages/core/src/auth/replies.ts",
+      "kind": "data",
+      "holds": "what signing in answers"
+    },
+    {
+      "path": "packages/core/src/auth/pages.tsx",
+      "kind": "views",
+      "holds": "the pages for it"
+    },
+    {
+      "path": "packages/core/src/auth/choices.tsx",
+      "kind": "views",
+      "holds": "the parts of a form that say for whom an app works"
+    },
+    {
+      "path": "packages/core/src/auth/better.ts",
+      "kind": "services",
+      "holds": "better-auth, set up three times"
+    },
+    {
+      "path": "packages/core/src/auth/adapter.ts",
+      "kind": "services",
+      "holds": "better-auth on our database"
+    },
+    {
+      "path": "packages/core/src/auth/clients.ts",
+      "kind": "services",
+      "holds": "what apps say about themselves"
+    },
+    {
+      "path": "packages/core/src/auth/servers.ts",
+      "kind": "services",
+      "holds": "asking better-auth, and who is signed in"
+    },
+    {
+      "path": "packages/core/src/portal/",
+      "kind": "edge",
+      "holds": "the pages for people, and what their buttons do"
+    },
+    {
+      "path": "packages/core/src/portal/shown.ts",
+      "kind": "data",
+      "holds": "a page before it is drawn"
+    },
+    {
+      "path": "packages/core/src/portal/work/",
+      "kind": "actions",
+      "holds": "what each page needs, and what each button does"
+    },
+    {
+      "path": "packages/core/src/portal/views/",
+      "kind": "views",
+      "holds": "how each page looks"
+    },
+    {
+      "path": "packages/core/test/",
+      "kind": "tests",
+      "holds": "the tests of the server, on every database"
     },
     {
       "path": "packages/cli/",
@@ -121,5 +349,5 @@
       "holds": "the standard and the benchmark"
     }
   ],
-  "old": ["packages/core/", "packages/cli/", "targets/node/"]
+  "old": ["packages/cli/", "targets/node/"]
 }

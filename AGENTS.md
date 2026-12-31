@@ -27,7 +27,53 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `packages/client/src/actions.ts` | index | the recorder |
 | `packages/client/src/agents.ts` | index | the door for agents |
 | `packages/client/src/index.ts` | index | the entry with promises |
-| `packages/core/` | services | the server: people, organizations, projects, agents, credits and its pages |
+| `packages/core/src/promises.ts` | runtime | every function with a promise, and what the host supplies as services |
+| `packages/core/src/index.ts` | index | the entry |
+| `packages/core/src/ids.ts` | index | for tests: what is kept of a token |
+| `packages/core/src/db/sql.ts` | index | for drivers and tests: SQL and its errors |
+| `packages/core/src/auth/server.ts` | index | for tests: the better-auth servers |
+| `packages/core/src/config.ts` | rules | what the environment says, checked |
+| `packages/core/src/ports.ts` | data | what a host supplies and what is configured |
+| `packages/core/src/host.ts` | data | the same as services, and the two clocks |
+| `packages/core/src/errors.ts` | data | what can go wrong and is expected |
+| `packages/core/src/inputs.ts` | data | what both APIs take |
+| `packages/core/src/currency.ts` | rules | how money is counted, and the name of a pack |
+| `packages/core/src/network.ts` | rules | whom a request is counted against, and which host is this computer |
+| `packages/core/src/stored.ts` | rules | our own JSON in the database |
+| `packages/core/src/tokens.ts` | services | ids, tokens and what is kept of them |
+| `packages/core/src/times.ts` | rules | times as the database keeps them |
+| `packages/core/src/mail.ts` | services | the letters that this server sends |
+| `packages/core/src/stripe.ts` | services | asking Stripe, and checking its signature |
+| `packages/core/src/payments.ts` | actions | buying credits with Stripe |
+| `packages/core/src/places.ts` | actions | addresses for programs that are neither projects nor agents |
+| `packages/core/src/api.ts` | actions | what projects ask, by name |
+| `packages/core/src/operator.ts` | actions | what the operator does with a program, by name |
+| `packages/core/src/access.ts` | edge | which part answers a request |
+| `packages/core/src/db/` | services | asking the database, and bringing it up to date |
+| `packages/core/src/db/statement.ts` | rules | SQL with its values |
+| `packages/core/src/db/schema.ts` | data | every step of the schema |
+| `packages/core/src/directory/` | services | people, organizations, projects, agents, credits, and who may do what |
+| `packages/core/src/directory/types.ts` | data | what the directory knows |
+| `packages/core/src/directory/rules.ts` | rules | what follows from that |
+| `packages/core/src/http/` | data | answers that every route shares |
+| `packages/core/src/http/body.ts` | services | reading a body that nobody vouches for |
+| `packages/core/src/http/form.ts` | actions | reading a form, which has to come from our own pages |
+| `packages/core/src/http/answer.ts` | actions | JSON in, and JSON or a refusal out |
+| `packages/core/src/http/page.tsx` | edge | a page as a response, with its headers |
+| `packages/core/src/auth/` | actions | signing in, invitations, letting apps in, tokens |
+| `packages/core/src/auth/index.ts` | edge | the addresses for signing in |
+| `packages/core/src/auth/replies.ts` | data | what signing in answers |
+| `packages/core/src/auth/pages.tsx` | views | the pages for it |
+| `packages/core/src/auth/choices.tsx` | views | the parts of a form that say for whom an app works |
+| `packages/core/src/auth/better.ts` | services | better-auth, set up three times |
+| `packages/core/src/auth/adapter.ts` | services | better-auth on our database |
+| `packages/core/src/auth/clients.ts` | services | what apps say about themselves |
+| `packages/core/src/auth/servers.ts` | services | asking better-auth, and who is signed in |
+| `packages/core/src/portal/` | edge | the pages for people, and what their buttons do |
+| `packages/core/src/portal/shown.ts` | data | a page before it is drawn |
+| `packages/core/src/portal/work/` | actions | what each page needs, and what each button does |
+| `packages/core/src/portal/views/` | views | how each page looks |
+| `packages/core/test/` | tests | the tests of the server, on every database |
 | `packages/cli/` | edge | the command `agent-access` |
 | `targets/node/` | services | the server on Node, with SQLite or Postgres |
 | `examples/` | script | a project with everything in it |
@@ -43,7 +89,9 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | tests | tests, and what only they use | everything |
 | runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
 | pages | what runs in a browser | pages, client, rules, data |
+| actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| views | pages that the server draws | views, rules, data |
 | script | tools for the people and agents who work here | everything |
 
 <!-- /map -->

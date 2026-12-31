@@ -7,6 +7,7 @@ import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
 import { storedTexts } from "../stored.ts";
+import { isoAfter } from "../times.ts";
 import { hashToken, newId, newToken } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { KEY_PREFIX } from "./agents.ts";
@@ -243,7 +244,7 @@ export const passFor = Effect.fn("connections.passFor")(function* (
   const token = yield* newToken("pass");
   // Tokens go by the real clock, as those of better-auth do.
   const now = yield* realTime;
-  const expiresAt = new Date(now.getTime() + PASS_MINUTES * 60_000).toISOString();
+  const expiresAt = isoAfter(now, PASS_MINUTES * 60_000);
   const [, made] = yield* batch([
     sql`DELETE FROM auth_oauth_access_token
         WHERE user_id = ${person} AND client_id = ${from.id} AND expires_at < ${now.toISOString()}`,

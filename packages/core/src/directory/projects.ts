@@ -11,7 +11,7 @@ import type { Statement } from "../ports.ts";
 import { storedTexts } from "../stored.ts";
 import { hashToken, newId, newToken } from "../tokens.ts";
 import { readName } from "./people.ts";
-import { onlyScopes, PROJECT } from "./rules.ts";
+import { basicOf, onlyScopes, PROJECT } from "./rules.ts";
 import type { Account, Project } from "./types.ts";
 
 interface ProjectRow extends Omit<Project, "scopes" | "standard"> {
@@ -291,13 +291,8 @@ export const authenticate = Effect.fn("projects.authenticate")(function* (reques
     request.headers.get("authorization") ?? "",
   )?.[1];
   if (!encoded) return null;
-  let id: string;
-  let secret: string;
-  try {
-    [id = "", secret = ""] = atob(encoded).split(":");
-  } catch {
-    return null;
-  }
+  const [id = "", secret = ""] = basicOf(encoded);
+  if (!id && !secret) return null;
   // Found by the hash of a long random secret, so timing reveals nothing about it.
   const row = yield* first<ProjectRow>(
     sql`SELECT * FROM projects WHERE id = ${id} AND secret_hash = ${yield* hashToken(secret)}`,

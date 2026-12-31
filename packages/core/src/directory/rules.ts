@@ -1,5 +1,6 @@
 /** What follows from what the directory knows, without asking it again. */
 import { SCOPES } from "@agent-access/client";
+import { Result } from "effect";
 import type { Product, Project } from "./types.ts";
 
 export const onlyScopes = (list: readonly string[]) =>
@@ -43,3 +44,10 @@ export function chosenProducts(form: URLSearchParams) {
 export const clientLabel = (name: string | null) =>
   // Control and direction characters could make one name look like another.
   name?.replace(/\p{C}/gu, "").trim().slice(0, 60) || "Unnamed app";
+
+/** The name and the password of Basic auth, or nothing when it is none. */
+export const basicOf = (encoded: string): string[] =>
+  Result.getOrElse(
+    Result.try(() => atob(encoded).split(":")),
+    () => [],
+  );

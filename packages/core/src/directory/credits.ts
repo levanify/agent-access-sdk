@@ -10,14 +10,13 @@ import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, Settings } from "../host.ts";
 import type { Statement } from "../ports.ts";
+import { isoAfter, monthStart } from "../times.ts";
 import { newId } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { fromStored, toStored } from "./organizations.ts";
 import type { Account, Project, UsageLine } from "./types.ts";
 
 const MOST = 1e9;
-export const monthStart = (now: Date) =>
-  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth())).toISOString();
 
 const balance = Effect.fnUntraced(function* (organization: string, person: string | null) {
   const now = yield* currentTime;
@@ -58,7 +57,7 @@ export const reserve = Effect.fn("credits.reserve")(function* (
 
   const now = yield* currentTime;
   const at = now.toISOString();
-  const until = new Date(now.getTime() + minutes * 60_000).toISOString();
+  const until = isoAfter(now, minutes * 60_000);
 
   /**
    * The same work again: nothing new is reserved while its credits are held. A reservation that ran
