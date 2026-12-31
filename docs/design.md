@@ -145,7 +145,7 @@ server died) ends by itself.
 
 | | |
 | --- | --- |
-| `packages/client` | What a project installs: types, the three kinds of people, sign-in, sharing and its dialog, usage. No dependencies |
+| `packages/client` | What a project installs: types, the three kinds of people, sign-in, sharing and its dialog, usage. It needs `effect` and nothing else, and the dialog needs nothing |
 | `packages/core` | The server: accounts, organizations, credits, OAuth, portal. Web APIs only |
 | `targets/node` | Runs it on Node with SQLite or Postgres |
 | `examples/notes` | A small project that uses all of it |

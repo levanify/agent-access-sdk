@@ -9,11 +9,13 @@ It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
 [latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.4.0.tgz
+pnpm add ./vendor/agent-access-client-0.5.0.tgz
+pnpm add --save-exact effect@4.2.3
 ```
 
-Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
-dependencies, and runs in Node, Workers and browsers.
+Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, and
+runs in Node and Workers. The only thing that it needs is `effect`, in exactly this version. The share dialog for
+browsers needs nothing.
 
 A program that sets up Agent Access itself also takes `agent-access-cli-<version>.tgz`, for `ensureProject`,
 `ensurePermits` and the command. It needs the client, so say in `pnpm.overrides` that `@agent-access/client` is the file
@@ -286,6 +288,34 @@ about 180 groups in the address. For more, let the page of your app post a form 
 These kinds answer who somebody is and what they belong to. What that person may open is decided in one
 place, in your product. That is why another kind is a small thing to add: implement `People`, and run it
 through `packages/client/test/people.test.ts`.
+
+## With Effect
+
+A program on [Effect](https://effect.website) takes the same from `@agent-access/client/effect`. The steps on this
+page stay the same.
+
+```ts
+import { Caller, enterAgent, enterPerson, layer, People } from "@agent-access/client/effect";
+
+// AGENT_ACCESS_…, HOST_APP_… or OWNER_KEY, read with Config. When it closes, it sends what agents did.
+const PeopleLive = layer({ project: "boards", origin, resource: `${origin}/mcp`, scopes: ["read", "write"] });
+
+const read = Effect.gen(function* () {
+  const { organization, person, principals, scopes, agent } = yield* Caller; // `agent` is null for a person.
+});
+
+// For an agent. It fails with `Respond`, which has the answer that makes the agent sign in.
+const entered = yield* enterAgent(request);
+yield* Effect.provideContext(read, entered.services);
+yield* entered.record({ action: "read_board", outcome: "ok" });
+
+// For a page, in this organization or in none.
+const byPerson = yield* enterPerson(request, organization);
+```
+
+Expected failures are `AccessRefused`, `AccessUnreachable` and `NotSignedIn`. Each has a `status`, a `code` and a
+`message` that says what to do next. In a test, `pretendPeople` of `@agent-access/client/effect/testing` has a `layer`
+with made-up people, and `calledBy(person, organization)` for one action.
 
 ## Test it
 

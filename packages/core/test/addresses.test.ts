@@ -172,3 +172,28 @@ test("a link to choose a password can be opened again, and used once, however cl
   expect([await signIn("chosen by Mia"), await signIn("somebody else's")]).toEqual([303, 403]);
   expect((await new Browser(world).send(link)).status).toBe(404);
 });
+
+// The three steps of a refresh that change something. Another one goes through just before each.
+test.each([
+  ["is given out", "SET revoked"],
+  ["is stored", "INSERT INTO auth_oauth_refresh_token"],
+  ["can be asked for again", "SET rotation_replay_response"],
+])(
+  "an agent that refreshes twice at one moment has one token that works, also when the second comes before the first %s",
+  async (_, step) => {
+    const { db, before, happened } = interruptible();
+    const { world, olive, acme, boards } = await start(db);
+    const { client, refresh_token = "" } = await connectAgent(olive, boards, acme);
+    const refresh = () =>
+      agentTokens(world, client, { grant_type: "refresh_token", refresh_token });
+    let second: Awaited<ReturnType<typeof refresh>> | undefined;
+    before(step, async () => {
+      second = await refresh();
+    });
+    const first = await refresh();
+    expect(happened()).toBe(true);
+    const given = new Set([first, second].flatMap((each) => each?.access_token ?? []));
+    expect(given.size).toBe(1);
+    for (const token of given) expect((await world.ask(boards, "agent", { token })).ok).toBe(true);
+  },
+);

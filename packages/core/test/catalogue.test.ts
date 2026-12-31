@@ -3,6 +3,8 @@ import { expect, test, vi } from "vitest";
 import catalogue from "../../../catalogue.json" with { type: "json" };
 import { COMMANDS } from "../../cli/src/commands.ts";
 import * as cli from "../../cli/src/index.ts";
+import * as effect from "../../client/src/effect/index.ts";
+import * as effectTesting from "../../client/src/effect/testing.ts";
 import * as client from "../../client/src/index.ts";
 import * as testing from "../../client/src/testing.ts";
 import { OPERATIONS } from "../src/api.ts";
@@ -55,6 +57,8 @@ test("every address, page, button, function and command is in the catalogue", as
   const functions = Object.entries({
     "@agent-access/client": client,
     "@agent-access/client/testing": testing,
+    "@agent-access/client/effect": effect,
+    "@agent-access/client/effect/testing": effectTesting,
     "@agent-access/client/share-element": element,
     "@agent-access/cli": cli,
   }).flatMap(([from, all]) => Object.keys(all).map((name) => `${from} ${name}`));

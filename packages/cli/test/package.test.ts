@@ -25,10 +25,15 @@ beforeAll(async () => {
     `file:./${files.find((file) => file.startsWith(`agent-access-${name}-`))}`,
   ]);
   const [client = []] = archives;
+  // The client leaves it to the product which copy there is.
+  const { peerDependencies } = JSON.parse(
+    await readFile(join(ROOT, "packages/client/package.json"), "utf8"),
+  ) as { peerDependencies: Record<string, string> };
   await writeFile(
     join(product, "package.json"),
     JSON.stringify({
-      ...{ name: "product", type: "module", dependencies: Object.fromEntries(archives) },
+      ...{ name: "product", type: "module" },
+      dependencies: { ...Object.fromEntries(archives), ...peerDependencies },
       // Neither is on npm, so what the CLI needs of the client comes from the file as well.
       pnpm: { overrides: Object.fromEntries([client]) },
     }),
@@ -70,6 +75,8 @@ test("every entry of the packages can be imported, and nothing else is in them",
     "@agent-access/client": expect.arrayContaining(["readPeople", "roleFrom", "AccessError"]),
     "@agent-access/client/share-element": ["AgentShare"],
     "@agent-access/client/testing": ["pretendPeople"],
+    "@agent-access/client/effect": expect.arrayContaining(["Caller", "enterAgent", "layer"]),
+    "@agent-access/client/effect/testing": ["pretendPeople"],
     "@agent-access/cli": expect.arrayContaining([
       ...["connectOperator", "ensurePermits", "ensureProject", "PRODUCTS"],
     ]),
@@ -79,6 +86,11 @@ test("every entry of the packages can be imported, and nothing else is in them",
       (await readdir(installed(name))).filter((file) => file !== "node_modules").sort(),
     ).toEqual(["LICENSE", "dist", "package.json"]);
   expect((await manifestOf("client")).dependencies).toBeUndefined();
+  // A page gets the share dialog alone, without Effect.
+  for (const file of ["share-element.js", "share-words.js"])
+    expect(await readFile(join(installed("client"), "dist", file), "utf8")).not.toMatch(
+      /from "(?!\.\/share-words)/,
+    );
   expect(run("pnpm", "exec", "agent-access", "--help")).toContain("agent-access connect");
 });
 
@@ -88,6 +100,9 @@ test("has types that a strict project accepts", async () => {
     `import { type People, readPeople, type Role } from "@agent-access/client";
      import "@agent-access/client/share-element";
      import { pretendPeople } from "@agent-access/client/testing";
+     import { Caller, enterAgent, People as Service } from "@agent-access/client/effect";
+     import { pretendPeople as pretend } from "@agent-access/client/effect/testing";
+     import { Effect } from "effect";
      import { connectOperator, ensureProject, type Ensured, PRODUCTS } from "@agent-access/cli";
      const project = { origin: "https://b.example", resource: "https://b.example/mcp", scopes: [] };
      export const people: People = readPeople({}, { ...project, project: "boards" });
@@ -95,6 +110,13 @@ test("has types that a strict project accepts", async () => {
      export const role: Promise<Role | null> = people.roleOf({ organization: null, shares: [] }, null);
      // @ts-expect-error The shares are missing, so the types are really there.
      people.roleOf({ organization: null }, null);
+     export const caller: Effect.Effect<string, unknown> = enterAgent(new Request(project.origin)).pipe(
+       Effect.flatMap(({ services }) => Effect.provideContext(Caller, services)),
+       Effect.map(({ person }) => person.id),
+       Effect.provide(pretend(project).layer),
+     );
+     // @ts-expect-error Nobody said who the people are.
+     export const nobody: Effect.Effect<unknown> = Service;
      const { name, url } = PRODUCTS.tables;
      const operator = connectOperator({ url, ownerKey: "" });
      export const ensured: Promise<Ensured> = ensureProject(operator, {

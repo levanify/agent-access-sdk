@@ -171,3 +171,24 @@ test("a pass is asked for once a minute, and a refusal is not remembered", async
   await access.pass("usr_1", boards);
   expect(world.asked).toHaveLength(4);
 });
+
+test("no text in a person or an address leads to the pass of another", async () => {
+  const asked: unknown[] = [];
+  const access = connectAccess(settings, {
+    fetch: async (_, init) => {
+      asked.push(JSON.parse(String(init?.body)));
+      return Response.json({ token: `pass_${asked.length}`, expiresAt: "" });
+    },
+  });
+  const pairs = [
+    ["usr_1\nx", "y"],
+    ["usr_1", "x\ny"],
+    ['usr_1","x', "y"],
+    ["usr_1", 'x","y'],
+  ] as const;
+  const passes = await Promise.all(
+    pairs.map(([person, resource]) => access.pass(person, resource)),
+  );
+  expect(passes.map((pass) => pass?.token)).toEqual(["pass_1", "pass_2", "pass_3", "pass_4"]);
+  expect(asked).toEqual(pairs.map(([person, resource]) => ({ person, resource })));
+});

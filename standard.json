@@ -3,5 +3,123 @@
     "packages/core/src/auth/index.ts": 639,
     "packages/core/src/portal/organization.tsx": 716,
     "packages/core/test/sign-in.test.ts": 652
-  }
+  },
+  "map": [
+    {
+      "path": "packages/client/src/api.ts",
+      "kind": "data",
+      "holds": "what the server and the projects say to each other"
+    },
+    {
+      "path": "packages/client/src/types.ts",
+      "kind": "data",
+      "holds": "what a project gives and gets, as promises"
+    },
+    {
+      "path": "packages/client/src/roles.ts",
+      "kind": "rules",
+      "holds": "what shares let somebody do, and the trace of a call"
+    },
+    {
+      "path": "packages/client/src/effect/",
+      "kind": "services",
+      "holds": "the package itself: the connection, signing in, agents, sharing, the recorder"
+    },
+    {
+      "path": "packages/client/src/effect/errors.ts",
+      "kind": "data",
+      "holds": "what can go wrong and is expected"
+    },
+    {
+      "path": "packages/client/src/effect/schemas.ts",
+      "kind": "data",
+      "holds": "what an answer of Agent Access has to be"
+    },
+    {
+      "path": "packages/client/src/effect/settings.ts",
+      "kind": "settings",
+      "holds": "which kind of people the environment chooses"
+    },
+    {
+      "path": "packages/client/src/effect/index.ts",
+      "kind": "index",
+      "holds": "the entry for programs on Effect"
+    },
+    {
+      "path": "packages/client/src/effect/testing.ts",
+      "kind": "tests",
+      "holds": "people that a test makes up"
+    },
+    {
+      "path": "packages/client/src/promises.ts",
+      "kind": "runtime",
+      "holds": "every function with a promise"
+    },
+    {
+      "path": "packages/client/src/testing.ts",
+      "kind": "tests",
+      "holds": "the made-up people, with promises"
+    },
+    {
+      "path": "packages/client/src/share-element.ts",
+      "kind": "pages",
+      "holds": "`<agent-share>`, without dependencies"
+    },
+    {
+      "path": "packages/client/src/share-words.ts",
+      "kind": "pages",
+      "holds": "what it says, in each language"
+    },
+    {
+      "path": "packages/client/src/contracts.ts",
+      "kind": "index",
+      "holds": "`api.ts` and the class of its errors"
+    },
+    {
+      "path": "packages/client/src/access.ts",
+      "kind": "index",
+      "holds": "the connection"
+    },
+    {
+      "path": "packages/client/src/actions.ts",
+      "kind": "index",
+      "holds": "the recorder"
+    },
+    {
+      "path": "packages/client/src/agents.ts",
+      "kind": "index",
+      "holds": "the door for agents"
+    },
+    {
+      "path": "packages/client/src/index.ts",
+      "kind": "index",
+      "holds": "the entry with promises"
+    },
+    {
+      "path": "packages/core/",
+      "kind": "services",
+      "holds": "the server: people, organizations, projects, agents, credits and its pages"
+    },
+    {
+      "path": "packages/cli/",
+      "kind": "edge",
+      "holds": "the command `agent-access`"
+    },
+    {
+      "path": "targets/node/",
+      "kind": "services",
+      "holds": "the server on Node, with SQLite or Postgres"
+    },
+    {
+      "path": "examples/",
+      "kind": "script",
+      "holds": "a project with everything in it"
+    },
+    {
+      "path": "scripts/",
+      "kind": "script",
+      "holds": "the standard and the benchmark"
+    }
+  ],
+  "old": ["packages/core/", "packages/cli/", "targets/node/"]
 }

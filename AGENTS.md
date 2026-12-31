@@ -5,10 +5,53 @@ decides whether a change is done. Nobody reads every change, so what it does not
 
 ## Where things go
 
+<!-- map: made from standard.json by `node scripts/standard.mjs --write` -->
+
+| Path | Kind | Holds |
+| --- | --- | --- |
+| `packages/client/src/api.ts` | data | what the server and the projects say to each other |
+| `packages/client/src/types.ts` | data | what a project gives and gets, as promises |
+| `packages/client/src/roles.ts` | rules | what shares let somebody do, and the trace of a call |
+| `packages/client/src/effect/` | services | the package itself: the connection, signing in, agents, sharing, the recorder |
+| `packages/client/src/effect/errors.ts` | data | what can go wrong and is expected |
+| `packages/client/src/effect/schemas.ts` | data | what an answer of Agent Access has to be |
+| `packages/client/src/effect/settings.ts` | settings | which kind of people the environment chooses |
+| `packages/client/src/effect/index.ts` | index | the entry for programs on Effect |
+| `packages/client/src/effect/testing.ts` | tests | people that a test makes up |
+| `packages/client/src/promises.ts` | runtime | every function with a promise |
+| `packages/client/src/testing.ts` | tests | the made-up people, with promises |
+| `packages/client/src/share-element.ts` | pages | `<agent-share>`, without dependencies |
+| `packages/client/src/share-words.ts` | pages | what it says, in each language |
+| `packages/client/src/contracts.ts` | index | `api.ts` and the class of its errors |
+| `packages/client/src/access.ts` | index | the connection |
+| `packages/client/src/actions.ts` | index | the recorder |
+| `packages/client/src/agents.ts` | index | the door for agents |
+| `packages/client/src/index.ts` | index | the entry with promises |
+| `packages/core/` | services | the server: people, organizations, projects, agents, credits and its pages |
+| `packages/cli/` | edge | the command `agent-access` |
+| `targets/node/` | services | the server on Node, with SQLite or Postgres |
+| `examples/` | script | a project with everything in it |
+| `scripts/` | script | the standard and the benchmark |
+
+| Kind | What it is | May import |
+| --- | --- | --- |
+| data | schemas, IDs and errors | data |
+| rules | product logic and calculations, as plain functions | rules, data |
+| services | rights, transactions, jobs and calls to other systems | services, rules, data, settings |
+| settings | what the program is told from outside, read once with Config | settings, data |
+| index | what a package shows to others: only export lines | what it shows |
+| tests | tests, and what only they use | everything |
+| runtime | the one bridge between promises and Effect, and the public functions with promises | everything |
+| pages | what runs in a browser | pages, client, rules, data |
+| edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
+| script | tools for the people and agents who work here | everything |
+
+<!-- /map -->
+
 | What you change | Where |
 | --- | --- |
-| What the server and the projects say to each other | `packages/client/src/contracts.ts`, then `packages/core/src/api.ts` |
-| What the CLI and scripts ask of the server | `OperatorApi` in `contracts.ts`, then `packages/core/src/operator.ts` |
+| What the server and the projects say to each other | `packages/client/src/api.ts` and `effect/schemas.ts`, then `packages/core/src/api.ts` |
+| What the CLI and scripts ask of the server | `OperatorApi` in `packages/client/src/api.ts`, then `packages/core/src/operator.ts` |
 | A rule about people, organizations, projects or agents | one file for each in `packages/core/src/directory/` |
 | Which products somebody may use in Kit | `packages/core/src/directory/products.ts` |
 | Whom a token speaks for | `packages/core/src/directory/agents.ts` |
@@ -16,7 +59,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Signing in and consent | `packages/core/src/auth/` |
 | A table or column | a new step at the end of `packages/core/src/db/schema.ts` |
 | What a cloud supplies | `packages/core/src/ports.ts`, then `targets/` |
-| What a product imports | `packages/client/src/` |
+| What a product imports | `packages/client/src/effect/`, then `promises.ts` for those without Effect |
 | An operation, page or button | also its row in `packages/core/test/operations.test.ts` or `pages.test.ts`, which the compiler or a test asks for |
 | Anything that others call | also `catalogue.json`, with the tests that fail when it breaks |
 | What opens something: a code, link, token, pass or key | also its row in `packages/core/test/ends.test.ts` |
@@ -28,7 +71,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Rule | Enforced by |
 | --- | --- |
 | `packages/core` and `packages/client` use web APIs only: no `node:` imports, `Buffer` or `process` | lint |
-| `packages/client` has no dependencies, and both packages can be installed and imported | `packages/cli/test/package.test.ts` |
+| `packages/client` needs only `effect`, which the product installs, its share dialog needs nothing, and both packages can be installed and imported | `packages/cli/test/package.test.ts` |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
 | On Postgres nothing outlives its transaction, and the login owns its database and nothing more | `targets/node/test/postgres.test.ts` |

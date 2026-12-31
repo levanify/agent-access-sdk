@@ -453,6 +453,50 @@
     ]
   },
   "functions": {
+    "@agent-access/cli KIT_GATEWAY": [
+      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
+    ],
+    "@agent-access/cli PRODUCTS": [
+      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
+    ],
+    "@agent-access/cli SecretMissing": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+    ],
+    "@agent-access/cli connectOperator": [
+      "packages/cli/test/cli.test.ts: explains what it cannot do"
+    ],
+    "@agent-access/cli ensureOrganization": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+    ],
+    "@agent-access/cli ensurePermits": [
+      "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
+    ],
+    "@agent-access/cli ensureProject": [
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different",
+      "packages/cli/test/cli.test.ts: setups that run at the same moment connect a product once"
+    ],
+    "@agent-access/cli projectAt": [
+      "packages/cli/test/parts.test.ts: a project is found by where agents reach it, and then by its page"
+    ],
+    "@agent-access/cli readEnv": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli readServer": [
+      "packages/cli/test/parts.test.ts: the owner key goes only where nobody can read it on the way"
+    ],
+    "@agent-access/cli readSettings": [
+      "packages/cli/test/cli.test.ts: reads settings as people write them"
+    ],
+    "@agent-access/cli settingsText": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli writeEnv": [
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
+    "@agent-access/cli writeSettings": [
+      "packages/cli/test/cli.test.ts: reads settings as people write them",
+      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
+    ],
     "@agent-access/client AccessError": [
       "packages/client/test/contracts.test.ts: an error says its status, so that a product can pass it on"
     ],
@@ -522,6 +566,100 @@
     "@agent-access/client traceOf": [
       "packages/client/test/actions.test.ts: a trace counts only when it is one"
     ],
+    "@agent-access/client/effect Access": [
+      "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
+    ],
+    "@agent-access/client/effect AccessRefused": [
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others",
+      "packages/client/test/effect.test.ts: the people of promises serve a program on Effect, as they are at that moment"
+    ],
+    "@agent-access/client/effect AccessUnreachable": [
+      "packages/client/test/effect.test.ts: %s is never asked twice",
+      "packages/client/test/effect.test.ts: nobody waits longer than ten seconds when %s, and the request ends",
+      "packages/client/test/effect.test.ts: an answer that is not one is refused, once and without asking again",
+      "packages/client/test/effect.test.ts: what went wrong never shows the project's secret"
+    ],
+    "@agent-access/client/effect Caller": [
+      "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person"
+    ],
+    "@agent-access/client/effect ERROR_CODES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client/effect NotSignedIn": [
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others"
+    ],
+    "@agent-access/client/effect OUTCOMES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client/effect People": [
+      "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person",
+      "packages/client/test/effect.test.ts: a question is asked again after 200 ms, and only once, when Access %s"
+    ],
+    "@agent-access/client/effect Principal": [
+      "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
+    ],
+    "@agent-access/client/effect ROLES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client/effect Respond": [
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others"
+    ],
+    "@agent-access/client/effect Role": [
+      "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
+    ],
+    "@agent-access/client/effect SCOPES": [
+      "packages/client/test/contracts.test.ts: the words that servers and products say to each other only become more"
+    ],
+    "@agent-access/client/effect Scope": [
+      "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
+    ],
+    "@agent-access/client/effect Trace": [
+      "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
+    ],
+    "@agent-access/client/effect WrongSettings": [
+      "packages/client/test/effect.test.ts: the settings choose one kind of people, and say what is wrong"
+    ],
+    "@agent-access/client/effect answerSharing": [
+      "packages/client/test/effect.test.ts: a project shares in its own transaction, and its own failures stay its own"
+    ],
+    "@agent-access/client/effect enterAgent": [
+      "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person",
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others"
+    ],
+    "@agent-access/client/effect enterPerson": [
+      "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person",
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others"
+    ],
+    "@agent-access/client/effect layer": [
+      "packages/client/test/effect.test.ts: the settings choose one kind of people, and say what is wrong"
+    ],
+    "@agent-access/client/effect layerAccess": [
+      "packages/client/test/effect.test.ts: a question is asked again after 200 ms, and only once, when Access %s",
+      "packages/client/test/effect.test.ts: a program that ends has said what its agents did",
+      "packages/client/test/effect.test.ts: a program ends after five seconds when Access does not answer, and nothing goes on"
+    ],
+    "@agent-access/client/effect layerFrom": [
+      "packages/client/test/effect.test.ts: the people of promises serve a program on Effect, as they are at that moment"
+    ],
+    "@agent-access/client/effect layerHostApp": [
+      "packages/client/test/effect.test.ts: one person holds the owner key, and an app vouches for its own people"
+    ],
+    "@agent-access/client/effect layerJustMe": [
+      "packages/client/test/effect.test.ts: one person holds the owner key, and an app vouches for its own people"
+    ],
+    "@agent-access/client/effect roleFrom": [
+      "packages/client/test/access.test.ts: the same is decided without waiting, from rules that were asked for before"
+    ],
+    "@agent-access/client/effect signHostPerson": [
+      "packages/client/test/effect.test.ts: one person holds the owner key, and an app vouches for its own people"
+    ],
+    "@agent-access/client/effect traceOf": [
+      "packages/client/test/actions.test.ts: a trace counts only when it is one"
+    ],
+    "@agent-access/client/effect/testing pretendPeople": [
+      "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person",
+      "packages/client/test/effect.test.ts: nobody gets a caller without signing in, nor in the organization of others"
+    ],
     "@agent-access/client/share-element AgentShare": [
       "examples/notes/test/dialog.test.ts: finds a colleague with the keyboard alone, and gives them access",
       "examples/notes/test/dialog.test.ts: opens to everybody, explains a refusal, and takes access away",
@@ -530,50 +668,6 @@
     "@agent-access/client/testing pretendPeople": [
       "packages/client/test/people.test.ts: somebody who signed in has a name, an organization, and what lets them in",
       "packages/client/test/people.test.ts: what somebody lost is closed to them, and to their agent"
-    ],
-    "@agent-access/cli KIT_GATEWAY": [
-      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
-    ],
-    "@agent-access/cli PRODUCTS": [
-      "packages/cli/test/parts.test.ts: the products of Agent Kit can all be connected to one server"
-    ],
-    "@agent-access/cli SecretMissing": [
-      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
-    ],
-    "@agent-access/cli connectOperator": [
-      "packages/cli/test/cli.test.ts: explains what it cannot do"
-    ],
-    "@agent-access/cli ensureOrganization": [
-      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
-    ],
-    "@agent-access/cli ensurePermits": [
-      "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
-    ],
-    "@agent-access/cli ensureProject": [
-      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different",
-      "packages/cli/test/cli.test.ts: setups that run at the same moment connect a product once"
-    ],
-    "@agent-access/cli projectAt": [
-      "packages/cli/test/parts.test.ts: a project is found by where agents reach it, and then by its page"
-    ],
-    "@agent-access/cli readEnv": [
-      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
-    ],
-    "@agent-access/cli readServer": [
-      "packages/cli/test/parts.test.ts: the owner key goes only where nobody can read it on the way"
-    ],
-    "@agent-access/cli readSettings": [
-      "packages/cli/test/cli.test.ts: reads settings as people write them"
-    ],
-    "@agent-access/cli settingsText": [
-      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
-    ],
-    "@agent-access/cli writeEnv": [
-      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
-    ],
-    "@agent-access/cli writeSettings": [
-      "packages/cli/test/cli.test.ts: reads settings as people write them",
-      "packages/cli/test/parts.test.ts: a file of settings keeps what others wrote, and is closed to others"
     ]
   },
   "commands": {
