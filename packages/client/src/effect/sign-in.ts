@@ -93,14 +93,16 @@ export function createSignIn(options: {
         "forbidden",
         "Agent Access did not sign you in. Go back to the start page and try again.",
       );
-    const person = yield* redeem(code, attempt);
+    const { person, after } = yield* redeem(code, attempt);
     const identity = yield* access.identity(person, { fresh: true });
     if (!identity) return yield* refused("forbidden", "This account was just removed.");
-    const session: typeof Session.Type = { person, signedOutAt: identity.signedOutAt };
+    // With what the token says, a sign-out between the two answers ends this session at once.
+    const signedOutAt = after === undefined ? identity.signedOutAt : after;
+    const session: typeof Session.Type = { person, signedOutAt };
     return go(attempt.to, [...done, ...(yield* seal("session", session, SESSION, request))]);
   });
 
-  /** The id of whoever signed in. */
+  /** Whoever signed in, and after which sign-out. Older servers leave that open. */
   const redeem = Effect.fnUntraced(function* (
     code: string,
     { verifier, nonce }: typeof Attempt.Type,
@@ -134,7 +136,8 @@ export function createSignIn(options: {
       typeof claims.exp === "number" &&
       claims.exp * 1000 > (yield* Clock.currentTimeMillis) - MINUTE;
     if (!right || typeof claims.sub !== "string") return yield* failed;
-    return claims.sub;
+    const { sub: person, signed_out_at: after } = claims;
+    return { person, after: after === null || typeof after === "string" ? after : undefined };
   });
 
   const who = Effect.fn("People.who")(function* (request: Request) {

@@ -5,6 +5,7 @@ import type { Sql } from "../src/index.ts";
 import {
   askConsent,
   Browser,
+  base64url,
   connectAgent,
   interruptible,
   join,
@@ -148,7 +149,10 @@ export function takingBack(database: () => Sql) {
     });
 
     /** Boards as our client makes it: it asks for the tokens, and then for the identity. */
-    const product = (between: () => Promise<void>) => {
+    const product = (
+      between: () => Promise<void>,
+      answered: (answer: Response) => Response | Promise<Response> = (answer) => answer,
+    ) => {
       const { appOrigin: url } = world.config;
       const { origin, resource, id, secret } = boards;
       asked = [];
@@ -159,7 +163,7 @@ export function takingBack(database: () => Sql) {
           const path = String(to).slice(url.length);
           asked.push(path);
           if (path === "/v1/identity" && asked.includes("/oauth2/token")) await between();
-          return world.fetch(path, init);
+          return answered(await world.fetch(path, init));
         },
       });
       return new Visitor(people);
@@ -170,21 +174,48 @@ export function takingBack(database: () => Sql) {
       return visitor.open(location(await browser.send(at)));
     };
 
-    test("a sign-in at a product that was under way is over soon, and Ann's is not", async () => {
+    /** As older servers answer, which do not say in the token which sign-out it is after. */
+    const older = async (answer: Response) => {
+      const sent = await answer.text();
+      const again = (text: string) => new Response(text, answer);
+      if (!sent.includes("id_token")) return again(sent);
+      const tokens = JSON.parse(sent) as { id_token: string };
+      const [head, body = "", signature] = tokens.id_token.split(".");
+      const claims = JSON.parse(atob(body.replaceAll("-", "+").replaceAll("_", "/"))) as object;
+      expect(claims).toHaveProperty("signed_out_at");
+      const rest = { ...claims, signed_out_at: undefined };
+      const id_token = [head, base64url(new TextEncoder().encode(JSON.stringify(rest))), signature];
+      return again(JSON.stringify({ ...tokens, id_token: id_token.join(".") }));
+    };
+    const enterWhile = async (answered?: typeof older) => {
       const { fake, ann, proves } = await signedIn();
       let proved = false;
       const visitor = product(async () => {
         if (!proved) await proves();
         proved = true;
-      });
+      }, answered);
       await enter(visitor, fake);
       expect(proved).toBe(true);
+      return { visitor, ann };
+    };
+
+    test("a sign-in at a product that was under way ends at once, and Ann's does not", async () => {
+      const { visitor, ann } = await enterWhile();
+      expect(await visitor.who(boards.origin)).toBeNull();
+      const hers = product(async () => {});
+      await enter(hers, ann);
+      expect(await hers.who(boards.origin)).toMatchObject({ person: { confirmed: true } });
+    });
+
+    test("a product that does not hear it from the token lets it end soon", async () => {
+      const { visitor, ann } = await enterWhile(older);
+      expect(await visitor.who(boards.origin)).not.toBeNull();
       const { clock } = world.ports;
       try {
         // A minute until the real time is told, and one more for what the product remembers.
         world.ports.clock = new Date(clock.getTime() + 2 * MINUTE + 1000);
         expect(await visitor.who(boards.origin)).toBeNull();
-        const hers = product(async () => {});
+        const hers = product(async () => {}, older);
         await enter(hers, ann);
         expect(await hers.who(boards.origin)).toMatchObject({ person: { confirmed: true } });
       } finally {

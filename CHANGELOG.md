@@ -10,6 +10,7 @@ For programs that use `@agent-access/cli`: **install `effect` too, exactly `4.2.
 For products that use `@agent-access/client`:
 
 - **Install `effect` too, exactly `4.2.3`: `pnpm add -E effect@4.2.3`.** Every entry needs it except `./share-element`, which a page still loads without anything else. Nothing that you call has changed.
+- **Security: update this in every product, after the server.** A sign-in that is under way while everything of that person ends is then over at once, and not within two minutes. It works with older servers too.
 - New for programs on Effect: `@agent-access/client/effect` has the same as services and layers, with the caller, the doors for agents and pages, sharing, credits and settings from `Config`. `@agent-access/client/effect/testing` has the made-up people for tests. [How to use it](docs/connect.md#with-effect).
 - A question that changes nothing is asked a second time after 200 ms when Agent Access is gone for a moment and no earlier answer is left. Reserving and settling credits and inviting somebody are never repeated.
 - An answer without the fields that every version has counts as no answer: the product gets the error `upstream`. Until now it went on with what was there. **A test of yours that answers in place of Agent Access has to give a whole identity.** Fields and words that the client does not know still pass.
