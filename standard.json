@@ -104,6 +104,11 @@
       "holds": "the entry"
     },
     {
+      "path": "packages/core/src/effect.ts",
+      "kind": "index",
+      "holds": "the entry for hosts on Effect"
+    },
+    {
       "path": "packages/core/src/ids.ts",
       "kind": "index",
       "holds": "for tests: what is kept of a token"
@@ -334,9 +339,79 @@
       "holds": "the command `agent-access`"
     },
     {
-      "path": "targets/node/",
+      "path": "targets/node/src/main.ts",
+      "kind": "start",
+      "holds": "starts the server, and stops it when it is told to"
+    },
+    {
+      "path": "targets/node/src/promises.ts",
+      "kind": "runtime",
+      "holds": "every function with a promise, and the server put together"
+    },
+    {
+      "path": "targets/node/src/environment.ts",
+      "kind": "settings",
+      "holds": "the environment of the process"
+    },
+    {
+      "path": "targets/node/src/errors.ts",
+      "kind": "data",
+      "holds": "what can go wrong on this computer"
+    },
+    {
+      "path": "targets/node/src/parts/",
       "kind": "services",
-      "holds": "the server on Node, with SQLite or Postgres"
+      "holds": "the database, mail, outbound requests, HTTP and settings on Node"
+    },
+    {
+      "path": "targets/node/src/parts/dialect.ts",
+      "kind": "rules",
+      "holds": "our SQL as Postgres takes it"
+    },
+    {
+      "path": "targets/node/src/parts/addresses.ts",
+      "kind": "services",
+      "holds": "which addresses are on the internet"
+    },
+    {
+      "path": "targets/node/src/http.ts",
+      "kind": "index",
+      "holds": "the HTTP server"
+    },
+    {
+      "path": "targets/node/src/server.ts",
+      "kind": "index",
+      "holds": "the whole server"
+    },
+    {
+      "path": "targets/node/src/settings.ts",
+      "kind": "index",
+      "holds": "what the server is told"
+    },
+    {
+      "path": "targets/node/src/mail.ts",
+      "kind": "index",
+      "holds": "mail through any SMTP server"
+    },
+    {
+      "path": "targets/node/src/outbound.ts",
+      "kind": "index",
+      "holds": "requests to the internet"
+    },
+    {
+      "path": "targets/node/src/postgres.ts",
+      "kind": "index",
+      "holds": "Postgres as the database"
+    },
+    {
+      "path": "targets/node/src/sqlite.ts",
+      "kind": "index",
+      "holds": "SQLite as the database"
+    },
+    {
+      "path": "targets/node/test/",
+      "kind": "tests",
+      "holds": "the tests of the server on Node"
     },
     {
       "path": "examples/",
@@ -349,5 +424,5 @@
       "holds": "the standard and the benchmark"
     }
   ],
-  "old": ["packages/cli/", "targets/node/"]
+  "old": ["packages/cli/"]
 }

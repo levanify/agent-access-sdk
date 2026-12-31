@@ -97,9 +97,15 @@ importers:
 
   targets/node:
     dependencies:
+      '@agent-access/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@agent-access/core':
         specifier: workspace:*
         version: link:../../packages/core
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
       nodemailer:
         specifier: 11.1.0
         version: 11.1.0

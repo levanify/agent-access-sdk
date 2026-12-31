@@ -29,6 +29,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `packages/client/src/index.ts` | index | the entry with promises |
 | `packages/core/src/promises.ts` | runtime | every function with a promise, and what the host supplies as services |
 | `packages/core/src/index.ts` | index | the entry |
+| `packages/core/src/effect.ts` | index | the entry for hosts on Effect |
 | `packages/core/src/ids.ts` | index | for tests: what is kept of a token |
 | `packages/core/src/db/sql.ts` | index | for drivers and tests: SQL and its errors |
 | `packages/core/src/auth/server.ts` | index | for tests: the better-auth servers |
@@ -75,7 +76,21 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `packages/core/src/portal/views/` | views | how each page looks |
 | `packages/core/test/` | tests | the tests of the server, on every database |
 | `packages/cli/` | edge | the command `agent-access` |
-| `targets/node/` | services | the server on Node, with SQLite or Postgres |
+| `targets/node/src/main.ts` | start | starts the server, and stops it when it is told to |
+| `targets/node/src/promises.ts` | runtime | every function with a promise, and the server put together |
+| `targets/node/src/environment.ts` | settings | the environment of the process |
+| `targets/node/src/errors.ts` | data | what can go wrong on this computer |
+| `targets/node/src/parts/` | services | the database, mail, outbound requests, HTTP and settings on Node |
+| `targets/node/src/parts/dialect.ts` | rules | our SQL as Postgres takes it |
+| `targets/node/src/parts/addresses.ts` | services | which addresses are on the internet |
+| `targets/node/src/http.ts` | index | the HTTP server |
+| `targets/node/src/server.ts` | index | the whole server |
+| `targets/node/src/settings.ts` | index | what the server is told |
+| `targets/node/src/mail.ts` | index | mail through any SMTP server |
+| `targets/node/src/outbound.ts` | index | requests to the internet |
+| `targets/node/src/postgres.ts` | index | Postgres as the database |
+| `targets/node/src/sqlite.ts` | index | SQLite as the database |
+| `targets/node/test/` | tests | the tests of the server on Node |
 | `examples/` | script | a project with everything in it |
 | `scripts/` | script | the standard and the benchmark |
 
@@ -92,6 +107,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | actions | one definition for each thing that an agent or a program can do | actions, services, rules, data |
 | edge | MCP, HTTP and commands: takes a call and gives it to an action | edge, actions, data, settings, views, client |
 | views | pages that the server draws | views, rules, data |
+| start | starts the program and puts all services together | everything |
 | script | tools for the people and agents who work here | everything |
 
 <!-- /map -->

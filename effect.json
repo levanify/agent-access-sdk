@@ -81,6 +81,21 @@
         "allowedUnstableApis": [],
         "overrides": [
           {
+            "include": ["targets/node/src/main.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "strictEffectProvide": "off",
+                "schemaSync": "off"
+              },
+              "allowedUnstableApis": [
+                "@effect/platform-node/NodeRuntime",
+                "@effect/platform-node/NodeServices",
+                "@effect/platform-bun/BunRuntime",
+                "@effect/platform-bun/BunServices"
+              ]
+            }
+          },
+          {
             "include": [
               "packages/client/src/effect/**/*",
               "packages/core/src/tokens.ts",
@@ -93,7 +108,8 @@
               "packages/core/src/auth/adapter.ts",
               "packages/core/src/auth/clients.ts",
               "packages/core/src/auth/servers.ts",
-              "targets/node/**/*"
+              "targets/node/src/parts/**/*",
+              "targets/node/src/parts/addresses.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -102,7 +118,11 @@
             }
           },
           {
-            "include": ["packages/client/src/promises.ts", "packages/core/src/promises.ts"],
+            "include": [
+              "packages/client/src/promises.ts",
+              "packages/core/src/promises.ts",
+              "targets/node/src/promises.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",
@@ -117,7 +137,10 @@
             }
           },
           {
-            "include": ["packages/client/src/effect/settings.ts"],
+            "include": [
+              "packages/client/src/effect/settings.ts",
+              "targets/node/src/environment.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "processEnv": "off",
@@ -134,7 +157,8 @@
               "packages/core/src/stored.ts",
               "packages/core/src/times.ts",
               "packages/core/src/db/statement.ts",
-              "packages/core/src/directory/rules.ts"
+              "packages/core/src/directory/rules.ts",
+              "targets/node/src/parts/dialect.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -156,7 +180,8 @@
               "packages/core/src/directory/types.ts",
               "packages/core/src/http/**/*",
               "packages/core/src/auth/replies.ts",
-              "packages/core/src/portal/shown.ts"
+              "packages/core/src/portal/shown.ts",
+              "targets/node/src/errors.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -204,6 +229,7 @@
               "packages/client/src/effect/testing.ts",
               "packages/client/src/testing.ts",
               "packages/core/test/**/*",
+              "targets/node/test/**/*",
               "examples/**/*",
               "scripts/**/*",
               "**/test/**/*",
@@ -218,8 +244,7 @@
               "**/*.config.*",
               "**/generated/**/*",
               "**/vendor/**/*",
-              "packages/cli/**/*",
-              "targets/node/**/*"
+              "packages/cli/**/*"
             ],
             "options": {
               "diagnosticSeverity": {
