@@ -131,7 +131,7 @@ export const signOutEverywhere = Effect.fn("people.signOutEverywhere")(function*
 
 /**
  * The account for an address that has just been confirmed. Somebody else may have claimed it first,
- * so all access that account gave them ends here.
+ * so every way to act as this person ends for them here. Whom they invited or let in stays.
  */
 export const confirm = Effect.fn("people.confirm")(function* (person: {
   email: string;

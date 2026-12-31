@@ -10,15 +10,16 @@ There was no release 0.5.0. **If a product has a client with that number, replac
 
 **Whom it concerns:** servers of every version from 0.1.0 to 0.4.0 where people have passwords. Not those where people sign in only with Google or a company account.
 
-**What was wrong:** somebody who holds an invitation link for the address of another person can make the account for it. When that person proves that the address is theirs, everything the other one had ends. What was being given to them in just that moment could stay: a key or a connection for an agent, a session here, or a session at a product.
+**What was wrong:** somebody who holds an invitation link for the address of another person can make the account for it. When that person proves that the address is theirs, every way to act as that person ends for the other one. What was being given to them in just that moment could stay: a key or a connection for an agent, a token with which an app works again once the person connects the same app, a session here, or a session at a product.
 
 **What to do:**
 
 1. Make a backup and update this server. This closes it here, and ends such a session at a product within two minutes.
 2. Then update `@agent-access/client` in every product. Such a session then ends at once. Products with an older client go on working meanwhile.
-3. The update does not take away what somebody has kept already. If somebody else may have used an account before its address was proved, ask that person to choose *Account > Sign out everywhere*, and to remove the agents that they do not know on the page *Agents*.
+3. The update does not take away what somebody has kept already. If somebody else may have used an account before its address was proved, ask that person to choose *Account > Sign out everywhere*, and to remove **every** agent on the page *Agents*, also those that they know. Then they connect anew what they need.
+4. If somebody else may have been admin of an organization with such an account before the address was proved, look at *People* and *Activity* of that organization. Remove the accounts and the open invitations that nobody knows, also those that such an account sent. Proving the address does not do that, in this version either.
 
-**What people notice:** whoever signs in to a product within a minute after they signed out everywhere or got their account back is sent to sign in once more, a minute or two later. That takes no click.
+**What people notice:** whoever signs in to a product within a minute after they signed out everywhere or got their account back is sent to sign in once more, a minute or two later. That takes no click. An app that renews its access just while it is removed, or while the account is taken back, has to be connected again.
 
 ## For programs and products
 
