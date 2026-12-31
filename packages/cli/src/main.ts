@@ -14,7 +14,7 @@ function read() {
   }
 }
 function refuse(why: string) {
-  process.stderr.write(`${why}\n\n${HELP}\n`);
+  process.stderr.write(`${why && `${why}\n`}\n${HELP}\n`);
   process.exitCode = 2;
 }
 const typed = read();
