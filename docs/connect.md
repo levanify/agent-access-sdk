@@ -9,7 +9,7 @@ It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
 [latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.5.0.tgz
+pnpm add ./vendor/agent-access-client-0.5.1.tgz
 pnpm add --save-exact effect@4.2.3
 ```
 

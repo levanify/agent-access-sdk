@@ -1,8 +1,10 @@
-# v0.5.0 · Written with Effect
+# v0.5.1 · Written with Effect
 
 **This version repairs a security fault. If people sign in to your server with passwords, update it now.** The other
 big change is inside: the server, the command and the client are written anew with Effect. Addresses, cookies, tokens,
 settings and what is stored stay as they were, and you can go back in the same way, but then the fault is back too.
+
+There was no release 0.5.0. **If a product has a client with that number, replace it with this one:** it does not have the repair.
 
 ## Security: access that outlasted the proof of an address
 
