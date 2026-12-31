@@ -6,6 +6,7 @@ import {
   acceptAsNew,
   askConsent,
   Browser,
+  connectAgent,
   idOf,
   interruptible,
   join,
@@ -132,6 +133,22 @@ test("an organization keeps an admin, also when the only other one steps down in
   expect(interrupt.happened()).toBe(true);
   expect(await olive.page(people)).toContain("Admin</span>");
   expect((await world.principals(boards, oliveId)).join()).toContain(`organization:${id}`);
+});
+
+test("an agent is nobody when its person is removed while it is asked about", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+  const person = await idOf(mia, boards);
+  const { access_token: token } = await connectAgent(mia, boards, id);
+  expect((await world.ask(boards, "agent", { token })).status).toBe(200);
+  interrupt.before("m.role, o.share_outside", () =>
+    olive.submit(`/organizations/${id}/people`, "remove", { person }),
+  );
+  const answer = await world.ask(boards, "agent", { token });
+  expect(interrupt.happened()).toBe(true);
+  const unknown = await world.ask(boards, "agent", { token: "nobody's" });
+  expect([answer.status, await answer.json()]).toEqual([404, await unknown.json()]);
 });
 
 test("an invitation that is withdrawn while somebody accepts it lets nobody in", async () => {
