@@ -22,8 +22,6 @@ export interface Settings {
   databaseUrl?: string | undefined;
   /** The most connections to Postgres. */
   databasePool: number;
-  /** Write one line for each request of a project. */
-  audit?: boolean;
   /** Links are shown and not sent when absent. */
   mail?: MailSettings | undefined;
   /**
@@ -50,7 +48,6 @@ export const settingsOf = Effect.fn("settings.settingsOf")(function* (env: Env) 
     dataDir,
     databaseUrl: env.DATABASE_URL || undefined,
     databasePool: yield* readNumber(env, "DATABASE_POOL", 5, 100),
-    audit: env.AGENT_ACCESS_AUDIT === "1",
     mail: yield* readMail(env),
     showOwnerKey: !production && !env.OWNER_KEY && isLocalHost(new URL(config.appOrigin).hostname),
   } satisfies Settings;

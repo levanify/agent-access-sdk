@@ -1,7 +1,7 @@
 import { type AddressInfo, connect } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
+import { createHttpServer, type HttpOptions } from "@agent-access/node/http";
 import { afterEach, expect, test, vi } from "vitest";
-import { createHttpServer, type HttpOptions } from "../src/http.ts";
 
 let close = () => {};
 afterEach(() => close());
@@ -155,3 +155,24 @@ test("a crash answers 500 and says nothing about why", async () => {
   expect(JSON.stringify(log.mock.calls)).not.toContain("secret-token");
   log.mockRestore();
 });
+
+test("a handler may give its answer without a promise", async () => {
+  const port = await serve((() => new Response("at once")) as never);
+  const answer = await fetch(`http://127.0.0.1:${port}/`);
+  expect([answer.status, await answer.text()]).toEqual([200, "at once"]);
+});
+
+test.each([
+  ["at once", () => undefined],
+  ["later", async () => undefined],
+])(
+  "a handler that answers nothing, %s, gets the visitor an error and keeps nobody waiting",
+  async (_, handler) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const port = await serve(handler as never);
+    const signal = AbortSignal.timeout(5_000);
+    expect((await fetch(`http://127.0.0.1:${port}/`, { signal })).status).toBe(500);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  },
+);

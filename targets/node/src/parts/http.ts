@@ -21,31 +21,21 @@ export interface HttpOptions {
 
 type Handler = (request: Request) => Promise<Response>;
 
-/** `gone` ends when nobody waits for the answer any more. */
-export const respond = Effect.fn("http.respond")(function* (
-  handler: Handler,
-  options: HttpOptions,
-  incoming: IncomingMessage,
-  outgoing: ServerResponse,
-  gone: AbortSignal,
-) {
-  yield* exchange(handler, options, incoming, outgoing, gone).pipe(
-    Effect.catchTag("SystemFailed", ({ cause }) => {
-      // The visitor closed the page or the connection dropped: nobody is left to answer.
-      if (outgoing.destroyed || incoming.destroyed) return Effect.void;
-      return Effect.andThen(
-        Console.error(`${incoming.method} failed:`, cause),
-        Effect.sync(() => {
-          if (outgoing.headersSent) outgoing.destroy();
-          else
-            outgoing.writeHead(500, { "content-type": "text/plain" }).end("Something went wrong\n");
-        }),
-      );
+/** Whatever went wrong, nobody is left waiting for an answer. */
+export const broken = (cause: unknown, incoming: IncomingMessage, outgoing: ServerResponse) => {
+  // The visitor closed the page or the connection dropped: nobody is left to answer.
+  if (outgoing.destroyed || incoming.destroyed) return Effect.void;
+  return Effect.andThen(
+    Console.error(`${incoming.method} failed:`, cause),
+    Effect.sync(() => {
+      if (outgoing.headersSent) outgoing.destroy();
+      else outgoing.writeHead(500, { "content-type": "text/plain" }).end("Something went wrong\n");
     }),
   );
-});
+};
 
-const exchange = Effect.fnUntraced(function* (
+/** `gone` ends when nobody waits for the answer any more. */
+export const respond = Effect.fn("http.respond")(function* (
   handler: Handler,
   options: HttpOptions,
   incoming: IncomingMessage,
@@ -60,7 +50,10 @@ const exchange = Effect.fnUntraced(function* (
     outgoing.writeHead(400, { "content-type": "text/plain" }).end("Bad request\n");
     return;
   }
-  const response = yield* Effect.tryPromise({ try: () => handler(request), catch: failed });
+  const response = yield* Effect.tryPromise({
+    try: () => Promise.resolve(handler(request)),
+    catch: failed,
+  });
   yield* send(response, incoming, outgoing);
 });
 

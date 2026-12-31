@@ -9,15 +9,18 @@ import {
   ConfigError,
   createAccess,
   type Env,
+  GuardFailed,
   migrate,
   type Outbound,
   type SendMail,
   type Sql,
 } from "@agent-access/core";
+import * as core from "@agent-access/core/effect";
 import { DatabaseFailed, SettingsWrong } from "@agent-access/core/effect";
 import { Cause, Console, DateTime, Effect, Exit, FiberSet, Scope } from "effect";
+import { environment } from "./environment.ts";
 import { failed, SystemFailed } from "./errors.ts";
-import { type HttpOptions, IDLE_MS, respond } from "./parts/http.ts";
+import { broken, type HttpOptions, IDLE_MS, respond } from "./parts/http.ts";
 import { type MailSettings, mailer } from "./parts/mail.ts";
 import { outbound } from "./parts/outbound.ts";
 import { listening } from "./parts/server.ts";
@@ -28,6 +31,7 @@ import * as sqlite from "./parts/sqlite.ts";
 const errorOf = (failure: unknown): unknown => {
   if (failure instanceof SystemFailed || failure instanceof DatabaseFailed) return failure.cause;
   if (failure instanceof AccessUnreachable) return new AccessError("upstream", failure.message);
+  if (failure instanceof core.GuardFailed) return new GuardFailed();
   if (failure instanceof SettingsWrong) return new ConfigError(failure.message);
   return failure;
 };
@@ -85,7 +89,11 @@ export function createHttpServer(
   return createServer({ keepAliveTimeout: IDLE_MS }, (incoming, outgoing) => {
     const gone = new AbortController();
     outgoing.on("close", () => gone.abort());
-    Effect.runFork(respond(handler, options, incoming, outgoing, gone.signal));
+    Effect.runFork(
+      respond(handler, options, incoming, outgoing, gone.signal).pipe(
+        Effect.catchCause((cause) => broken(errorOf(Cause.squash(cause)), incoming, outgoing)),
+      ),
+    );
   });
 }
 
@@ -122,7 +130,8 @@ export const running = Effect.fn("server.running")(function* (settings: Settings
     {
       db,
       audit(entry) {
-        if (settings.audit)
+        // From here and not from the settings, which a program may have made itself.
+        if (environment.AGENT_ACCESS_AUDIT === "1")
           print(JSON.stringify({ at: now().toISOString(), event: "access", ...entry }));
       },
       outbound: createOutbound(),
