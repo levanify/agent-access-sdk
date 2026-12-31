@@ -22,7 +22,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "@agent-access/core/html",
+    "jsxImportSource": "@agent-kit/product/html",
     "types": ["node"]
   },
   "include": [

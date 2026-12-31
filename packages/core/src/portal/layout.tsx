@@ -1,6 +1,6 @@
+import { type Child, raw } from "@agent-kit/product/html/jsx-runtime";
 import type { AgentScope } from "../auth/server.ts";
 import type { Account } from "../directory/people.ts";
-import { type Child, raw } from "../html/jsx-runtime.ts";
 import { STYLES } from "./styles.ts";
 
 export type Place =

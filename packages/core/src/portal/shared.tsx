@@ -1,8 +1,8 @@
 import type { OrganizationRole } from "@agent-access/client";
+import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { redirect } from "../auth/request.ts";
 import type { Organization } from "../directory/organizations.ts";
 import type { Account } from "../directory/people.ts";
-import type { Child } from "../html/jsx-runtime.ts";
 import type { Context } from "../ports.ts";
 import { Copy, htmlPage, type Inside, type Place, Problem } from "./layout.tsx";
 

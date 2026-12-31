@@ -1,5 +1,6 @@
 /** The pages of one organization. Members see most of them, and only admins can change anything. */
 import type { OrganizationRole } from "@agent-access/client";
+import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { redirect } from "../auth/request.ts";
 import { decimals } from "../currency.ts";
 import { type ActivityEntry, recentActivity } from "../directory/activity.ts";
@@ -26,7 +27,6 @@ import {
   setRules,
   takeOutOfGroup,
 } from "../directory/organizations.ts";
-import type { Child } from "../html/jsx-runtime.ts";
 import { CHECKOUT, packKey, startCheckout } from "../payments.ts";
 import type { Pack } from "../ports.ts";
 import { actionsPage } from "./actions.tsx";
