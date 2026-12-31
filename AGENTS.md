@@ -129,15 +129,17 @@ decides whether a change is done. Nobody reads every change, so what it does not
 
 | What you change | Where |
 | --- | --- |
-| What the server and the projects say to each other | `packages/client/src/api.ts` and `effect/schemas.ts`, then `packages/core/src/api.ts` |
-| What the CLI and scripts ask of the server | `OperatorApi` in `packages/client/src/api.ts`, then `packages/core/src/operator.ts` |
+| What the server and the projects say to each other | `packages/client/src/api.ts` and `packages/client/src/effect/schemas.ts`, then `packages/core/src/inputs.ts` and `api.ts` |
+| What the CLI and scripts ask of the server | `OperatorApi` in `packages/client/src/api.ts`, then `packages/core/src/inputs.ts` and `operator.ts` |
 | A rule about people, organizations, projects or agents | one file for each in `packages/core/src/directory/` |
 | Which products somebody may use in Kit | `packages/core/src/directory/products.ts` |
 | Whom a token speaks for | `packages/core/src/directory/agents.ts` |
-| A page of the portal | `packages/core/src/portal/`, one file for each page |
-| Signing in and consent | `packages/core/src/auth/` |
+| A page of the portal | what a button does in `packages/core/src/portal/work/`, what people see in `portal/views/` |
+| Signing in and consent | `packages/core/src/auth/`. Only `better.ts` and `servers.ts` know the library that signs people in |
 | A table or column | a new step at the end of `packages/core/src/db/schema.ts` |
-| What a cloud supplies | `packages/core/src/ports.ts`, then `targets/` |
+| What a cloud supplies | `packages/core/src/ports.ts`, then `targets/`. Ports give promises, so that a host needs no Effect |
+| A command | its line in `packages/cli/src/commands.ts`, then `packages/cli/src/work/` |
+| A setting of the server | `packages/core/src/config.ts`, or `targets/node/src/parts/settings.ts` for Node alone |
 | What a product imports | `packages/client/src/effect/`, then `promises.ts` for those without Effect |
 | An operation, page or button | also its row in `packages/core/test/operations.test.ts` or `pages.test.ts`, which the compiler or a test asks for |
 | Anything that others call | also `catalogue.json`, with the tests that fail when it breaks |
@@ -154,7 +156,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
 | On Postgres nothing outlives its transaction, and the login owns its database and nothing more | `targets/node/test/postgres.test.ts` |
-| A new field of an operation is left out until its schema has it | zod in `api.ts` and `operator.ts` |
+| A new field of an operation is left out until its schema has it | the schemas in `packages/core/src/inputs.ts` |
 | What agents did is stored without anything that somebody wrote | `Action` in `api.ts` |
 | Every activity has a sentence on the page | the type of `sentence()` |
 | Every address, page, button, export and command is in `catalogue.json` | `packages/core/test/catalogue.test.ts` |
@@ -174,7 +176,8 @@ Nothing fails when you skip these, so read them.
 - Decide inside the transaction. A check before it is only there to give a good reason.
 - What changes an organization and its activity entry (`logged`) go in the same batch.
 - Principals are never reused, and nothing resolves an email address to a stranger's account.
-- Expected failures are `AccessError` with a message that says what to do next.
+- Expected failures are tagged errors with a message that says what to do next. `promises.ts` makes the `AccessError` of
+  them that others know. A function names in its type the services that it touches, so keep those few.
 - Never log or store: tokens, secrets, passwords, or what somebody typed.
 - Comments say why, not what. No dead code, no speculative options.
 - Releases are plain numbers. All packages have the same one.
