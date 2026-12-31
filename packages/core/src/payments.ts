@@ -10,7 +10,7 @@ import { administer } from "./directory/organizations.ts";
 import type { Account } from "./directory/types.ts";
 import { refused } from "./errors.ts";
 import { currentTime, Settings } from "./host.ts";
-import { readText } from "./http/body.ts";
+import { readSent } from "./http/body.ts";
 import { json } from "./http/respond.ts";
 import { isSigned, openCheckout } from "./stripe.ts";
 
@@ -69,7 +69,7 @@ export const stripeMessage = Effect.fn("payments.stripeMessage")(function* (requ
   const { payments } = yield* Settings;
   if (!payments) return json({ error: "Payments are off." }, 404);
   if (request.method !== "POST") return json({ error: "Use POST." }, 405, { Allow: "POST" });
-  const body = yield* readText(request, 512 * 1024).pipe(
+  const body = yield* readSent(request, 512 * 1024).pipe(
     Effect.catchTag("AccessRefused", () => Effect.succeed(null)),
   );
   if (body === null) return json({ error: "Too large." }, 413);

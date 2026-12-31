@@ -4,7 +4,7 @@ import { tooMany } from "../directory/people.ts";
 import { projects } from "../directory/projects.ts";
 import { isProjectId, projectAt } from "../directory/rules.ts";
 import { Settings } from "../host.ts";
-import { readText } from "../http/body.ts";
+import { readSent } from "../http/body.ts";
 import { readRegistration } from "./clients.ts";
 import { asked, Servers } from "./servers.ts";
 import { tidy } from "./sign-in.ts";
@@ -60,7 +60,7 @@ export const forward = Effect.fn("auth.forward")(function* (request: Request, ur
     );
   const headers = new Headers(request.headers);
   headers.delete("cookie");
-  const given = registering ? yield* readRegistration(request) : yield* readText(request);
+  const given = registering ? yield* readRegistration(request) : yield* readSent(request);
   const forProject = isProjectId(clientOf(headers, given));
   const body = forProject
     ? secretAsHeader(headers, given)

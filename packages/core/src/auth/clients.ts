@@ -42,7 +42,10 @@ const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))
 export const readRegistration = Effect.fn("clients.readRegistration")(function* (request: Request) {
   const given = yield* readText(request, MAX_BYTES).pipe(
     Effect.flatMap(decode),
-    Effect.catchTag("SchemaError", () => Effect.succeed(null)),
+    Effect.catchTags({
+      SchemaError: () => Effect.succeed(null),
+      BodyBroken: () => Effect.succeed(null),
+    }),
   );
   if (typeof given !== "object" || given === null)
     return yield* refused("invalid", "Send the client's metadata as a JSON object.");
@@ -96,7 +99,9 @@ const fetchDocument = Effect.fnUntraced(function* (outbound: Parts["outbound"], 
     ),
   );
   if (response.status !== 200) return yield* no(`status ${response.status}`);
-  const text = yield* readText(response, MAX_BYTES);
+  const text = yield* readText(response, MAX_BYTES).pipe(
+    Effect.catchTag("BodyBroken", ({ cause }) => no(String(cause))),
+  );
   const given = oauthClientMetadataSchema.safeParse(
     yield* Effect.catchTag(decode(text), "SchemaError", () => no("it is no JSON")),
   );

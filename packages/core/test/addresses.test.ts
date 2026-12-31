@@ -4,6 +4,7 @@ import { createAuth } from "../src/auth/index.ts";
 import type { Sql } from "../src/index.ts";
 import {
   agentTokens,
+  askConsent,
   Browser,
   connectAgent,
   idOf,
@@ -85,6 +86,26 @@ test("over https the cookie of a sign-in is for this address only, and new with 
   const before = olive.cookies.get(name);
   await signIn();
   expect(olive.cookies.get(name)).not.toBe(before);
+});
+
+test("a client whose document or registration breaks off is refused like any other that is wrong", async () => {
+  const { world, olive, boards } = await start();
+  const breaking = (start: string) =>
+    new ReadableStream<Uint8Array>({
+      start: (body) => body.enqueue(new TextEncoder().encode(start)),
+      pull: (body) => body.error(new Error("connection lost")),
+    });
+  for (const start of [" ", '{"client_id":"https://app.example.com/client.json"']) {
+    world.ports.outbound = async () => new Response(breaking(start));
+    const { page } = await askConsent(olive, "https://app.example.com/client.json", {
+      resource: boards.resource,
+    });
+    expect(page, start).toContain("This server does not know that app");
+  }
+  const registered = await world.fetch("/oauth2/register", {
+    ...{ method: "POST", body: breaking('{"redirect_uris":'), duplex: "half" },
+  });
+  expect(registered.status).toBe(400);
 });
 
 test("an agent finds every address in one document, and each of them is there", async () => {

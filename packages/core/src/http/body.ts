@@ -11,7 +11,7 @@ class BodyBroken extends Schema.TaggedError<BodyBroken, { readonly brand: unique
   { cause: Schema.Defect() },
 ) {}
 
-/** Read a body without letting its sender decide how much. */
+/** Read a body without letting its sender decide how much. It may break off. */
 export const readText = Effect.fn("body.readText")(function* (
   { body }: Request | Response,
   limit = MAX_BODY,
@@ -31,7 +31,10 @@ export const readText = Effect.fn("body.readText")(function* (
           : Effect.succeed({ text: text + decoder.decode(chunk, { stream: true }), size: now });
       },
     ),
-    Effect.catchTag("BodyBroken", ({ cause }) => Effect.die(cause)),
   );
   return read.text + decoder.decode();
 });
+
+/** The same for a request that needs no answer when it breaks off, because its sender has left. */
+export const readSent = (request: Request, limit?: number) =>
+  readText(request, limit).pipe(Effect.catchTag("BodyBroken", ({ cause }) => Effect.die(cause)));

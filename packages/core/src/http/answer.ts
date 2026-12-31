@@ -4,7 +4,7 @@ import type { AccessFailure } from "@agent-access/client/effect";
 import type { Problem } from "@agent-kit/product/effect/schema";
 import { Effect, Schema } from "effect";
 import { type DatabaseFailed, refused } from "../errors.ts";
-import { readText } from "./body.ts";
+import { readSent } from "./body.ts";
 import { json } from "./respond.ts";
 
 export const refuse = (code: ErrorCode, message: string, status: number, headers = {}) =>
@@ -19,7 +19,7 @@ export const answer = <R>(
   request: Request,
   run: (body: unknown) => Effect.Effect<unknown, AccessFailure | DatabaseFailed, R>,
 ) =>
-  readText(request).pipe(
+  readSent(request).pipe(
     Effect.flatMap((text) =>
       Effect.catchTag(decode(text), "SchemaError", () =>
         Effect.fail(refused("invalid", "The body must be JSON.")),
