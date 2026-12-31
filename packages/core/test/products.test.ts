@@ -9,6 +9,8 @@ import {
 import { beforeEach, describe, expect, test } from "vitest";
 import { allowPage, stored } from "./cast.ts";
 import {
+  AGENT_CALLBACK,
+  askConsent,
   type Browser,
   connectAgent,
   idOf,
@@ -16,6 +18,7 @@ import {
   join,
   organization,
   type Project,
+  registerAgent,
   shown,
   World,
 } from "./support.ts";
@@ -183,6 +186,46 @@ describe("a permit", () => {
     await expect(world.permit(boards, `group:${group}`)).rejects.toThrow("Reload");
     expect(interrupt.happened()).toBe(true);
     expect(await permits()).toEqual([]);
+  });
+});
+
+describe("the answer on the consent page", () => {
+  const connections = async () =>
+    (await world.ports.db.batch([{ sql: "SELECT scopes FROM connections" }]))[0]?.rows;
+  const allow = { answer: "allow", scope: ["read", "write"] };
+
+  test("counts only for the request that this server signed", async () => {
+    const client = await registerAgent(world);
+    const asked = { resource: boards.resource, scope: "read" };
+    const { request } = await askConsent(mia, client, asked);
+    for (const [from, to] of [
+      ["scope=read", "scope=read+write"],
+      [encodeURIComponent(AGENT_CALLBACK), encodeURIComponent("https://evil.example/")],
+      ["sig=", "sig=x"],
+    ] as const) {
+      expect(request).toContain(from);
+      const changed = { ...allow, organization: acme, request: request.replace(from, to) };
+      expect((await mia.post("/oauth2/consent", changed)).status, to).toBe(400);
+    }
+    expect(await connections()).toEqual([]);
+  });
+
+  test("gives no more than what the app asked for", async () => {
+    const client = await registerAgent(world);
+    const asked = { resource: boards.resource, scope: "read" };
+    const { request } = await askConsent(mia, client, asked);
+    await mia.post("/oauth2/consent", { ...allow, organization: acme, request });
+    expect(await connections()).toEqual([{ scopes: '["read"]' }]);
+  });
+
+  test("chooses only products that the person may use, also when they may later", async () => {
+    const sites = await world.project("Sites");
+    await world.permit(boards, `organization:${acme}`);
+    const chosen = [boards.id, sites.id];
+    const { access_token: token } = await connectAgent(mia, kit, acme, ["read"], undefined, chosen);
+    await world.permit(sites, `organization:${acme}`);
+    const products = await world.call(kit, "products", { token });
+    expect(products.map(({ handle }) => handle)).toEqual(["boards"]);
   });
 });
 
