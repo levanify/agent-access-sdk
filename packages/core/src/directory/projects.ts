@@ -122,9 +122,8 @@ export async function projectsInFull({ ports }: Context): Promise<ConnectedProje
   return rows.map((row) => {
     const { handle, standard, ...project } = toProject(row);
     const [callback = ""] = JSON.parse(row.redirect_uris) as string[];
-    return {
-      ...{ ...project, callback, handle: handle ?? undefined, standard: standard ?? undefined },
-    };
+    const given = { handle: handle ?? undefined, standard: standard ?? undefined };
+    return { ...project, ...given, callback };
   });
 }
 
