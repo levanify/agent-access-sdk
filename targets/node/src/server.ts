@@ -68,7 +68,7 @@ export async function startServer(settings: Settings): Promise<RunningServer> {
 type Database = Sql & { close(): void | Promise<void> };
 
 // Loaded when used: many servers do not need a Postgres client.
-async function openDatabase({ databaseUrl, dataDir }: Settings): Promise<Database> {
+async function openDatabase({ databaseUrl, databasePool, dataDir }: Settings): Promise<Database> {
   if (!databaseUrl) return openSqlite(join(dataDir, "agent-access.db"));
-  return (await import("./postgres.ts")).openPostgres(databaseUrl);
+  return (await import("./postgres.ts")).openPostgres(databaseUrl, databasePool);
 }

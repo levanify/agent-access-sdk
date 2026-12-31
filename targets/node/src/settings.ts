@@ -11,6 +11,8 @@ export interface Settings {
   dataDir: string;
   /** Postgres; SQLite in `dataDir` when absent. */
   databaseUrl?: string | undefined;
+  /** The most connections to Postgres. */
+  databasePool: number;
   /** Links are shown and not sent when absent. */
   mail?: MailSettings | undefined;
   /** Print the owner key at start: only for a server that only this machine can reach. */
@@ -19,7 +21,7 @@ export interface Settings {
 
 export function readSettings(env: Env): Settings {
   const production = env.NODE_ENV === "production";
-  const port = readPort(env.PORT);
+  const port = readNumber(env, "PORT", PORT, 65_535);
   const dataDir = resolve(env.DATA_DIR || "./.local");
   const complete = production ? env : { ...developmentDefaults(port, dataDir, env), ...given(env) };
   const config = readConfig(complete, { production });
@@ -29,6 +31,7 @@ export function readSettings(env: Env): Settings {
     trustProxy: env.TRUST_PROXY === "1",
     dataDir,
     databaseUrl: env.DATABASE_URL || undefined,
+    databasePool: readNumber(env, "DATABASE_POOL", 5, 100),
     mail: readMail(env),
     showOwnerKey: !production && isLocalHost(new URL(config.appOrigin).hostname),
   };
@@ -66,9 +69,9 @@ function readMail({ SMTP_URL: url, MAIL_FROM: from }: Env): MailSettings | undef
 }
 
 /** One above the port of Agent Sites, so that both can run on one computer. */
-const PORT = "8788";
-function readPort(text = PORT): number {
-  const port = Number(text || PORT);
-  if (Number.isInteger(port) && port > 0 && port < 65_536) return port;
-  throw new ConfigError(`PORT must be a number from 1 to 65535, not "${text}".`);
+const PORT = 8788;
+function readNumber(env: Env, name: string, usual: number, most: number): number {
+  const number = Number(env[name] || usual);
+  if (Number.isInteger(number) && number > 0 && number <= most) return number;
+  throw new ConfigError(`${name} must be a number from 1 to ${most}, not "${env[name]}".`);
 }

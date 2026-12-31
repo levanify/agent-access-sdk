@@ -21,13 +21,15 @@ const types = {
     parsers[oid] ?? pg.types.getTypeParser(oid, format),
 } as pg.CustomTypesConfig;
 
-export function openPostgres(connectionString: string): Sql & { close(): Promise<void> } {
+export function openPostgres(
+  connectionString: string,
+  max: number,
+): Sql & { close(): Promise<void> } {
   const pool = new pg.Pool({
     connectionString,
     types,
-    max: 10,
+    max,
     connectionTimeoutMillis: 10_000,
-    statement_timeout: 30_000,
   });
   // A connection that drops, busy or idle, is replaced on the next query; unhandled, its error event
   // would end the process. A busy one also fails its query, which is where that is dealt with.
@@ -51,11 +53,15 @@ export function openPostgres(connectionString: string): Sql & { close(): Promise
   };
 }
 
+// Behind a pooler such as PgBouncer the next transaction may get another connection, and settings of a
+// connection are refused. So nothing here outlives its transaction, and statements have no names.
+const BEGIN = "BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL statement_timeout = '30s'";
+
 async function runBatch(pool: pg.Pool, queries: pg.QueryConfig[]): Promise<SqlResult[]> {
   const client = await pool.connect();
   let broken: Error | undefined;
   try {
-    await client.query("BEGIN ISOLATION LEVEL SERIALIZABLE");
+    await client.query(BEGIN);
     const results: SqlResult[] = [];
     for (const query of queries) {
       const { rows, command, rowCount } = await client.query(query);

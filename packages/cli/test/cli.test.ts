@@ -32,7 +32,7 @@ beforeAll(async () => {
       ...{ masterKey: btoa("k".repeat(32)), ownerKey, signUp: "invited", credits: false },
       providers: [],
     },
-    ...{ port: 0, trustProxy: false, dataDir: folder, showOwnerKey: false },
+    ...{ port: 0, trustProxy: false, dataDir: folder, databasePool: 1, showOwnerKey: false },
   });
   url = `http://localhost:${server.port}`;
   operator = connectOperator({ url, ownerKey });
