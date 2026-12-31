@@ -51,7 +51,10 @@ export async function ensureProject(
   const { url, projects } = await operator.call("server", {});
   const { settings } = options;
   const known =
-    projects.find(({ id }) => id === settings?.AGENT_ACCESS_ID) ?? projectAt(projects, wanted);
+    projects.find(({ id }) => id === settings?.AGENT_ACCESS_ID) ??
+    projectAt(projects, wanted) ??
+    // A server has each handle once, so this is the one that was meant, at another address.
+    projects.find(({ handle }) => handle !== undefined && handle === wanted.handle);
   const settingsOf = (id: string, secret: string): Settings => ({
     ...{ AGENT_ACCESS_URL: url, AGENT_ACCESS_ID: id, AGENT_ACCESS_SECRET: secret },
   });
