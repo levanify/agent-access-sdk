@@ -7,6 +7,7 @@ import { json } from "./http/respond.ts";
 import { stripeMessage } from "./payments.ts";
 import { portal } from "./portal/index.tsx";
 import type { Config, Context, Ports } from "./ports.ts";
+import { ask } from "./promises.ts";
 
 export { AccessError } from "@agent-access/client";
 export { ConfigError, type Env, isLocalHost, readConfig } from "./config.ts";
@@ -25,7 +26,7 @@ export const PLACES: Record<string, Place> = {
     );
     return json({ ok: ready !== null }, ready ? 200 : 503);
   },
-  "/payments/stripe": stripeMessage,
+  "/payments/stripe": (ctx, request) => ask(ctx, stripeMessage(request)),
 };
 
 export function createAccess(
@@ -38,7 +39,7 @@ export function createAccess(
   async function route(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (Object.hasOwn(PLACES, pathname)) return (PLACES[pathname] as Place)(ctx, request);
-    if (pathname.startsWith("/v1/")) return api(ctx, request);
+    if (pathname.startsWith("/v1/")) return ask(ctx, api(request));
     return (await auth.handle(request)) ?? (await portal(ctx, auth, request));
   }
 

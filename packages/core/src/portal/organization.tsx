@@ -537,7 +537,7 @@ function usagePage(id: string): PortalPage {
     },
     actions: {
       buy: async ({ ctx, person }, form) =>
-        redirect(await startCheckout(ctx, person, id, form.get("pack") ?? "")),
+        redirect(await ask(ctx, startCheckout(person, id, form.get("pack") ?? ""))),
     },
   };
 }

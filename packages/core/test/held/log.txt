@@ -1,2 +1,2 @@
-Request failed: SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+Request failed: Error: Stripe signed something that is no JSON.
 Request failed: AccessError: There is no such organization.

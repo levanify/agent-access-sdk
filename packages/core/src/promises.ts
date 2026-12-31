@@ -76,7 +76,16 @@ function servicesOf({ ports, config }: Given): Context.Context<Host> {
           return Effect.promise(() => running);
         }),
     }),
-    Context.add(Audit, { told: (entry) => Effect.sync(() => audit?.call(ports, entry)) }),
+    Context.add(Audit, {
+      told: (entry) =>
+        Effect.sync(() => {
+          try {
+            audit?.call(ports, entry);
+          } catch {
+            // Failures in diagnostics cannot turn a committed request into a retry.
+          }
+        }),
+    }),
   );
 }
 
