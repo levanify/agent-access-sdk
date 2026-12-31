@@ -1,3 +1,14 @@
+# v0.4.0 · Products for everybody, and Postgres behind a pooler
+
+Make a backup, then update. The database gets one new column when the server starts, and nothing else has to be done.
+
+- You can give a product to every new organization, so that a public service does not wait for you: `agent-access standard tables --scopes read,write`. With `--existing` it also goes to the organizations that are there. The page **Projects** and `POST /v1/operator/standard` do the same. [How it works](docs/self-hosting.md#products-for-everybody).
+- `DATABASE_POOL` sets the most connections to Postgres. **It is 5 if you do not set it. Until now it was always 10.**
+- `DATABASE_URL` can be the address of a pooler such as PgBouncer in transaction mode. Until now it refused the connection. The login only has to own its database.
+- When a project is connected twice at the same moment, the second is told that its address is taken. Until now it got an error of the server.
+- The server does not print an `OWNER_KEY` any more that you set yourself, because what it prints ends up in log files. It still prints one that it made. **If you ran it on your own computer with `OWNER_KEY` set, the key is in its old logs.** Delete them, or set a new key.
+- `ensureProject` also finds a product by its handle, so one that moved is changed and not refused.
+
 # v0.3.0 · One place for products, permits and what agents did
 
 **Upgrade in this order: Agent Access, then Agent Kit, then the products.** Copy the database first. Agents that go

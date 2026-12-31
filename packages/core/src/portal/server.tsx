@@ -3,9 +3,11 @@ import { AccessError } from "@agent-access/client";
 import { addCredits, setUnlimited } from "../directory/credits.ts";
 import { everyOrganization } from "../directory/organizations.ts";
 import { createSignInLink, everyPerson, removePerson } from "../directory/people.ts";
+import { isProduct, setStandard } from "../directory/products.ts";
 import { disconnectProject, projects } from "../directory/projects.ts";
 import { newId } from "../ids.ts";
 import { Copy, Field, organizationPath } from "./layout.tsx";
+import { chosenScopes, ProductFields } from "./products.tsx";
 import {
   Act,
   amount,
@@ -186,6 +188,7 @@ export const serverProjects: PortalPage = {
   async view(visit) {
     requireOperator(visit);
     const all = await projects(visit.ctx);
+    const products = all.filter(isProduct);
     return show(visit, {
       title: "Projects",
       place: "server/projects",
@@ -203,23 +206,60 @@ export const serverProjects: PortalPage = {
                   <td>
                     {row.resource ? row.scopes.join(", ") : "No"}
                     {row.resource && <small>{row.resource}</small>}
+                    {row.standard && (
+                      <small>Every new organization gets it: {row.standard.join(", ")}</small>
+                    )}
                   </td>
                   <td class="do">
-                    <Act
-                      action="disconnect"
-                      values={{ project: row.id }}
-                      look="text"
-                      label={`Disconnect ${row.name}`}
-                      confirm={`Disconnect ${row.name}? Nobody can sign in to it any more, and all agents connected to it stop.`}
-                    >
-                      Disconnect
-                    </Act>
+                    <div class="row middle">
+                      {row.standard && (
+                        <Act
+                          action="end"
+                          values={{ project: row.id }}
+                          look="text"
+                          label={`Do not give ${row.name} to new organizations`}
+                        >
+                          Not for new ones
+                        </Act>
+                      )}
+                      <Act
+                        action="disconnect"
+                        values={{ project: row.id }}
+                        look="text"
+                        label={`Disconnect ${row.name}`}
+                        confirm={`Disconnect ${row.name}? Nobody can sign in to it any more, and all agents connected to it stop.`}
+                      >
+                        Disconnect
+                      </Act>
+                    </div>
                   </td>
                 </tr>
               ))}
             </Table>
           ) : (
             <p class="empty">None yet.</p>
+          )}
+          {products.length > 0 && (
+            <section aria-labelledby="standard">
+              <h2 id="standard">Give a product to every new organization</h2>
+              <p>
+                Everybody in an organization can then use it through Agent Kit from the start. You
+                can still end it for one organization, on its page <em>Products</em>.
+              </p>
+              <form method="post" class="stack">
+                <ProductFields products={products} />
+                <label class="choice">
+                  <input type="checkbox" name="existing" value="yes" />
+                  <span>
+                    Also give it to the organizations there are
+                    <small>Those that have it already keep what they have.</small>
+                  </span>
+                </label>
+                <button type="submit" name="do" value="standard" class="main">
+                  Save
+                </button>
+              </form>
+            </section>
           )}
           <section aria-labelledby="connect">
             <h2 id="connect">Connect a project</h2>
@@ -241,6 +281,19 @@ export const serverProjects: PortalPage = {
     async disconnect(visit, form) {
       await disconnectProject(visit.ctx, visit.person, form.get("project") ?? "");
       return done(visit, "removed");
+    },
+    async standard(visit, form) {
+      await setStandard(visit.ctx, visit.person, {
+        project: form.get("project") ?? "",
+        scopes: chosenScopes(form),
+        existing: form.get("existing") === "yes",
+      });
+      return done(visit, "saved");
+    },
+    async end(visit, form) {
+      const project = form.get("project") ?? "";
+      await setStandard(visit.ctx, visit.person, { project, scopes: [] });
+      return done(visit, "saved");
     },
   },
 };

@@ -3,6 +3,7 @@ import type { ActionRecord, Principal, RecordedAction } from "@agent-access/clie
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { all, sql } from "../src/db/sql.ts";
 import { migrate, type Sql } from "../src/index.ts";
+import { connecting } from "./connecting.ts";
 import {
   acceptAsNew,
   type Browser,
@@ -64,6 +65,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     });
 
     upgrade(() => harness.old);
+    connecting(() => world);
 
     describe("Agent Kit", () => {
       let kit: Project;

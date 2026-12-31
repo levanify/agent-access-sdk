@@ -166,6 +166,10 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX agent_actions_by_trace ON agent_actions (trace)`,
     `CREATE INDEX agent_actions_by_age ON agent_actions (recorded_at)`,
   ],
+  [
+    // The scopes with which each new organization gets this product in Kit. Null when it does not.
+    `ALTER TABLE projects ADD COLUMN standard TEXT`,
+  ],
 ];
 
 /**

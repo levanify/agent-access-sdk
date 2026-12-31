@@ -270,6 +270,16 @@
       "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
       "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
     ],
+    "POST /server/projects end": [
+      "packages/core/test/pages.test.ts: /server/projects end",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
+    "POST /server/projects standard": [
+      "packages/core/test/pages.test.ts: /server/projects standard",
+      "packages/core/test/pages.test.ts: works for whom it is, and changes nothing for anybody else",
+      "packages/core/test/pages.test.ts: cannot be pressed by a page elsewhere, or for another organization"
+    ],
     "POST /signin": [
       "packages/core/test/sign-in.test.ts: an invited person chooses a password and signs in with it later",
       "packages/core/test/sign-in.test.ts: guessing is slowed down for one network, and forms on other sites are refused",
@@ -365,6 +375,13 @@
     "POST /v1/operator/server": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
       "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them"
+    ],
+    "POST /v1/operator/standard": [
+      "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
+      "packages/core/test/operations.test.ts: answers nobody else, and changes nothing for them",
+      "packages/core/test/standard.test.ts: whoever signs up and makes an organization can use them, and so can those they invite",
+      "packages/core/test/standard.test.ts: changes nothing for those there are, unless that is asked, and then once",
+      "packages/core/test/standard.test.ts: can be given with other scopes, and not any more, without taking it from anybody"
     ],
     "POST /v1/operator/update": [
       "packages/core/test/operations.test.ts: does it for whoever runs the server, and says the same again",
@@ -533,7 +550,8 @@
       "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
     ],
     "@agent-access/cli ensureProject": [
-      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different"
+      "packages/cli/test/cli.test.ts: a setup can run again, and changes only what is different",
+      "packages/cli/test/cli.test.ts: setups that run at the same moment connect a product once"
     ],
     "@agent-access/cli projectAt": [
       "packages/cli/test/parts.test.ts: a project is found by where agents reach it, and then by its page"
@@ -571,6 +589,9 @@
     ],
     "agent-access permit": [
       "packages/cli/test/cli.test.ts: lets an organization use a product through Kit, and ends it"
+    ],
+    "agent-access standard": [
+      "packages/cli/test/cli.test.ts: gives a product to every new organization, and to those there are when it is told"
     ],
     "agent-access new-secret": [
       "packages/cli/test/cli.test.ts: connects a product, keeps what else is in its file, and replaces its secret"

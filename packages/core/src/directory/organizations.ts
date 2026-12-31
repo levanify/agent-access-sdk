@@ -5,6 +5,7 @@ import { newId } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
 import { type Account, personById, readName } from "./people.ts";
+import { standardPermits } from "./projects.ts";
 
 export interface Organization {
   id: string;
@@ -125,6 +126,7 @@ export async function createOrganization(ctx: Context, person: Account, name: st
       sql`INSERT INTO organizations (id, name, created_at) VALUES (${id}, ${readName(name, "the organization")}, ${at})`,
       sql`INSERT INTO memberships (organization_id, person_id, role, joined_at)
           VALUES (${id}, ${person.id}, 'admin', ${at})`,
+      standardPermits(id),
       logged(ctx, id, person.id, "organization.created", {}),
     ],
     () =>
@@ -147,10 +149,12 @@ export async function joinThroughProvider(
   if (removed) return;
   const at = ctx.ports.now().toISOString();
   const name = (await personById(ctx, person))?.name ?? "";
+  const id = newId("org");
   await ctx.ports.db.batch([
     sql`INSERT INTO organizations (id, name, provider_id, created_at)
-        VALUES (${newId("org")}, ${readName(provider.organization, "the organization")}, ${provider.id}, ${at})
+        VALUES (${id}, ${readName(provider.organization, "the organization")}, ${provider.id}, ${at})
         ON CONFLICT (provider_id) DO NOTHING`,
+    standardPermits(id),
     sql`INSERT INTO memberships (organization_id, person_id, role, joined_at)
         SELECT o.id, p.id, 'admin', ${at} FROM organizations o, auth_user p
         WHERE o.provider_id = ${provider.id} AND p.is_admin = 1

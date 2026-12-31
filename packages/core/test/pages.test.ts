@@ -4,7 +4,7 @@ import { packKey } from "../src/payments.ts";
 import { PAGES } from "../src/portal/index.tsx";
 import { organizationPages } from "../src/portal/organization.tsx";
 import { allowPage, type Cast, cast, PACK, type Rows, stored } from "./cast.ts";
-import { acceptAsNew, Browser, location, shown } from "./support.ts";
+import { acceptAsNew, Browser, location, organization, shown } from "./support.ts";
 
 const PEOPLE = ["olive", "ada", "mia", "eve", "stranger"] as const;
 type Who = (typeof PEOPLE)[number];
@@ -153,6 +153,29 @@ const BUTTONS: Record<string, Button> = {
     async proof(c) {
       const answer = await c.world.ask(c.projects.sites, "describe", { principals: [] });
       expect(answer.status).toBe(401);
+    },
+  },
+  "/server/projects standard": {
+    ...{ for: OPERATOR, form: (c) => ({ project: c.projects.boards.id, scope: ["read"] }) },
+    async proof(c) {
+      const id = await organization(c.olive, "New");
+      expect(await c.olive.page(`/organizations/${id}/products`)).toContain("<td>read</td>");
+      expect(await c.olive.page(`/organizations/${c.elsewhere}/products`)).toContain("None yet");
+    },
+  },
+  "/server/projects end": {
+    for: OPERATOR,
+    async form(c) {
+      const project = c.projects.boards.id;
+      const all = { project, scope: ["read"], existing: "yes" };
+      await c.olive.submit("/server/projects", "standard", all);
+      return { project };
+    },
+    async proof(c) {
+      const id = await organization(c.olive, "New");
+      expect(await c.olive.page(`/organizations/${id}/products`)).toContain("None yet");
+      // It was given to those that were there, and they keep it.
+      expect(await c.olive.page(`/organizations/${c.elsewhere}/products`)).toContain("Boards</th>");
     },
   },
   "/organizations/*/overview leave": {

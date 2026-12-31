@@ -1,10 +1,43 @@
 /** Which products an organization may use through Kit. Its admins see it, and the operator decides. */
 import { AccessError, type Principal, SCOPES, type Scope } from "@agent-access/client";
+import type { Child } from "hono/jsx";
 import { administer, groups } from "../directory/organizations.ts";
-import { permit, permitsOf } from "../directory/products.ts";
-import { projects } from "../directory/projects.ts";
+import { isProduct, permit, permitsOf } from "../directory/products.ts";
+import { type Project, projects } from "../directory/projects.ts";
 import { Permission } from "./layout.tsx";
 import { Act, done, insideOf, type PortalPage, show, Table, type Visit } from "./shared.tsx";
+
+/** Which product, and what agents may do in it. With whatever stands between the two. */
+export const ProductFields = ({
+  products,
+  children,
+}: {
+  products: Project[];
+  children?: Child;
+}) => (
+  <>
+    <div class="field">
+      <label for="project">Product</label>
+      <select id="project" name="project">
+        {products.map((product) => (
+          <option value={product.id}>{product.name}</option>
+        ))}
+      </select>
+    </div>
+    {children}
+    <fieldset>
+      <legend>Agents may at most</legend>
+      {SCOPES.map((scope) => (
+        <Permission scope={scope} checked={scope !== "publish"} />
+      ))}
+    </fieldset>
+  </>
+);
+export function chosenScopes(form: URLSearchParams): Scope[] {
+  const scopes = SCOPES.filter((scope) => form.getAll("scope").includes(scope));
+  if (scopes.length) return scopes;
+  throw new AccessError("invalid", "Leave at least one thing checked that agents may do.");
+}
 
 export function productsPage(id: string): PortalPage {
   return {
@@ -16,7 +49,7 @@ export function productsPage(id: string): PortalPage {
         permitsOf(ctx, id),
         groups(ctx, id),
       ]);
-      const products = everything.filter(({ kind, resource }) => resource && kind !== "gateway");
+      const products = everything.filter(isProduct);
       const whoIs = (principal: Principal) =>
         principal === `organization:${id}`
           ? "Everybody"
@@ -68,29 +101,17 @@ export function productsPage(id: string): PortalPage {
               <section aria-labelledby="permit">
                 <h2 id="permit">Add or change a product</h2>
                 <form method="post" class="stack">
-                  <div class="field">
-                    <label for="project">Product</label>
-                    <select id="project" name="project">
-                      {products.map((product) => (
-                        <option value={product.id}>{product.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="principal">Who</label>
-                    <select id="principal" name="principal">
-                      <option value={`organization:${id}`}>Everybody</option>
-                      {all.map((group) => (
-                        <option value={`group:${group.id}`}>{group.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <fieldset>
-                    <legend>Agents may at most</legend>
-                    {SCOPES.map((scope) => (
-                      <Permission scope={scope} checked={scope !== "publish"} />
-                    ))}
-                  </fieldset>
+                  <ProductFields products={products}>
+                    <div class="field">
+                      <label for="principal">Who</label>
+                      <select id="principal" name="principal">
+                        <option value={`organization:${id}`}>Everybody</option>
+                        {all.map((group) => (
+                          <option value={`group:${group.id}`}>{group.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </ProductFields>
                   <button type="submit" name="do" value="permit" class="main">
                     Save
                   </button>
@@ -103,10 +124,7 @@ export function productsPage(id: string): PortalPage {
     },
     actions: {
       async permit(visit, form) {
-        const scopes = SCOPES.filter((scope) => form.getAll("scope").includes(scope));
-        if (!scopes.length)
-          throw new AccessError("invalid", "Leave at least one thing checked that agents may do.");
-        await permitHere(visit, id, form, scopes);
+        await permitHere(visit, id, form, chosenScopes(form));
         return done(visit, "saved");
       },
       async end(visit, form) {

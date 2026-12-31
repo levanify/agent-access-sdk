@@ -29,10 +29,8 @@ function announce({ config, databaseUrl, showOwnerKey, dataDir }: Settings) {
   const database = databaseUrl ? "Postgres" : `SQLite in ${dataDir}`;
   console.log(`Agent Access is running at ${config.appOrigin}`);
   console.log(`Data: ${database}.`);
-  if (!showOwnerKey) return;
-  console.log(
-    `\nSign in at ${config.appOrigin}/signin with the owner key:\n  ${config.ownerKey}\n`,
-  );
+  const signIn = `Sign in at ${config.appOrigin}/signin with the owner key`;
+  console.log(showOwnerKey ? `\n${signIn}:\n  ${config.ownerKey}\n` : `${signIn}.`);
 }
 
 main().catch((error) => {

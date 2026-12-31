@@ -19,7 +19,7 @@ import {
   tooMany,
   usedUp,
 } from "./directory/people.ts";
-import { everyPermit, permit } from "./directory/products.ts";
+import { everyPermit, permit, setStandard } from "./directory/products.ts";
 import {
   connectProject,
   disconnectProject,
@@ -133,6 +133,18 @@ export const OPERATIONS: Record<
     }),
     async (ctx, wanted) => {
       await permit(ctx, await operator(ctx), wanted);
+      return {};
+    },
+  ),
+  standard: operation(
+    "standard",
+    z.object({
+      project: Id,
+      scopes: z.array(z.enum(SCOPES)),
+      existing: z.boolean().optional(),
+    }),
+    async (ctx, wanted) => {
+      await setStandard(ctx, await operator(ctx), wanted);
       return {};
     },
   ),

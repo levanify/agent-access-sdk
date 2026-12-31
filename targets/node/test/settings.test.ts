@@ -61,6 +61,13 @@ test("an enterprise server and a consumer server differ only in settings", () =>
   ).toMatchObject({ signUp: "anyone", credits: true, providers: [{ id: "google" }] });
 });
 
+test("the server opens at most five connections to the database, or as many as it is told", () => {
+  const pool = (env: object) => readSettings({ ...production, ...env }).databasePool;
+  expect([pool({}), pool({ DATABASE_POOL: "" }), pool({ DATABASE_POOL: "12" })]).toEqual([
+    5, 5, 12,
+  ]);
+});
+
 test("production never prints the owner key", () => {
   expect(readSettings(production)).toMatchObject({ showOwnerKey: false, trustProxy: false });
 });
@@ -93,6 +100,8 @@ test.each([
     /CREDIT_PACKS must be like/,
   ]),
   ["the setting that 0.2 had for Kit", { KIT_POLICY: "{}" }, /agent-access permit/],
+  ["no connections to the database", { DATABASE_POOL: "0" }, /DATABASE_POOL must be .* 1 to 100/],
+  ["a port that is none", { PORT: "x" }, /PORT must be a number from 1 to 65535, not "x"/],
   ["a word it does not know", { CREDITS: "yes" }, /off or on/],
 ])("refuses %s", (_, change, message) => {
   expect(() => readSettings({ ...production, ...change })).toThrow(message);

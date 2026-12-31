@@ -286,6 +286,27 @@ const OPERATOR_API: {
     // The activity says it each time.
     adds: true,
   },
+  standard: {
+    input: (c) => ({ project: c.projects.boards.id, scopes: ["read"], existing: true }),
+    answer: () => ({}),
+    async proof(c) {
+      const { id } = (await c.world.operate("organization", { name: "New" })) as { id: string };
+      const { permits = [] } = (await c.world.operate(
+        "server",
+        {},
+      )) as OperatorApi["server"]["output"];
+      const of = (organization: string) =>
+        permits.find(
+          ({ project, principal }) =>
+            project === c.projects.boards.id && principal === `organization:${organization}`,
+        )?.scopes;
+      // Acme had more already, and keeps it.
+      expect([of(id), of(c.elsewhere), of(c.acme)]).toEqual([
+        ...[["read"], ["read"], ["read", "write"]],
+      ]);
+    },
+    unknown: [{ project: "project_x", scopes: ["read"] }, "not_found"],
+  },
   actions: {
     input: (c) => ({ organization: c.acme }),
     answer: () => ({ actions: [], next: "" }),
