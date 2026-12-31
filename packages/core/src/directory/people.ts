@@ -322,10 +322,8 @@ export const removePerson = Effect.fn("people.removePerson")(function* (by: Acco
   if (!person || person.operator)
     return yield* refused("not_found", "That person is no longer here. Reload the list.");
 
-  const memberships = yield* all<{ organization_id: string; others: number }>(
-    sql`SELECT m.organization_id, (SELECT COUNT(*) FROM memberships o
-          WHERE o.organization_id = m.organization_id AND o.role = 'admin' AND o.person_id <> ${id}) AS others
-        FROM memberships m WHERE m.person_id = ${id}`,
+  const memberships = yield* all<{ organization_id: string }>(
+    sql`SELECT organization_id FROM memberships WHERE person_id = ${id}`,
   );
   const at = (yield* currentTime).toISOString();
   yield* guarded(
@@ -336,15 +334,13 @@ export const removePerson = Effect.fn("people.removePerson")(function* (by: Acco
         (m) => logged(m.organization_id, by.id, "member.removed", { name: person.name }),
         { concurrency: 1 },
       )),
-      // An organization always has an admin. If this was the only one, the operator steps in.
-      ...memberships
-        .filter((m) => m.others === 0)
-        .map(
-          (m) =>
-            sql`INSERT INTO memberships (organization_id, person_id, role, joined_at)
-                VALUES (${m.organization_id}, ${by.id}, 'admin', ${at})
-                ON CONFLICT (organization_id, person_id) DO UPDATE SET role = 'admin'`,
-        ),
+      // An organization always has an admin. If this is the only one, the operator steps in. Counted
+      // here and not before, because another admin may be leaving in the same moment.
+      sql`INSERT INTO memberships (organization_id, person_id, role, joined_at)
+          SELECT m.organization_id, ${by.id}, 'admin', ${at} FROM memberships m
+          WHERE m.person_id = ${id} AND NOT EXISTS (SELECT 1 FROM memberships o
+            WHERE o.organization_id = m.organization_id AND o.role = 'admin' AND o.person_id <> ${id})
+          ON CONFLICT (organization_id, person_id) DO UPDATE SET role = 'admin'`,
       ...(yield* endSessions(id)),
       endConnections(id),
       sql`DELETE FROM product_permits WHERE principal IN (

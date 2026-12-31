@@ -1,8 +1,10 @@
 /** What takes a right away: it is gone when we say so, whatever fails or changes in the same moment. */
 import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { all, sql } from "../src/db/sql.ts";
 import type { Sql } from "../src/index.ts";
 import {
   Browser,
+  idOf,
   interruptible,
   join,
   location,
@@ -18,7 +20,7 @@ export function ending(database: () => Sql) {
     let world: World;
     let olive: Browser;
     let acme: string;
-    let _boards: Project;
+    let boards: Project;
     let gap: ReturnType<typeof interruptible>;
     const fails = () => Promise.reject(new Error("The database is away"));
 
@@ -27,7 +29,7 @@ export function ending(database: () => Sql) {
       world = await World.start({}, gap.db);
       olive = await world.operator();
       acme = await organization(olive, "Ending");
-      _boards = await world.project("Endings");
+      boards = await world.project("Endings");
     }, 60_000);
     afterEach(() => {
       vi.restoreAllMocks();
@@ -94,6 +96,46 @@ export function ending(database: () => Sql) {
         expect(location(await eva.post("/signout"))).toBe(`${world.config.appOrigin}/signin`);
         expect(await isSignedIn(copy)).toBe(false);
       });
+    });
+
+    describe("the last admin", () => {
+      const admins = async (id: string) =>
+        (
+          await all<{ person_id: string }>(
+            world.ports.db,
+            sql`SELECT person_id FROM memberships WHERE organization_id = ${id} AND role = 'admin'`,
+          )
+        ).length;
+      const two = async () => {
+        const id = await organization(olive, `Two ${++count}`);
+        const [ada, ben] = [await newcomer("admin", id), await newcomer("admin", id)];
+        const people = `/organizations/${id}/people`;
+        const leaves = async (who: Browser) =>
+          who.post(people, { do: "remove", person: await idOf(who, boards) });
+        expect((await leaves(olive)).status).toBe(303);
+        const removed = async () =>
+          olive.post("/server/people", { do: "remove", person: await idOf(ada, boards) });
+        await idOf(ben, boards);
+        return { id, leaves: () => leaves(ben), removed };
+      };
+
+      test("is replaced when the other one leaves just before", async () => {
+        const { id, leaves, removed } = await two();
+        gap.before("DELETE FROM auth_user WHERE id", async () => {
+          expect((await leaves()).status).toBe(303);
+        });
+        expect((await removed()).status).toBe(303);
+        expect(gap.happened()).toBe(true);
+        expect(await admins(id)).toBe(1);
+      });
+
+      test("is replaced when both go at the same time", async () => {
+        for (let round = 0; round < 5; round++) {
+          const { id, leaves, removed } = await two();
+          await Promise.all([leaves(), removed()]);
+          expect(await admins(id)).toBeGreaterThanOrEqual(1);
+        }
+      }, 60_000);
     });
   });
 }
