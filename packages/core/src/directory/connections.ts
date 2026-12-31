@@ -130,6 +130,11 @@ const only = ({ sql: text, params = [] }: Statement, condition: Statement): Stat
   params: [...params, ...(condition.params ?? [])],
 });
 
+/** Whether this person allows this client to use the project at this address. */
+export const isAllowed = (person: string, client: string, resource: string) =>
+  sql`EXISTS (SELECT 1 FROM connections c JOIN projects p ON p.id = c.project_id
+              WHERE c.person_id = ${person} AND c.client_id = ${client} AND p.resource = ${resource})`;
+
 /** Tokens and codes that a client got for one project. */
 function forget(person: string, client: string, resource: string): Statement[] {
   const resources = JSON.stringify([resource]);

@@ -3,6 +3,7 @@ import { agentAccess, type People } from "@agent-access/client";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Sql } from "../src/index.ts";
 import {
+  agentTokens,
   askConsent,
   Browser,
   base64url,
@@ -136,6 +137,49 @@ export function takingBack(database: () => Sql) {
         }),
       });
       expect(refreshed.status).toBe(400);
+    });
+
+    const renew = (client: string, token = "") =>
+      agentTokens(world, client, {
+        ...{ grant_type: "refresh_token", refresh_token: token, resource: boards.resource },
+      });
+    test.each(["exchanges its code", "renews its token"])(
+      "an app that %s in that moment has nothing to go on with, also while Ann allows the same one",
+      async (what) => {
+        const { fake, ann, proves } = await signedIn();
+        const client = await registerAgent(world);
+        const scope = ["read", "offline_access"];
+        const moment = "INSERT INTO auth_oauth_refresh_token";
+        const isRenewed = what === "renews its token";
+        if (!isRenewed) gap.before(moment, proves);
+        let kept = await connectAgent(fake, boards, "", scope, client);
+        if (isRenewed) {
+          gap.before(moment, proves);
+          kept = { client, ...(await renew(client, kept.refresh_token)) };
+        }
+        expect(gap.happened()).toBe(true);
+
+        const allows = () => connectAgent(ann, boards, "", scope, client);
+        gap.before(moment, allows);
+        const again = await renew(client, kept.refresh_token);
+        const hers = await allows();
+        expect(await works(hers.access_token)).toBe(true);
+        expect(await works(again.access_token ?? "")).toBe(false);
+        const { access_token: later = "" } = await renew(client, again.refresh_token);
+        expect(await works(later)).toBe(false);
+        expect(kept.error).toBe("invalid_grant");
+      },
+    );
+
+    test("nor has an app that is removed while it renews its token", async () => {
+      const { client, refresh_token } = await connectAgent(mia, boards, ours);
+      const id = /name="id" value="(con_\w+)"/.exec(await mia.page("/agents"))?.[1] ?? "";
+      gap.before("INSERT INTO auth_oauth_refresh_token", () =>
+        mia.submit("/agents", "remove", { id }),
+      );
+      expect((await renew(client, refresh_token)).error).toBe("invalid_grant");
+      expect(gap.happened()).toBe(true);
+      expect((await renew(client, refresh_token)).access_token).toBeUndefined();
     });
 
     test("whoever is accepting an invitation is not signed in", async () => {
