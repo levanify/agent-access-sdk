@@ -8,7 +8,7 @@ const ID = /\b(org|usr|project|grp|inv|con|use|crd|manual)_[0-9a-z]{20}\b/g;
 const TOKEN = /\b(invite|signin|secret|aak|kit|pass)_[0-9a-z]{40}\b/g;
 /** What better-auth and `crypto` made: client ids, codes, hashes. The prints of our own scripts stay. */
 const RANDOM =
-  /(?<![\w-])(?!sha256-)(?:(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}|(?=\w*[a-z])(?=\w*[A-Z])[A-Za-z]{32})(?![\w-])/g;
+  /(?<![\w-])(?!sha256-)(?:(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{24,}|(?=[\w-]*[a-z])(?=[\w-]*[A-Z])[\w-]{32,})(?![\w-])/g;
 
 export function transcript() {
   const lines: string[] = [];
