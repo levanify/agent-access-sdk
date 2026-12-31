@@ -575,8 +575,8 @@
     ],
     "@agent-access/client/effect AccessUnreachable": [
       "packages/client/test/effect.test.ts: %s is never asked twice",
-      "packages/client/test/effect.test.ts: nobody waits longer than ten seconds, and the request ends",
-      "packages/client/test/effect.test.ts: an answer that is not one is refused, and one with more in it is taken",
+      "packages/client/test/effect.test.ts: nobody waits longer than ten seconds when %s, and the request ends",
+      "packages/client/test/effect.test.ts: an answer that is not one is refused, once and without asking again",
       "packages/client/test/effect.test.ts: what went wrong never shows the project's secret"
     ],
     "@agent-access/client/effect Caller": [
@@ -593,7 +593,7 @@
     ],
     "@agent-access/client/effect People": [
       "packages/client/test/effect.test.ts: an action learns who called, from an agent or from a person",
-      "packages/client/test/effect.test.ts: a question that changes nothing is asked twice when Access was gone for a moment"
+      "packages/client/test/effect.test.ts: a question is asked again after 200 ms, and only once, when Access %s"
     ],
     "@agent-access/client/effect Principal": [
       "packages/client/test/effect.test.ts: a gateway has the bare connection, and stored words are checked"
@@ -634,7 +634,7 @@
       "packages/client/test/effect.test.ts: the settings choose one kind of people, and say what is wrong"
     ],
     "@agent-access/client/effect layerAccess": [
-      "packages/client/test/effect.test.ts: a question that changes nothing is asked twice when Access was gone for a moment",
+      "packages/client/test/effect.test.ts: a question is asked again after 200 ms, and only once, when Access %s",
       "packages/client/test/effect.test.ts: a program that ends has said what its agents did",
       "packages/client/test/effect.test.ts: a program ends after five seconds when Access does not answer, and nothing goes on"
     ],

@@ -7,7 +7,7 @@ import {
   type RecordedAction,
 } from "@agent-access/client";
 import { beforeEach, describe, expect, test } from "vitest";
-import { stored } from "./cast.ts";
+import { allowPage, stored } from "./cast.ts";
 import {
   type Browser,
   connectAgent,
@@ -184,4 +184,42 @@ describe("a permit", () => {
     expect(interrupt.happened()).toBe(true);
     expect(await permits()).toEqual([]);
   });
+});
+
+/** The client asks these again when an answer got lost, so asking twice must do no harm. */
+test("what the client may ask twice changes nothing that lasts", async () => {
+  await world.permit(boards, `organization:${acme}`);
+  const harness = await world.project("Harness");
+  const { access_token: token } = await connectAgent(mia, boards, acme);
+  const { access_token: kitToken } = await connectAgent(mia, kit, acme, undefined, undefined, [
+    "*",
+  ]);
+  const allow = { do: "allow", organization: acme, scope: ["read"] };
+  await mia.post(allowPage(harness, boards), allow);
+  const identity = { person: miaId };
+  const pass = { ...identity, resource: boards.resource };
+  const ask = async () => {
+    const answers = [
+      await world.call(boards, "identity", identity),
+      await world.call(boards, "agent", { token }),
+      await world.call(boards, "search", { ...identity, organization: acme, text: "" }),
+      await world.call(boards, "describe", { principals: [`person:${miaId}`] }),
+      await world.call(boards, "members", { principals: [`organization:${acme}`] }),
+      await world.call(boards, "rules", { organization: acme }),
+      await world.call(harness, "reachable", identity),
+    ];
+    const made = await world.call(harness, "pass", pass);
+    const [product] = await world.call(kit, "products", { token: kitToken });
+    await Promise.all(world.deferred.splice(0));
+    return { answers, passes: [made.token, product?.pass.token ?? ""] };
+  };
+  const first = await ask();
+  const passes = ["auth_oauth_access_token", "kit_passes"];
+  const before = await stored(world.ports.db, passes);
+  const again = await ask();
+  expect(again.answers).toEqual(first.answers);
+  expect(await stored(world.ports.db, passes)).toEqual(before);
+  // Each asking makes a pass of its own, and an earlier one goes on until it ends.
+  for (const pass of [...first.passes, ...again.passes])
+    expect((await world.call(boards, "agent", { token: pass })).person.id).toBe(miaId);
 });
