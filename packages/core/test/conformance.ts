@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { all, sql } from "../src/db/sql.ts";
 import { migrate, type Sql } from "../src/index.ts";
 import { connecting } from "./connecting.ts";
+import { ending } from "./ending.ts";
 import {
   acceptAsNew,
   type Browser,
@@ -64,6 +65,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       expect(await all(two, { sql: "SELECT COUNT(*) AS n FROM memberships" })).toEqual([{ n: 0 }]);
     });
 
+    ending(() => harness.db);
     upgrade(() => harness.old);
     connecting(() => world);
 

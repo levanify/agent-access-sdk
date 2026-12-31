@@ -350,12 +350,16 @@ export const removeGroup = Effect.fn("organizations.removeGroup")(function* (
 ) {
   yield* administer(by, organization);
   const group = yield* groupNamed(organization, id);
-  yield* batch([
-    sql`DELETE FROM group_members WHERE group_id = ${id}`,
-    sql`DELETE FROM people_groups WHERE id = ${id}`,
-    sql`DELETE FROM product_permits WHERE principal = ${`group:${id}`}`,
-    yield* logged(organization, by.id, "group.removed", { group }),
-  ]);
+  yield* guarded(
+    [
+      guard(sql`EXISTS (SELECT 1 FROM people_groups WHERE id = ${id})`),
+      sql`DELETE FROM group_members WHERE group_id = ${id}`,
+      sql`DELETE FROM people_groups WHERE id = ${id}`,
+      sql`DELETE FROM product_permits WHERE principal = ${`group:${id}`}`,
+      yield* logged(organization, by.id, "group.removed", { group }),
+    ],
+    stale,
+  );
 });
 export const putInGroup = Effect.fn("organizations.putInGroup")(function* (
   by: Account,
@@ -388,8 +392,14 @@ export const takeOutOfGroup = Effect.fn("organizations.takeOutOfGroup")(function
   yield* administer(by, organization);
   const group = yield* groupNamed(organization, id);
   const name = (yield* personById(person))?.name ?? "";
-  yield* batch([
-    sql`DELETE FROM group_members WHERE group_id = ${id} AND person_id = ${person}`,
-    yield* logged(organization, by.id, "group.left", { group, name }),
-  ]);
+  yield* guarded(
+    [
+      guard(
+        sql`EXISTS (SELECT 1 FROM group_members WHERE group_id = ${id} AND person_id = ${person})`,
+      ),
+      sql`DELETE FROM group_members WHERE group_id = ${id} AND person_id = ${person}`,
+      yield* logged(organization, by.id, "group.left", { group, name }),
+    ],
+    stale,
+  );
 });

@@ -108,7 +108,10 @@ const DRAW: { [Name in PageName]: (given: Pages[Name]) => Shown } = {
   link: linkPage,
   invitation: invitationPage,
   consent: consentPage,
-  message: ({ status, title, message }) => messagePage(status, title, message),
+  message: ({ status, title, message, cookies }) => ({
+    ...messagePage(status, title, message),
+    cookies,
+  }),
 };
 const draw = <Name extends PageName>({ name, given }: Page<Name>) => DRAW[name](given);
 
