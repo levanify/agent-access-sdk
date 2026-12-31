@@ -48,6 +48,21 @@ test("programs may call theirs from any page, and nothing else can be called fro
   }
 });
 
+test("a form is refused when the browser says that another page sent it", async () => {
+  const { world, olive } = await start();
+  const send = (site?: string) =>
+    olive.send("/account", {
+      method: "POST",
+      headers: { origin: world.config.appOrigin, ...(site && { "sec-fetch-site": site }) },
+      body: new URLSearchParams({ do: "nothing" }),
+    });
+  for (const site of ["cross-site", "same-site", "none"])
+    expect((await send(site)).status, site).toBe(403);
+  // From our own page, or from a browser too old to say it: the form is read.
+  for (const site of ["same-origin", undefined])
+    expect((await send(site)).status, `${site}`).not.toBe(403);
+});
+
 test("an agent finds every address in one document, and each of them is there", async () => {
   const { world } = await start();
   const { appOrigin } = world.config;
