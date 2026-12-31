@@ -25,7 +25,7 @@ import {
   Trace,
 } from "../src/effect/index.ts";
 import { pretendPeople } from "../src/effect/testing.ts";
-import { AccessError } from "../src/index.ts";
+import { AccessError, connectAccess, type Operation } from "../src/index.ts";
 import { pretendPeople as withPromises } from "../src/testing.ts";
 
 const ORIGIN = "https://boards.example.com";
@@ -98,21 +98,30 @@ test("nobody gets a caller without signing in, nor in the organization of others
   expect(await refused.response.json()).toEqual({ error: "invalid_token" });
 });
 
-test("a question that changes nothing is asked twice when Access was gone for a moment", async () => {
+test.each([
+  ["cannot be reached", () => Promise.reject(new TypeError("fetch failed"))],
+  ["is being restarted", async () => new Response("", { status: 503 })],
+])("a question is asked again after 200 ms, and only once, when Access %s", async (_, fails) => {
   const asked: string[] = [];
   const broken = answering(async (path) => {
     asked.push(path);
-    if (asked.length === 1) throw new TypeError("fetch failed");
-    return Response.json(path.endsWith("reserve") ? {} : mia);
+    return asked.length === 1 || asked.length > 2 ? fails() : Response.json(mia);
   });
   const program = Effect.gen(function* () {
     const people = yield* People;
     const asking = yield* Effect.forkChild(people.identity("usr_1"));
-    yield* TestClock.adjust("200 millis");
+    yield* TestClock.adjust("199 millis");
+    expect(asked).toEqual(["/v1/identity"]);
+    yield* TestClock.adjust("1 millis");
     expect(yield* Fiber.join(asking)).toEqual(mia);
+    expect(asked).toEqual(["/v1/identity", "/v1/identity"]);
+    // Somebody else, while it stays away.
+    const other = yield* Effect.forkChild(Effect.flip(people.identity("usr_2")));
+    yield* TestClock.adjust("1 minute");
+    expect(yield* Fiber.join(other)).toMatchObject({ _tag: "AccessUnreachable" });
+    expect(asked).toHaveLength(4);
   });
   await Effect.runPromise(Effect.provide(program, broken));
-  expect(asked).toEqual(["/v1/identity", "/v1/identity"]);
 });
 
 // Cloudflare Workers stop a request that goes on in the place of another one.
@@ -161,36 +170,92 @@ test.each(["reserve", "settle", "invite"] as const)("%s is never asked twice", a
   expect(asked).toEqual([`/v1/${name}`]);
 });
 
-test("nobody waits longer than ten seconds, and the request ends", async () => {
+/** Answers with its head, and never with the rest. */
+const halfAnswer = () =>
+  new Response(new ReadableStream({ start: (it) => it.enqueue(new TextEncoder().encode("{")) }));
+
+test.each([
+  ["nothing comes", () => new Promise<Response>(() => {})],
+  ["only the start of the answer comes", async () => halfAnswer()],
+])("nobody waits longer than ten seconds when %s, and the request ends", async (_, answer) => {
   const signals: (AbortSignal | null | undefined)[] = [];
   const silent = answering((_, init) => {
     signals.push(init?.signal);
-    return new Promise(() => {});
+    return answer();
   });
   const program = Effect.gen(function* () {
-    const people = yield* People;
-    const asking = yield* Effect.forkChild(Effect.flip(people.identity("usr_1")));
-    yield* TestClock.adjust("10 seconds");
+    const access = yield* Access;
+    const asking = yield* Effect.forkChild(Effect.flip(access.identity("usr_1")));
+    const sending = yield* Effect.forkChild(Effect.flip(access.send("/jwks", {})));
+    yield* TestClock.adjust("9999 millis");
+    expect([asking, sending].map((fiber) => fiber.pollUnsafe())).toEqual([undefined, undefined]);
+    yield* TestClock.adjust("1 millis");
     expect(yield* Fiber.join(asking)).toMatchObject({ _tag: "AccessUnreachable" });
+    expect(yield* Fiber.join(sending)).toMatchObject({ _tag: "AccessUnreachable" });
   });
   await Effect.runPromise(Effect.provide(program, silent));
-  expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+  expect(signals.map((signal) => signal?.aborted)).toEqual([true, true]);
 });
 
-test("an answer that is not one is refused, and one with more in it is taken", async () => {
-  const answers: unknown[] = [
-    { ...mia, principals: undefined },
-    { ...mia, principals: ["team:new"], since: "0.9" },
-  ];
-  const program = Effect.gen(function* () {
-    const people = yield* People;
-    expect(yield* Effect.flip(people.identity("usr_1"))).toMatchObject({ code: "upstream" });
-    expect(yield* people.identity("usr_1")).toMatchObject({
-      ...{ principals: ["team:new"], since: "0.9" },
-    });
+test("an answer that is not one is refused, once and without asking again", async () => {
+  const asked: string[] = [];
+  const odd = answering(async (path) => {
+    asked.push(path);
+    return Response.json({ ...mia, principals: undefined });
   });
-  const newer = answering(async () => Response.json(answers.shift()));
-  await Effect.runPromise(Effect.provide(program, newer));
+  const program = Effect.flatMap(People, (people) => Effect.flip(people.identity("usr_1")));
+  expect(await Effect.runPromise(Effect.provide(program, odd))).toMatchObject({
+    ...{ _tag: "AccessUnreachable", status: 502, code: "upstream" },
+  });
+  expect(asked).toEqual(["/v1/identity"]);
+});
+
+/** Everything that an answer has, with a field and a word more wherever a newer server may add one. */
+test("what a newer server adds is no mistake, in any answer", async () => {
+  const more = { since: "0.9" };
+  const rules = { shareOutside: true, sharePublicly: false, ...more };
+  const person = { ...mia.person, ...more };
+  const newer = {
+    ...{ ...mia, ...more, person, principals: ["team:new"] },
+    organizations: [{ id: "org_1", name: "Acme", role: "auditor", rules, ...more }],
+  };
+  const pass = { token: "pass_1", expiresAt: "2027-01-01T00:00:00.000Z", ...more };
+  const scopes = ["read", "comment"];
+  const listed = {
+    ...{ principal: "team:new", kind: "team", name: "New", detail: "", waiting: false },
+    ...{ organization: null, ...more },
+  };
+  const answers: { [Name in Operation]: unknown } = {
+    identity: newer,
+    agent: {
+      ...{ ...newer, scopes, organization: "org_1", kit: { personal: false, ...more } },
+      agent: { id: "con_1", name: "Claude", ...more },
+    },
+    ...{ rules, pass, search: [listed], describe: [listed] },
+    products: [
+      { handle: "boards", name: "Boards", resource: "", personal: false, scopes, pass, ...more },
+    ],
+    members: [{ principal: "team:new", people: [person], more: false, ...more }],
+    reachable: [
+      ...[{ name: "Boards", resource: "", scopes, allowed: null, ...more }],
+      { name: "Sites", resource: "", scopes, allowed: { organization: null, scopes, ...more } },
+    ],
+    invite: { listed, url: null, emailed: true, ...more },
+    ...{ record: more, reserve: { id: "use_1", available: null, ...more } },
+    settle: { available: 2, ...more },
+  };
+  const access = connectAccess(
+    { ...settings, secret: "s" },
+    {
+      fetch: async (input) => Response.json(answers[String(input).split("/").at(-1) as Operation]),
+    },
+  );
+  expect(await access.identity("usr_1")).toEqual(newer);
+  expect(await access.rules("org_1")).toEqual(rules);
+  expect(await access.pass("usr_1", "")).toEqual(pass);
+  const { identity: _, rules: __, pass: ___, ...others } = answers;
+  for (const [name, answer] of Object.entries(others))
+    expect(await access.call(name as "agent", { token: "t" }), name).toEqual(answer);
 });
 
 test("what went wrong never shows the project's secret", async () => {

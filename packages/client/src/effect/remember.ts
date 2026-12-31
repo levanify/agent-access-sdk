@@ -22,8 +22,10 @@ interface Asked<Value> {
 }
 
 /** Asks once for everybody who wants the same at that moment. `fresh` asks again now. */
-export const remember = <Value>(options: {
-  readonly load: (key: string, first: boolean) => Effect.Effect<Value, AccessFailure>;
+export const remember = <Question, Value>(options: {
+  /** Two questions with the same key get the same answer, so no two different ones may share it. */
+  readonly keyOf: (question: Question) => string;
+  readonly load: (question: Question, first: boolean) => Effect.Effect<Value, AccessFailure>;
   readonly waitUntil: WaitUntil | undefined;
 }) => {
   let questions = 0;
@@ -41,10 +43,10 @@ export const remember = <Value>(options: {
   };
 
   const ask = Effect.fnUntraced(
-    function* (key: string) {
+    function* (key: string, about: Question) {
       const at = yield* Clock.currentTimeMillis;
       const question = ++questions;
-      const value = yield* options.load(key, !known.has(key));
+      const value = yield* options.load(about, !known.has(key));
       const later = known.get(key);
       if (later && later.question > question) return later.value;
       return keep(key, { value, at, askAgain: at + FRESH, question });
@@ -64,8 +66,8 @@ export const remember = <Value>(options: {
   );
 
   /** It goes on when whoever asked first has left, because others may wait for it. Ten seconds end it. */
-  const begin = Effect.fnUntraced(function* (key: string) {
-    const fiber = yield* Effect.forkDetach(ask(key));
+  const begin = Effect.fnUntraced(function* (key: string, about: Question) {
+    const fiber = yield* Effect.forkDetach(ask(key, about));
     const asked = { answer: endOf(fiber, options.waitUntil) };
     running.set(key, asked);
     fiber.addObserver(() => {
@@ -74,11 +76,12 @@ export const remember = <Value>(options: {
     return asked;
   });
 
-  return Effect.fnUntraced(function* (key: string, fresh: boolean) {
+  return Effect.fnUntraced(function* (about: Question, fresh: boolean) {
+    const key = options.keyOf(about);
     const last = known.get(key);
     if (last && !fresh && (yield* Clock.currentTimeMillis) < last.askAgain) return last.value;
     // What started before could still answer with how it was before, so `fresh` never waits for that.
-    const asked = (fresh ? undefined : running.get(key)) ?? (yield* begin(key));
+    const asked = (fresh ? undefined : running.get(key)) ?? (yield* begin(key, about));
     return yield* yield* Effect.promise(() => asked.answer);
   });
 };

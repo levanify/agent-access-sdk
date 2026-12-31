@@ -85,7 +85,10 @@ const clientOf = ({ fetch }: Keeping) =>
 
 /** Longer than that, and whoever waits for the page has left. */
 const LONGEST = "10 seconds";
-/** Asking for these a second time changes nothing. */
+/**
+ * Asking for these a second time takes nothing away and adds nothing that lasts. `pass` and `products`
+ * make one more pass that nobody has, and it ends by itself.
+ */
 const READS = new Set<Operation>([
   ...(["products", "identity", "agent", "search", "describe"] as const),
   ...(["members", "rules", "reachable", "pass"] as const),
@@ -93,7 +96,8 @@ const READS = new Set<Operation>([
 const WITHOUT_BODY = new Set([204, 205, 304]);
 
 export const connect = Effect.fnUntraced(function* (options: Connection & Keeping) {
-  const client = yield* HttpClient.HttpClient;
+  // The scope of `send` ends the request also while the rest of an answer is still on its way.
+  const client = HttpClient.withScope(yield* HttpClient.HttpClient);
   const connection: Connection = {
     url: options.url.replace(/\/+$/, ""),
     id: options.id,
@@ -129,6 +133,7 @@ export const connect = Effect.fnUntraced(function* (options: Connection & Keepin
         headers: web ? web.headers : { ...response.headers },
       });
     },
+    Effect.scoped,
     Effect.catchTag("HttpClientError", ({ reason }) => Effect.fail(brief(reason.cause))),
     Effect.timeoutOrElse({
       duration: LONGEST,
@@ -172,20 +177,20 @@ export const connect = Effect.fnUntraced(function* (options: Connection & Keepin
       : once(operation, input);
 
   const { waitUntil } = options;
+  const itself = (id: string) => id;
   const identities = remember({
-    waitUntil,
-    load: (person, first) => unless("not_found", ask("identity", { person }, first)),
+    ...{ waitUntil, keyOf: itself },
+    load: (person: string, first) => unless("not_found", ask("identity", { person }, first)),
   });
   const passes = remember({
     waitUntil,
-    load: (key, first) => {
-      const [person = "", resource = ""] = key.split("\n");
-      return ask("pass", { person, resource }, first);
-    },
+    // As JSON, so that no text in one of the two can make it the key of another pair.
+    keyOf: ({ person, resource }: Api["pass"]["input"]) => JSON.stringify([person, resource]),
+    load: (asked, first) => ask("pass", asked, first),
   });
   const rules = remember({
-    waitUntil,
-    load: (organization, first) => ask("rules", { organization }, first),
+    ...{ waitUntil, keyOf: itself },
+    load: (organization: string, first) => ask("rules", { organization }, first),
   });
 
   return Access.of({
@@ -193,7 +198,7 @@ export const connect = Effect.fnUntraced(function* (options: Connection & Keepin
     identity: (person, { fresh = false } = {}) => identities(person, fresh),
     rules: (organization) => rules(organization, false),
     // Nothing remembers a refusal, so it works as soon as the person comes back from allowing it.
-    pass: (person, resource) => unless("forbidden", passes(`${person}\n${resource}`, false)),
+    pass: (person, resource) => unless("forbidden", passes({ person, resource }, false)),
     call: (operation, input) => ask(operation, input),
     send,
   });

@@ -8,6 +8,7 @@ For products that use `@agent-access/client`:
 - New for programs on Effect: `@agent-access/client/effect` has the same as services and layers, with the caller, the doors for agents and pages, sharing, credits and settings from `Config`. `@agent-access/client/effect/testing` has the made-up people for tests. [How to use it](docs/connect.md#with-effect).
 - A question that changes nothing is asked a second time after 200 ms when Agent Access is gone for a moment and no earlier answer is left. Reserving and settling credits and inviting somebody are never repeated.
 - An answer without the fields that every version has counts as no answer: the product gets the error `upstream`. Until now it went on with what was there. **A test of yours that answers in place of Agent Access has to give a whole identity.** Fields and words that the client does not know still pass.
+- `access.fetch()` gives its answer when all of it has arrived, and all of it has to arrive within ten seconds. If not, it fails with the `AccessError` `upstream`. Until now it gave the answer as soon as its start was there, and reading the rest failed after the same ten seconds with a `TimeoutError`.
 
 # v0.4.0 · Products for everybody, and Postgres behind a pooler
 
