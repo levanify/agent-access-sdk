@@ -22,7 +22,7 @@
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
-    "jsxImportSource": "hono/jsx",
+    "jsxImportSource": "@agent-access/core/html",
     "types": ["node"]
   },
   "include": [

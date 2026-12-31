@@ -1,3 +1,4 @@
+/** @jsxImportSource hono/jsx */
 /** Shared notes: a small project that leaves people, sign-in, sharing and credits to Agent Access. */
 import {
   AccessError,

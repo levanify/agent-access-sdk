@@ -1,7 +1,6 @@
-import { raw } from "hono/html";
-import type { Child } from "hono/jsx";
 import type { AgentScope } from "../auth/server.ts";
 import type { Account } from "../directory/people.ts";
+import { type Child, raw } from "../html/jsx-runtime.ts";
 import { STYLES } from "./styles.ts";
 
 export type Place =
@@ -207,7 +206,7 @@ export async function htmlPage(
 ): Promise<Response> {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const target = init.formsLeadTo ? formTarget(init.formsLeadTo) : null;
-  const body = await (<Page {...props} nonce={nonce} />).toString();
+  const body = String(<Page {...props} nonce={nonce} />);
   return new Response(body, {
     status: init.status ?? 200,
     headers: {

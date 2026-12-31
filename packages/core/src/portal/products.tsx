@@ -1,9 +1,9 @@
 /** Which products an organization may use through Kit. Its admins see it, and the operator decides. */
 import { AccessError, type Principal, SCOPES, type Scope } from "@agent-access/client";
-import type { Child } from "hono/jsx";
 import { administer, groups } from "../directory/organizations.ts";
 import { isProduct, permit, permitsOf } from "../directory/products.ts";
 import { type Project, projects } from "../directory/projects.ts";
+import type { Child } from "../html/jsx-runtime.ts";
 import { Permission } from "./layout.tsx";
 import { Act, done, insideOf, type PortalPage, show, Table, type Visit } from "./shared.tsx";
 

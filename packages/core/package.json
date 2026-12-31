@@ -7,6 +7,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./html/jsx-runtime": "./src/html/jsx-runtime.ts",
+    "./html/jsx-dev-runtime": "./src/html/jsx-runtime.ts",
     "./testing": "./test/conformance.ts"
   },
   "dependencies": {
