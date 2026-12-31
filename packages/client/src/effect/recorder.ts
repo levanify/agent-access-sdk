@@ -56,7 +56,9 @@ export const makeRecorder = Effect.fnUntraced(function* (
       const actions = waiting.slice(0, most);
       const error = yield* send(actions).pipe(
         Effect.as(null),
-        Effect.catch((error) => Effect.succeed(error)),
+        Effect.catch(({ code }) => Effect.succeed({ code })),
+        // A program can give a `call` of its own. Whatever that throws may pass, such as `fetch failed`.
+        Effect.catchDefect(() => Effect.succeed({ code: "upstream" })),
       );
       // Only the server knows how much it takes.
       if (error?.code === "limit" && actions.length > 1) {
@@ -83,7 +85,8 @@ export const makeRecorder = Effect.fnUntraced(function* (
     // In the same step as the last look at what waits, so that nothing is left behind.
     sending = null;
   }).pipe(
-    Effect.onInterrupt(() =>
+    // However else it ends: otherwise nothing would ever be sent again.
+    Effect.onError(() =>
       Effect.sync(() => {
         sending = null;
       }),

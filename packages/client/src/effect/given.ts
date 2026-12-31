@@ -13,7 +13,8 @@ export const isAccessError = (cause: unknown): cause is Error & { readonly code:
 export const attempt = <A>(
   ask: (signal: AbortSignal) => Promise<A>,
 ): Effect.Effect<A, AccessFailure> =>
-  Effect.promise(ask).pipe(
+  // Without types some give the value itself.
+  Effect.promise((signal) => Promise.resolve(ask(signal))).pipe(
     Effect.catchDefect((cause) =>
       isAccessError(cause)
         ? Effect.fail(failureOf(cause.code, cause.message, cause))

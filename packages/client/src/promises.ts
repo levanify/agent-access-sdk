@@ -62,10 +62,12 @@ export function edge(
 ) {
   /** As a request always went out: to an address in full, with plain headers. */
   const fetching: typeof fetch = (input, init) =>
-    (given.fetch ?? fetch)(String(input), {
-      ...init,
-      headers: Object.fromEntries(new Headers(init?.headers)),
-    });
+    Promise.resolve(
+      (given.fetch ?? fetch)(String(input), {
+        ...init,
+        headers: Object.fromEntries(new Headers(init?.headers)),
+      }),
+    );
   const base = Context.make(FetchHttpClient.Fetch, fetching);
   const context = given.now ? Context.add(base, Clock.Clock, clockOf(given.now)) : base;
   const run = Effect.runPromiseWith(context);
@@ -183,7 +185,9 @@ export function createRecorder(
     makeRecorder({
       waitUntil,
       send: (actions) => attempt((signal) => access.call("record", { actions }, { signal })),
-      ...(pause && { pause: (ms) => Effect.promise((signal) => pause(ms, signal)) }),
+      ...(pause && {
+        pause: (ms) => Effect.promise((signal) => Promise.resolve(pause(ms, signal))),
+      }),
     }),
   );
   return recording(recorder, by);
