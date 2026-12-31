@@ -420,7 +420,8 @@ const IMPORTS = [
   new RegExp(String.raw`(?<![\w$.])(?<word>import|export)\s*${CLAUSE}\s*from\s*(?=["'])`, "g"),
   /(?<![\w$.])(?<word>import)\s*(?=["'])/g,
   /(?<![\w$.])(?<word>import|require)\s*\(\s*(?=["'`])/g,
-  /\bnew\s+(?<word>URL)\s*\(\s*(?=["'])/g,
+  // A worker runs the file. Any other address of a file is only for reading it.
+  /\bWorker\s*\(\s*new\s+(?<word>URL)\s*\(\s*(?=["'`])/g,
 ];
 /** What a file imports, and what it hands on: `{ wanted, names, all, isExport, at }`. `all` is a whole module. */
 const importsIn = ({ bare, spoken }) =>
@@ -444,9 +445,16 @@ const partsOf = (path) => {
   }
   return parsed.get(path);
 };
-/** Where a name comes from that a file of kind `index` hands on. Without a name: all that it hands on. */
+/** Where a name comes from that a file of kind `index` or `runtime` hands on. Without a name: all that it hands on. */
 const behind = (path, name, seen = new Set()) => {
-  if (kindOf(path) !== "index") return [path];
+  const kind = kindOf(path);
+  if (kind === "runtime" && name) {
+    const from = handedOn(path, name, seen);
+    return from.length ? from : [path];
+  }
+  return kind === "index" ? handedOn(path, name, seen) : [path];
+};
+const handedOn = (path, name, seen) => {
   if (seen.has(`${path} ${name}`)) return [];
   seen.add(`${path} ${name}`);
   const { imports } = partsOf(path);
@@ -457,6 +465,11 @@ const behind = (path, name, seen = new Set()) => {
   const found = stars.flatMap((one) => next(one, name));
   return name ? found.filter((to) => new RegExp(String.raw`\bexport\b[^;=(]*?(?<![\w$])${RegExp.escape(name)}(?![\w$])`).test(partsOf(to).bare)) : found;
 };
+/** A page is a program of its own, so it may call the functions with promises, if they need nothing that a browser does not have. */
+const isForPages = (path) => kindOf(path) === "runtime" && partsOf(path).imports.every(({ wanted }) => {
+  const to = resolved(path, wanted);
+  return to ? behind(to).every((each) => each === path || PLACES.pages.uses.includes(kindOf(each))) : !OUTSIDE.test(wanted);
+});
 /** Every import of a file that its kind does not allow. */
 const wrongImports = (path, kind, { imports, bare }) => {
   const wrong = [];
@@ -468,6 +481,7 @@ const wrongImports = (path, kind, { imports, bare }) => {
       if (!other || target === path) continue;
       const line = `${path}:${lineAt(bare, at)}`;
       const isBridge = ["start", "runtime"].includes(other);
+      if (kind === "pages" && isForPages(target)) continue;
       if (["tests", "script"].includes(kind) || (isBridge && (isOld(path) || ["start", "runtime", "index"].includes(kind)))) continue;
       if (other === "tests" || other === "script") wrong.push([target, line, `${target} is a ${other === "tests" ? "test" : "script"}, and nothing that ships may use it. Move what both need: ${home(path, "rules", "services", "data")}.`]);
       else if (isBridge) wrong.push([target, line, `${target} puts everything together, so nothing below it may use it. Return an Effect, and say what it needs with a service.`]);
@@ -548,17 +562,19 @@ for (const path of code) {
 const inCode = LAYERS.filter((kind) => !["pages", "views"].includes(kind));
 const GUIDE = "docs/effect.md of agent-kit";
 /** `kinds`: where it holds. `shared`: also in the shared packages. `find` gets `E`, the names of Effect. `planted`: the mistake that `--prove` plants. */
+/** What stands between two brackets, with brackets in it up to six deep. */
+const INSIDE = Array.from({ length: 6 }).reduce((inner) => `(?:[^()]|\\(${inner}\\))*`, "[^()]*");
 const PATTERNS = [
   { what: "orDie", kinds: LAYERS, find: (E) => `${E}\\.orDie\\b`, planted: "export const planted = Effect.orDie(work);", fix: "An expected error becomes a crash here. Handle it with `Effect.catchTag`, or let the caller see it in the type. Only the start and runtime files may use `Effect.orDie`" },
   { what: "detach", kinds: LAYERS, find: (E) => `${E}\\.forkDetach\\b`, planted: "export const planted = Effect.forkDetach(work);", fix: "Nobody stops this work or sees its error. Use `Effect.forkScoped` in the layer of a service, or a job if it must survive a restart" },
-  { what: "catch all", kinds: ["services", "actions", "rules", "data", "settings", "client"], find: (E) => `${E}\\.(catch|catchEager|catchCause|catchDefect|orElseSucceed|option)\\b|${E}\\.ignore(Cause)?\\b(?!\\s*\\([^()]*\\blog\\b)`, planted: "export const planted = Effect.catch(work, () => Effect.succeed(1));", fix: "This hides every error, also those that come later. Name the one you mean: `Effect.catchTag(\"NoteNotFound\", ...)`. To drop the error of a clean-up, write `Effect.ignore({ log: true })`" },
+  { what: "catch all", kinds: ["services", "actions", "rules", "data", "settings", "client"], find: (E) => `${E}\\.(catch|catchEager|catchCause|catchDefect|orElseSucceed|option)\\b|${E}\\.ignore(Cause)?\\b(?!\\s*\\(${INSIDE}?\\blog\\s*:)`, planted: "export const planted = Effect.catch(work, () => Effect.succeed(1));", fix: "This hides every error, also those that come later. Name the one you mean: `Effect.catchTag(\"NoteNotFound\", ...)`. To drop the error of a clean-up, write `Effect.ignore({ log: true })`" },
   { what: "run", kinds: inCode, find: (E) => `${E}\\.run(Promise|Sync|Fork|Callback)\\w*|\\bManagedRuntime\\.make\\b|(?<=[\\w)])\\.run(Promise|PromiseExit|Fork|Callback)\\(`, planted: "export const planted = Effect.runPromise(work);", fix: "Return the Effect. It is run in one file of each package, the one of kind `runtime` or `start`" },
   { what: "promise", kinds: inCode, find: (E) => `${E}\\.promise\\b`, planted: "export const planted = Effect.promise(() => old());", fix: "A rejected promise becomes a crash here. For a library use `Effect.tryPromise({ try, catch })` with an error of your own. Old code of ours is moved, or called in the runtime file" },
   { what: "names of Effect", shared: true, kinds: LAYERS, find: (E) => `\\}\\s*=\\s*${E}\\s*[;\\n]|${E}\\s*\\[|${E}\\s*\\?\\.`, planted: "export const { orDie } = Effect;", fix: "Write `Effect.name` in full, so that people and checks see what is used" },
   { what: "throw", kinds: ["edge", "actions", "services", "settings"], find: () => "(?<![\\w$.])throw\\s+[\\w$(]|(?<!\\bdie\\(\\s*|\\bdieSync\\(\\s*\\(\\)\\s*=>\\s*)\\bnew\\s+(Error|TypeError|RangeError|AggregateError)\\s*\\(", planted: 'export const planted = () => { throw new Error("no"); };', fix: "Write `return yield* new NoteNotFound({ ... })`, a Schema.TaggedError with a status and `next`. For a bug of ours: `Effect.die(new Error(\"what broke\"))`" },
   { what: "throw in a rule", kinds: ["rules", "data"], find: () => "(?<![\\w$.])throw\\s+new\\s+(?!(Error|TypeError|RangeError)\\b)[\\w$]", planted: "export const planted = () => { throw new NotANote(); };", fix: "A rule returns what can go wrong: `Result.fail(new NotANote({ ... }))`. `throw new Error()` is only for a bug" },
   { what: "environment", shared: true, kinds: inCode.filter((kind) => kind !== "settings").concat("start", "runtime"), find: () => "\\bprocess\\s*\\??\\.\\s*env\\b|\\bprocess\\s*\\[|\\benv\\b[^{};]*\\}\\s*=\\s*process\\b|\\b(Bun|Deno)\\s*\\.\\s*env\\b", planted: "export const planted = process.env.PORT;", fix: "Read it with `Config` in the file of kind `settings`, and take it from there" },
-  { what: "lock of promises", kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use a lane of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
+  { what: "lock of promises", kinds: inCode, find: () => "\\b(Map|WeakMap|Set|WeakSet|Record)\\s*<[^;=(){}]*\\bPromise(Like)?\\s*<", planted: "export const planted = new Map<string, Promise<void>>();", fix: "For one change at a time use the `lock` of a transaction or `makeLanes` of @agent-kit/product, for something that is loaded once `Cache`, for something that is shared and closed `RcMap`, and for work that must end before the program does `FiberSet`" },
   { what: "timer", kinds: inCode, find: () => "(?<![\\w$.])(setTimeout|setInterval|setImmediate)\\s*\\(", planted: "export const planted = () => setTimeout(() => {}, 10);", fix: "Use `Effect.sleep`, `Effect.timeout` or `Schedule`, so that a test moves the clock. Work that must happen later is a job" },
   { what: "JSON.parse", kinds: inCode, find: () => "\\bJSON\\s*\\.\\s*parse\\b", planted: 'export const planted = JSON.parse("1");', fix: "Decode it: `Schema.decodeUnknownEffect(Schema.fromJsonString(Note))`, or `decodeUnknownResult` in a rule" },
   { what: "clock in a rule", shared: true, kinds: ["rules", "data"], find: () => "\\bDate\\s*\\.\\s*now\\b|\\bnew\\s+Date\\s*(\\(\\s*\\)|(?![\\s\\w(]))|\\bperformance\\s*\\.\\s*now\\b", planted: "export const planted = () => Date.now();", fix: "A rule has no clock. Take the time as a value from the service, which reads `Clock` or `DateTime.now`" },
@@ -573,8 +589,8 @@ const habits = (path, kind, { bare, spoken, imports }) => {
     if (kinds.includes(kind) && (!shared || also)) for (const match of bare.matchAll(new RegExp(find(E), "g"))) found.push([lineAt(bare, match.index), `${fix}. See ${GUIDE}.`]);
   for (const { wanted, names, at } of imports) {
     const say = (text) => found.push([lineAt(bare, at), text]);
-    if (OLD_LIBRARIES.test(wanted) && !(kind === "views" && DRAWS.test(wanted)) && LAYERS.concat("start", "runtime").includes(kind)) say(`Do not use ${wanted}. Schemas are \`Schema\` of effect, and tools and routes are made from an \`action\` of @agent-kit/product. See ${GUIDE}.`);
-    if (UNSTABLE.test(wanted) && !shared && kind !== "tests" && kind !== "script" && !(kind === "pages" && ON_PAGES.some((name) => under(`${name}/`, `${wanted}/`))) && !(path === ownEdge && /^effect\/http(\/|$)/.test(wanted))) say(`${wanted} is unstable, and only the shared packages use it. Take what you need from @agent-kit/product, @agent-kit/database or @agent-access/client. If it is missing there, add it there.`);
+    if (OLD_LIBRARIES.test(wanted) && !(kind === "views" && DRAWS.test(wanted)) && LAYERS.concat("start", "runtime").includes(kind)) say(`Do not use ${wanted}. Schemas are \`Schema\` of effect, and ${ownEdge ? `routes are in ${ownEdge}` : "tools and routes are made from an `action` of @agent-kit/product"}. See ${GUIDE}.`);
+    if (UNSTABLE.test(wanted) && !shared && kind !== "tests" && kind !== "script" && !(kind === "pages" && ON_PAGES.some((name) => under(`${name}/`, `${wanted}/`))) && !(path === ownEdge && /^effect\/http(\/|$)/.test(wanted))) say(`${wanted} is unstable, and only the shared packages use it${ownEdge ? ` and effect/http in ${ownEdge}` : ""}. Take what you need from ${ownEdge ? "" : "@agent-kit/product, "}@agent-kit/database or @agent-access/client. If it is missing there, add it there.`);
     if ((OUTSIDE.test(wanted) || (DATABASE.test(wanted) && names.some(([name]) => /^(Database|Files|Jobs|openDatabase)$/.test(name)))) && ["rules", "data", "actions", "pages", "views"].includes(kind)) say(`${PLACES[kind].instead}. ${wanted} belongs in ${home(path, "services") || "a service"}.`);
     if (/^effect\/Effect$/.test(wanted) && names.length && names.some(([name]) => name !== "Effect")) say('Import `{ Effect } from "effect"` and write `Effect.name` in full.');
     if (kind === "rules" && names.some(([name]) => ["Effect", "Layer", "Context", "ManagedRuntime"].includes(name)) && /^effect$/.test(wanted)) say("A rule is a plain function without Effect. Return the value, or a `Result` if something can go wrong.");
@@ -772,6 +788,7 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
         const off = [...(LOOSE[kind] ?? []), ...(isShared(join(folder, "x")) ? ["unstableApiUsage", ...WRAPPED] : [])];
         return EFFECT_MISTAKES.filter(([rule]) => !off.includes(rule)).map(([rule, text, what], index) => ({ by, part, what, code: text, line: true, says: new RegExp(`\\(${rule}(InEffect)?\\)`), path: join(folder, `planted-effect-${at}-${index}.ts`) }));
       }));
+    const all = left.length;
     // One command can hide the next, so what was noticed is taken out and the rest is tried again.
     while (left.length) {
       let output = "";
@@ -794,7 +811,10 @@ if (process.argv.includes("--prove") || (judge === root && !problems.length && c
         left = missed;
         continue;
       }
-      for (const { part, what } of left) problems.push(["proof", part, `\`${manager} run ${by}\` does not notice ${what} here${failed ? "" : ", and ends well"}. Let it look at all code, and fail.`]);
+      // It never got to the code.
+      const why = failed && left.length === all && /^.*\b(error|cannot|not found)\b.*$/im.exec(output)?.[0].trim();
+      if (why && !output.includes("planted-")) problems.push(["proof", "package.json", `\`${manager} run ${by}\` ends before it looks at the code: ${why.slice(0, 200)}`]);
+      else for (const { part, what } of left) problems.push(["proof", part, `\`${manager} run ${by}\` does not notice ${what} here${failed ? "" : ", and ends well"}. Let it look at all code, and fail.`]);
       break;
     }
   }
