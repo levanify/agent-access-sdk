@@ -54,14 +54,17 @@ export function connectOperator(to: {
   ownerKey: string;
   fetch?: typeof fetch;
 }): Operator {
-  const { address, ask } = operatorAt(readServer(to.url), to.ownerKey, () => to.fetch ?? fetch);
+  const { address, ask } = operatorAt(readServer(to.url), () => to);
   return { address, call: (operation, input) => start(ask(operation, input)) };
 }
 /** Whatever it fails with comes out as it was. */
 const asking = (operator: Operator): Asking => ({
   address: operator.address,
   ask: (operation, input) =>
-    Effect.tryPromise({ try: () => operator.call(operation, input), catch: failed }),
+    Effect.tryPromise({
+      try: () => Promise.resolve(operator.call(operation, input)),
+      catch: failed,
+    }),
 });
 
 export const ensureProject = (

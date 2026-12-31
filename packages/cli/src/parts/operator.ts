@@ -23,28 +23,34 @@ const PATIENCE_MS = 20_000;
 const isCode = (code: unknown): code is ErrorCode =>
   typeof code === "string" && Object.hasOwn(ERROR_CODES, code);
 const Refusal = Schema.Struct({
-  error: Schema.Struct({ code: Schema.declare(isCode), message: Schema.String }),
+  error: Schema.Struct({
+    code: Schema.declare(isCode),
+    message: Schema.optionalKey(Schema.String),
+  }),
 });
 
 export const operatorAt = (
   address: string,
-  ownerKey: string,
-  fetching: () => typeof fetch,
+  given: () => { ownerKey: string; fetch?: typeof fetch | undefined },
 ): Asking => ({
   address,
   ask: Effect.fn("operator.ask")(function* <Name extends OperatorOperation>(
     operation: Name,
     input: OperatorApi[Name]["input"],
   ) {
+    const { ownerKey, fetch: fetching = fetch } = given();
     const response = yield* Effect.tryPromise({
       try: () =>
-        fetching()(`${address}/v1/operator/${operation}`, {
-          method: "POST",
-          headers: { authorization: `Bearer ${ownerKey}`, "content-type": "application/json" },
-          body: JSON.stringify(input),
-          redirect: "error",
-          signal: AbortSignal.timeout(PATIENCE_MS),
-        }),
+        // Without types some give the answer itself.
+        Promise.resolve(
+          fetching(`${address}/v1/operator/${operation}`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${ownerKey}`, "content-type": "application/json" },
+            body: JSON.stringify(input),
+            redirect: "error",
+            signal: AbortSignal.timeout(PATIENCE_MS),
+          }),
+        ),
       catch: () =>
         new AccessUnreachable({ message: `Agent Access does not answer at ${address}.` }),
     });
@@ -60,7 +66,7 @@ export const operatorAt = (
       return yield* new AccessUnreachable({
         message: `${address} is not an Agent Access that this command can set up. Is it an older version?`,
       });
-    const { code, message } = refusal;
+    const { code, message = "" } = refusal;
     return yield* code === "upstream"
       ? new AccessUnreachable({ message })
       : new AccessRefused({ code, message });
@@ -81,7 +87,7 @@ export const works = Effect.fn("operator.works")(function* (address: string, set
     catch: failed,
   });
   if (response.ok || response.status === 401) return response.ok;
-  return yield* new AccessUnreachable({
-    message: `Agent Access answered ${response.status} when it was asked about a secret.`,
-  });
+  return yield* Effect.die(
+    new Error(`Agent Access answered ${response.status} when it was asked about a secret.`),
+  );
 });

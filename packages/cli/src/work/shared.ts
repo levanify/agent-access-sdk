@@ -28,7 +28,8 @@ export const open = Effect.fn("open")(function* ({ flags, env, isAsking }: Task)
       "Its owner key (what you set as OWNER_KEY, or what was printed when it started)",
     );
   if (!ownerKey) return yield* told("Set AGENT_ACCESS_OWNER_KEY to the owner key of Agent Access.");
-  const operator = operatorAt(server, ownerKey.trim(), () => fetch);
+  const given = { ownerKey: ownerKey.trim() };
+  const operator = operatorAt(server, () => given);
   const { operator: person, url: known } = yield* operator.ask("server", {});
   if (!person) {
     if (!isAsking)
