@@ -1,5 +1,6 @@
 /** Writes down what the server answers, without what is new each time, so that two runs can be compared. */
 import { createHash } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import type { World } from "./support.ts";
 
@@ -95,7 +96,8 @@ export function held(log: string) {
   return () =>
     test("what the server wrote into its log meanwhile", async () => {
       const { plain } = transcript();
-      const lines = said.map((each) => plain(each.map(String).join(" ")));
+      // better-auth writes in colour where it can, for example on GitHub.
+      const lines = said.map((each) => plain(stripVTControlCharacters(each.map(String).join(" "))));
       await same(log, `${lines.join("\n")}\n`);
     });
 }
