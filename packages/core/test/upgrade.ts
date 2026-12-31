@@ -9,6 +9,8 @@ import { agentTokens, Browser, signInTo, World } from "./support.ts";
 
 /** How many steps that version had. Servers have run them. */
 const STEPS = 2;
+/** How many the last release had. */
+const RELEASED = 3;
 const { acme, agents, projects } = released;
 
 export function upgrade(open: () => Sql) {
@@ -89,8 +91,8 @@ export function upgrade(open: () => Sql) {
 
   test("the steps that servers have run are never edited", async () => {
     // Append a step instead. After a release, add its steps here.
-    expect(await hashToken(JSON.stringify(MIGRATIONS.slice(0, STEPS)))).toBe(
-      "534af29e33eb0eeb932e15837efc7a9eaa829dfa6b885c0cd421d7841a3ba67c",
+    expect(await hashToken(JSON.stringify(MIGRATIONS.slice(0, RELEASED)))).toBe(
+      "f982d13f4e5e343d9a8bdb527ada590f15e8652efe861e88e963980c1a61bf06",
     );
   });
 }

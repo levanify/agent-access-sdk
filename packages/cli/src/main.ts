@@ -36,6 +36,7 @@ A project is named by its product, its name or its id.
   --handle <word>       what the names of its tools begin with in Agent Kit
   --kind <kind>         ${PROJECT_KINDS.join(", ")}. Otherwise work
   --to <who>            for permit: the name of an organization, or group:<id>
+  --existing            for standard: also the organizations there are already
   --yes                 do not ask before something is stopped
 
 It asks for the owner key. For scripts, set AGENT_ACCESS_OWNER_KEY.`;
@@ -73,6 +74,7 @@ function readArguments() {
           handle: text,
           kind: text,
           to: text,
+          existing: { type: "boolean" },
           yes: { type: "boolean" },
           help: { type: "boolean", short: "h" },
         },
@@ -302,14 +304,15 @@ const RUN: Record<Command, (named: string | undefined) => Promise<void>> = {
   async list() {
     const { projects, url } = await (await open()).call("server", {});
     if (!projects.length) console.log(`Nothing is connected to ${url} yet.`);
-    for (const { id, name, url: address, resource, scopes, handle, kind } of projects) {
+    for (const { id, name, url: address, resource, scopes, handle, kind, standard } of projects) {
       const agents = `agents: ${scopes.join(", ")} at ${resource}`;
+      const forNew = standard ? `\n  every new organization: ${standard.join(", ")}` : "";
       const inKit =
         kind === "gateway"
           ? "the gateway"
           : `in Agent Kit: ${handle ?? "not permitted yet"}${kind === "personal" ? ", personal" : ""}`;
       console.log(
-        `${name}\n  ${address}\n  ${resource ? `${agents}\n  ${inKit}` : "not for agents"}\n  ${id}`,
+        `${name}\n  ${address}\n  ${resource ? `${agents}\n  ${inKit}${forNew}` : "not for agents"}\n  ${id}`,
       );
     }
   },
@@ -367,6 +370,20 @@ const RUN: Record<Command, (named: string | undefined) => Promise<void>> = {
       scopes.length
         ? `${to} may use ${project.name} through Agent Kit: ${scopes.join(", ")}.`
         : `${to} may not use ${project.name} through Agent Kit any more.`,
+    );
+  },
+  async standard(named) {
+    if (values.scopes === undefined)
+      throw new Stop("Say what agents may do: --scopes read,write. With --scopes none it ends.");
+    const { existing = false } = values;
+    const operator = await open();
+    const project = await find(operator, named);
+    const scopes = values.scopes === "none" ? [] : readScopes(values.scopes);
+    await operator.call("standard", { project: project.id, scopes, existing });
+    console.log(
+      scopes.length
+        ? `Every new organization${existing ? ", and each there is," : ""} may use ${project.name} through Agent Kit: ${scopes.join(", ")}.`
+        : `New organizations do not get ${project.name} any more. Those that have it keep it.`,
     );
   },
   async "new-secret"(named) {

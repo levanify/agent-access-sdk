@@ -9,6 +9,7 @@ import {
   connectAgent,
   idOf,
   join,
+  OWNER_KEY,
   organization,
   type Project,
   World,
@@ -177,6 +178,45 @@ export function conformance(name: string, start: () => Promise<Harness>) {
         await olive.submit(`/organizations/${team}/people`, "remove", { person: id });
         await expect(who(boards, pass)).rejects.toThrow("not_found");
         expect(await productsOf(access_token)).toEqual([]);
+      });
+
+      test("an organization that is made while a product becomes standard gets it, and once", async () => {
+        const notes = await world.project("Notes");
+        const { id: project } = notes;
+        const standard = (scopes: string[], existing = false) =>
+          world.operate("standard", { project, scopes, existing });
+        const made = await Promise.all(
+          [0, 1, 2, 3, 4, 5, 6, 7].map(async (at) => {
+            if (at === 3 || at === 5) return void (await standard(["read"], true));
+            const answer = await world.operate("organization", { name: `At once ${at}` });
+            return (answer as { id: string }).id;
+          }),
+        );
+        const { permits, organizations } = (await world.operate("server", {})) as {
+          permits: { project: string; principal: string; scopes: string[] }[];
+          organizations: { id: string }[];
+        };
+        const found = permits.filter((one) => one.project === project);
+        expect(made.filter(Boolean)).toHaveLength(6);
+        expect(found.map(({ principal }) => principal).sort()).toEqual(
+          organizations.map(({ id }) => `organization:${id}`).sort(),
+        );
+        await standard([]);
+        await world.operate("disconnect", { id: project });
+      });
+
+      test("a product that is connected several times at one moment is there once", async () => {
+        const url = "https://twice.example.com";
+        const input = { name: "Twice", url, callback: `${url}/cb`, resource: `${url}/mcp` };
+        const connect = async () => {
+          const answer = await world.fetch("/v1/operator/connect", {
+            ...{ method: "POST", headers: { authorization: `Bearer ${OWNER_KEY}` } },
+            body: JSON.stringify({ ...input, scopes: ["read"] }),
+          });
+          return answer.status;
+        };
+        const answers = await Promise.all([1, 2, 3, 4].map(connect));
+        expect(answers.sort()).toEqual([200, 409, 409, 409]);
       });
 
       test("each call of an agent is listed once, and only in its organization", async () => {

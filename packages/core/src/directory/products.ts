@@ -1,6 +1,13 @@
 /** Which products people may use through Kit. The operator permits them for each organization. */
-import { AccessError, type Permit, type Principal, type Scope } from "@agent-access/client";
+import {
+  AccessError,
+  type OperatorApi,
+  type Permit,
+  type Principal,
+  type Scope,
+} from "@agent-access/client";
 import { all, first, guard, guarded, sql } from "../db/sql.ts";
+import { newId } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
 import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
@@ -64,14 +71,24 @@ async function named({ ports }: Context, principal: Principal) {
   );
 }
 
+export const isProduct = ({ resource, kind }: Project) => resource !== null && kind !== "gateway";
+/** What can be given of what somebody wants to give. No scopes stays none. */
+function offered(product: Project, wanted: readonly Scope[]): Scope[] {
+  if (!isProduct(product))
+    throw new AccessError("invalid", `Agents do not use ${product.name} through Kit.`);
+  const scopes = product.scopes.filter((scope) => wanted.includes(scope));
+  if (wanted.length && !scopes.includes("read"))
+    throw new AccessError("invalid", "Whoever may use a product may at least read in it.");
+  return scopes;
+}
+
 /** Replaces what this principal could do with the product. No scopes ends it. */
 export async function permit(ctx: Context, by: Account, wanted: Permit): Promise<void> {
   requireOperator(by);
   const product = await projectById(ctx, wanted.project);
-  if (!product.resource || product.kind === "gateway")
-    throw new AccessError("invalid", `Agents do not use ${product.name} through Kit.`);
+  const scopes = offered(product, wanted.scopes);
   const { organization, who } = await named(ctx, wanted.principal);
-  if (!wanted.scopes.length) {
+  if (!scopes.length) {
     await ctx.ports.db.batch([
       sql`DELETE FROM product_permits
           WHERE project_id = ${product.id} AND principal = ${wanted.principal}`,
@@ -79,9 +96,6 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
     ]);
     return;
   }
-  const scopes = product.scopes.filter((scope) => wanted.scopes.includes(scope));
-  if (!scopes.includes("read"))
-    throw new AccessError("invalid", "Whoever may use a product may at least read in it.");
   const principal = findPrincipal(wanted.principal);
   // Those from before there were handles have none.
   const handle = product.handle ?? (await freeHandle(ctx, product.name));
@@ -102,6 +116,50 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
       }),
     ],
     () => new AccessError("conflict", "Something was removed meanwhile. Reload the page."),
+  );
+}
+
+/** Permits a product in every new organization, and with `existing` in those that are there. */
+export async function setStandard(
+  ctx: Context,
+  by: Account,
+  { project, scopes: wanted, existing }: OperatorApi["standard"]["input"],
+): Promise<void> {
+  requireOperator(by);
+  const product = await projectById(ctx, project);
+  if (!wanted.length) {
+    if (existing)
+      throw new AccessError(
+        "invalid",
+        "Without scopes, new organizations do not get it any more. End it one by one in those that have it.",
+      );
+    await ctx.ports.db.batch([sql`UPDATE projects SET standard = NULL WHERE id = ${product.id}`]);
+    return;
+  }
+  const scopes = offered(product, wanted);
+  const handle = product.handle ?? (await freeHandle(ctx, product.name));
+  const detail = JSON.stringify({ product: product.name, who: "everybody", scopes });
+  await guarded(
+    ctx.ports.db,
+    [
+      guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`),
+      sql`UPDATE projects SET standard = ${JSON.stringify(scopes)}, handle = COALESCE(handle, ${handle})
+          WHERE id = ${product.id}`,
+      ...(existing
+        ? [
+            // As `logged`, for each organization that gets it now.
+            sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
+                SELECT ${newId("act")} || '_' || o.id, o.id, ${ctx.ports.now().toISOString()}, ${by.id},
+                       'product.permitted', ${detail}
+                FROM organizations o WHERE NOT EXISTS (SELECT 1 FROM product_permits
+                  WHERE project_id = ${product.id} AND principal = 'organization:' || o.id)`,
+            sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
+                SELECT ${product.id}, 'organization:' || id, id, ${JSON.stringify(scopes)}
+                FROM organizations WHERE TRUE ON CONFLICT (project_id, principal) DO NOTHING`,
+          ]
+        : []),
+    ],
+    () => new AccessError("conflict", "That product was removed meanwhile. Reload the page."),
   );
 }
 

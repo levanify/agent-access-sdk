@@ -162,6 +162,29 @@ test("lets an organization use a product through Kit, and ends it", async () => 
   expect((await run(["list"])).out).toContain("in Agent Kit: not permitted yet, personal");
 });
 
+test("gives a product to every new organization, and to those there are when it is told", async () => {
+  expect((await run(["connect", "crm"])).code).toBe(0);
+  const crm = (await operator.call("server", {})).projects.find(({ name }) => name === "CRM");
+  const has = async (organization: string) =>
+    (await operator.call("server", {})).permits?.find(
+      (one) => one.project === crm?.id && one.principal === `organization:${organization}`,
+    )?.scopes;
+  const there = await ensureOrganization(operator, { name: "There already" });
+  const given = await run(["standard", "crm", "--scopes", "read"]);
+  expect([given.code, given.err]).toEqual([0, ""]);
+  const next = await ensureOrganization(operator, { name: "Next" });
+  expect([await has(there), await has(next)]).toEqual([undefined, ["read"]]);
+  expect((await run(["list"])).out).toContain("every new organization: read");
+
+  const all = await run(["standard", "crm", "--scopes", "read,write", "--existing"]);
+  expect(all.out).toContain("each there is");
+  expect([await has(there), await has(next)]).toEqual([["read", "write"], ["read"]]);
+  expect((await run(["standard", "crm"])).err).toContain("--scopes read,write");
+  expect((await run(["standard", "crm", "--scopes", "none"])).code).toBe(0);
+  expect(await has(await ensureOrganization(operator, { name: "Later" }))).toBeUndefined();
+  expect(await has(there)).toEqual(["read", "write"]);
+});
+
 test("explains what it cannot do", async () => {
   const says = async (args: string[], env?: Record<string, string>) => (await run(args, env)).err;
   expect(await says(["connect", "tabels"])).toContain("not a product of Agent Kit");
@@ -200,9 +223,46 @@ test("a setup can run again, and changes only what is different", async () => {
   expect(replaced.did).toBe("replaced its secret");
   expect([await isAccepted(settings), await isAccepted(replaced.settings)]).toEqual([false, true]);
 
+  // It moved, and only its handle says that it is the same one.
+  const moved = { ...input, handle: "boards", url: "http://localhost:4401" };
+  const there = {
+    ...{ ...moved, resource: "http://localhost:4401/mcp" },
+    callback: "http://localhost:4401/access/callback",
+  };
+  await expect(ensureProject(operator, there)).rejects.toThrow(SecretMissing);
+  const again = await ensureProject(operator, there, { settings: replaced.settings });
+  expect(again).toEqual({ did: "updated", settings: replaced.settings });
+
   const id = await ensureOrganization(operator, { name: "Harbour" });
   expect(await ensureOrganization(operator, { name: "Harbour" })).toBe(id);
   expect(await ensureOrganization(operator, { id, name: "Another name" })).toBe(id);
+});
+
+test("setups that run at the same moment connect a product once", async () => {
+  const at = "http://localhost:4900";
+  const input = {
+    ...{ name: "Twice", url: at, callback: `${at}/access/callback`, resource: `${at}/mcp` },
+    scopes: ["read" as const],
+  };
+  const all = await Promise.allSettled([1, 2, 3, 4].map(() => ensureProject(operator, input)));
+  const made = all.flatMap((one) => (one.status === "fulfilled" ? [one.value] : []));
+  expect(made).toMatchObject([{ did: "connected" }]);
+  for (const one of all)
+    if (one.status === "rejected")
+      expect(one.reason.message).toMatch(/connected already|has this MCP address/);
+  const { projects } = await operator.call("server", {});
+  const [known, ...more] = projects.filter(({ name }) => name === "Twice");
+  expect(more).toEqual([]);
+
+  // Whoever does not have the secret can still change it, as often as they like.
+  const { settings } = made[0] ?? {};
+  if (!known || !settings) throw new Error("nothing was connected");
+  for (let time = 0; time < 2; time++) {
+    await operator.call("update", { ...input, id: known.id, scopes: ["read", "write"] });
+    await operator.call("standard", { project: known.id, scopes: ["read"] });
+  }
+  expect(await isAccepted(settings)).toBe(true);
+  await operator.call("disconnect", { id: known.id });
 });
 
 test("reads settings as people write them", () => {

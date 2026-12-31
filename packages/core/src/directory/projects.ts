@@ -9,7 +9,7 @@ import {
   type Scope,
 } from "@agent-access/client";
 import { isLocalHost } from "../config.ts";
-import { all, first, sql } from "../db/sql.ts";
+import { all, first, guard, guarded, sql } from "../db/sql.ts";
 import { hashToken, newId, newToken } from "../ids.ts";
 import type { Context, Statement } from "../ports.ts";
 import { type Account, readName } from "./people.ts";
@@ -24,14 +24,19 @@ export interface Project {
   kind: ProjectKind;
   /** What the names of its tools begin with in Kit. */
   handle: string | null;
+  /** What each new organization may do with it in Kit. Null when new ones do not get it. */
+  standard: Scope[] | null;
 }
-interface ProjectRow extends Omit<Project, "scopes"> {
+interface ProjectRow extends Omit<Project, "scopes" | "standard"> {
   scopes: string;
+  standard: string | null;
   secret_hash: string;
 }
-const toProject = ({ id, name, url, resource, scopes, kind, handle }: ProjectRow): Project => ({
-  ...{ id, name, url, resource, kind, handle },
-  scopes: onlyScopes(JSON.parse(scopes) as string[]),
+const toProject = (row: ProjectRow): Project => ({
+  ...{ id: row.id, name: row.name, url: row.url, resource: row.resource },
+  ...{ kind: row.kind, handle: row.handle },
+  scopes: onlyScopes(JSON.parse(row.scopes) as string[]),
+  standard: row.standard === null ? null : onlyScopes(JSON.parse(row.standard) as string[]),
 });
 export const onlyScopes = (list: readonly string[]) =>
   SCOPES.filter((scope) => list.includes(scope));
@@ -76,6 +81,12 @@ export function projectAt(all: readonly Project[], address: string): Project | u
   );
 }
 
+/** Part of the batch that makes an organization. Does nothing when it was there already. */
+export const standardPermits = (organization: string): Statement =>
+  sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
+      SELECT p.id, 'organization:' || o.id, o.id, p.standard FROM projects p, organizations o
+      WHERE o.id = ${organization} AND p.standard IS NOT NULL`;
+
 /** Each starts with this, which no client that registered itself has. */
 const PREFIX = "project";
 export const isProjectId = (clientId: string) => clientId.startsWith(`${PREFIX}_`);
@@ -108,11 +119,13 @@ export async function projectsInFull({ ports }: Context): Promise<ConnectedProje
     sql`SELECT p.*, c.redirect_uris FROM projects p JOIN auth_oauth_client c ON c.client_id = p.id
         ORDER BY LOWER(p.name), p.id`,
   );
-  return rows.map((row) => ({
-    ...toProject(row),
-    handle: row.handle ?? undefined,
-    callback: (JSON.parse(row.redirect_uris) as string[])[0] ?? "",
-  }));
+  return rows.map((row) => {
+    const { handle, standard, ...project } = toProject(row);
+    const [callback = ""] = JSON.parse(row.redirect_uris) as string[];
+    return {
+      ...{ ...project, callback, handle: handle ?? undefined, standard: standard ?? undefined },
+    };
+  });
 }
 
 /** Tools of Kit itself, and of products whose old panels call them without a handle, begin with these. */
@@ -140,12 +153,13 @@ export async function freeHandle(ctx: Context, name: string): Promise<string> {
     if (!taken.has(handle)) return handle;
   }
 }
-/** Which of the two unique things somebody else has. The database decides in the end. */
-async function requireFree(
-  ctx: Context,
-  id: string | null,
-  { resource, handle, kind }: Pick<Project, "resource" | "handle" | "kind">,
-) {
+type Unique = Pick<Project, "resource" | "handle" | "kind">;
+/** Decides about `requireFree` in the transaction. */
+const isFree = (id: string, { resource, handle, kind }: Unique) =>
+  guard(sql`NOT EXISTS (SELECT 1 FROM projects WHERE id <> ${id} AND (resource = ${resource}
+              OR handle = ${handle} OR (kind = 'gateway' AND kind = ${kind})))`);
+/** Says which of the unique things somebody else has. */
+async function requireFree(ctx: Context, id: string, { resource, handle, kind }: Unique) {
   const others = (await projects(ctx)).filter((one) => one.id !== id);
   if (resource && others.some((one) => one.resource === resource))
     throw new AccessError("conflict", "Another project has this MCP address.");
@@ -154,6 +168,11 @@ async function requireFree(
   if (kind === "gateway" && others.some((one) => one.kind === "gateway"))
     throw new AccessError("conflict", "This server has a gateway already.");
 }
+/** When somebody took one of them after `requireFree` looked. */
+const taken = (ctx: Context, id: string, wanted: Unique) => async () => {
+  await requireFree(ctx, id, wanted);
+  return new AccessError("conflict", "Somebody changed the projects just now. Try again.");
+};
 
 /** What `before` has already stays as it is, also when nobody could choose it now. */
 function readProject(input: ProjectInput, before?: Project) {
@@ -195,8 +214,10 @@ export async function connectProject(
     : input.handle
       ? readHandle(input.handle)
       : await freeHandle(ctx, name);
-  await requireFree(ctx, null, { resource, handle, kind });
-  await ctx.ports.db.batch([
+  const unique = { resource, handle, kind };
+  await requireFree(ctx, id, unique);
+  const statements = [
+    isFree(id, unique),
     sql`INSERT INTO projects (id, name, url, resource, scopes, secret_hash, created_at, kind, handle)
         VALUES (${id}, ${name}, ${url}, ${resource}, ${JSON.stringify(scopes)}, ${hash}, ${at}, ${kind}, ${handle})`,
     sql`INSERT INTO auth_oauth_client (id, client_id, client_secret, name, redirect_uris, scopes, grant_types,
@@ -205,7 +226,8 @@ export async function connectProject(
           ${JSON.stringify(["openid", "profile", "email"])}, ${JSON.stringify(["authorization_code"])},
           ${JSON.stringify(["code"])}, 'web', 1, 1, 0, ${real}, ${real})`,
     ...(resource ? [addResource(resource, name, scopes, real)] : []),
-  ]);
+  ];
+  await guarded(ctx.ports.db, statements, taken(ctx, id, unique));
   return { id, secret };
 }
 
@@ -234,7 +256,8 @@ export async function updateProject(
     : input.handle && input.handle !== before.handle
       ? readHandle(input.handle)
       : (before.handle ?? (await freeHandle(ctx, name)));
-  await requireFree(ctx, id, { resource, handle, kind });
+  const unique = { resource, handle, kind };
+  await requireFree(ctx, id, unique);
   const real = new Date().toISOString();
   const allowed = JSON.stringify([...scopes, "offline_access"]);
   const address: Statement[] =
@@ -247,7 +270,8 @@ export async function updateProject(
           sql`DELETE FROM auth_oauth_resource WHERE identifier = ${before.resource ?? ""}`,
           ...(resource ? [addResource(resource, name, scopes, real)] : []),
         ];
-  await ctx.ports.db.batch([
+  const statements = [
+    isFree(id, unique),
     sql`UPDATE projects SET name = ${name}, url = ${url}, resource = ${resource},
           scopes = ${JSON.stringify(scopes)}, kind = ${kind}, handle = ${handle} WHERE id = ${id}`,
     sql`UPDATE auth_oauth_client SET name = ${name}, redirect_uris = ${JSON.stringify([callback])},
@@ -257,7 +281,8 @@ export async function updateProject(
     ...(kind === "personal"
       ? [sql`UPDATE agent_actions SET action = 'private', item = NULL WHERE project_id = ${id}`]
       : []),
-  ]);
+  ];
+  await guarded(ctx.ports.db, statements, taken(ctx, id, unique));
 }
 
 /** For a secret that was lost, or that somebody saw. The one before stops working at once. */

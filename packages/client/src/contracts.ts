@@ -246,6 +246,11 @@ export interface ProjectInput {
 }
 export interface ConnectedProject extends ProjectInput {
   id: string;
+  /**
+   * What agents of each new organization may do with it through Kit. Left out when new organizations
+   * do not get it, and by servers before 0.4.
+   */
+  standard?: Scope[] | undefined;
 }
 /** Who may use a product through Kit. Several for one person add up. */
 export interface Permit {
@@ -283,12 +288,25 @@ export interface OperatorApi {
   /** The secret is not shown again. */
   connect: { input: ProjectInput; output: { id: string; secret: string } };
   /** Its secret stays, and so do agents that are connected, unless its MCP address is another one. */
-  update: { input: ConnectedProject; output: Record<string, never> };
+  update: { input: ProjectInput & { id: string }; output: Record<string, never> };
   /** Makes a new secret. The one before stops working at once. */
   secret: { input: { id: string }; output: { secret: string } };
   disconnect: { input: { id: string }; output: Record<string, never> };
   /** Lets somebody use a product through Kit. Replaces what they had, and no scopes ends it. */
   permit: { input: Permit; output: Record<string, never> };
+  /**
+   * Permits a product to everybody in each organization, from the moment that one is made. Replaces what
+   * new organizations got. No scopes ends that, and takes nothing from those that have it.
+   */
+  standard: {
+    input: {
+      project: string;
+      scopes: Scope[];
+      /** Also to the organizations there are. One in which everybody has a permit already keeps that. */
+      existing?: boolean | undefined;
+    };
+    output: Record<string, never>;
+  };
   /**
    * What agents did in an organization, oldest first, half a minute after it was recorded. Send `next`
    * back as `after`, at once or days later. It is always there. No actions means none until now.
