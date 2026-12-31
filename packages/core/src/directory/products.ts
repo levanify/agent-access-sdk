@@ -138,28 +138,38 @@ export async function setStandard(
   }
   const scopes = offered(product, wanted);
   const handle = product.handle ?? (await freeHandle(ctx, product.name));
+  const there = guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`);
+  const gone = () =>
+    new AccessError("conflict", "That product was removed meanwhile. Reload the page.");
+  await guarded(
+    ctx.ports.db,
+    [
+      there,
+      sql`UPDATE projects SET standard = ${JSON.stringify(scopes)}, handle = COALESCE(handle, ${handle})
+          WHERE id = ${product.id}`,
+    ],
+    gone,
+  );
+  if (!existing) return;
+  // Not in the batch above. There, each organization made meanwhile reads what this writes, and this
+  // reads what that writes, so on a busy server Postgres would never let it through. From here on new
+  // ones get the product by themselves. If this one fails, doing it again gives it to the rest.
   const detail = JSON.stringify({ product: product.name, who: "everybody", scopes });
   await guarded(
     ctx.ports.db,
     [
-      guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`),
-      sql`UPDATE projects SET standard = ${JSON.stringify(scopes)}, handle = COALESCE(handle, ${handle})
-          WHERE id = ${product.id}`,
-      ...(existing
-        ? [
-            // As `logged`, for each organization that gets it now.
-            sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
-                SELECT ${newId("act")} || '_' || o.id, o.id, ${ctx.ports.now().toISOString()}, ${by.id},
-                       'product.permitted', ${detail}
-                FROM organizations o WHERE NOT EXISTS (SELECT 1 FROM product_permits
-                  WHERE project_id = ${product.id} AND principal = 'organization:' || o.id)`,
-            sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
-                SELECT ${product.id}, 'organization:' || id, id, ${JSON.stringify(scopes)}
-                FROM organizations WHERE TRUE ON CONFLICT (project_id, principal) DO NOTHING`,
-          ]
-        : []),
+      there,
+      // As `logged`, for each organization that gets it now.
+      sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
+          SELECT ${newId("act")} || '_' || o.id, o.id, ${ctx.ports.now().toISOString()}, ${by.id},
+                 'product.permitted', ${detail}
+          FROM organizations o WHERE NOT EXISTS (SELECT 1 FROM product_permits
+            WHERE project_id = ${product.id} AND principal = 'organization:' || o.id)`,
+      sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
+          SELECT ${product.id}, 'organization:' || id, id, ${JSON.stringify(scopes)}
+          FROM organizations WHERE TRUE ON CONFLICT (project_id, principal) DO NOTHING`,
     ],
-    () => new AccessError("conflict", "That product was removed meanwhile. Reload the page."),
+    gone,
   );
 }
 
