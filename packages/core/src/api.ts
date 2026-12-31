@@ -16,7 +16,8 @@ import {
 } from "./directory/identity.ts";
 import { inviteToItem } from "./directory/invitations.ts";
 import { personById } from "./directory/people.ts";
-import { authenticate, type Project } from "./directory/projects.ts";
+import { authenticate } from "./directory/projects.ts";
+import type { Project } from "./directory/types.ts";
 import { type DatabaseFailed, refused } from "./errors.ts";
 import type { RealClock } from "./host.ts";
 import { Audit, type Database, type Later, type Mailer, realTime, type Settings } from "./host.ts";

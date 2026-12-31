@@ -16,21 +16,8 @@ import { hashToken, newId, newToken } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { memberPrincipal } from "./identity.ts";
 import { administer, openOrganization } from "./organizations.ts";
-import { type Account, after, DAY, readEmail, tooMany } from "./people.ts";
-
-export interface Invitation {
-  id: string;
-  organization: string;
-  organizationName: string;
-  invitedBy: string;
-  email: string;
-  /** Null when it is for a single item, which makes nobody a member. */
-  role: OrganizationRole | null;
-  /** Name of the item. Empty when it is for the organization. */
-  about: string;
-  returnTo: string;
-  byOperator: boolean;
-}
+import { after, DAY, readEmail, tooMany } from "./people.ts";
+import type { Account, Invitation, InvitationListed } from "./types.ts";
 
 const store = Effect.fnUntraced(function* (
   by: Account,
@@ -202,15 +189,6 @@ export const accept = Effect.fn("invitations.accept")(function* (person: Account
   return invitation;
 });
 
-export interface InvitationListed {
-  id: string;
-  email: string;
-  role: OrganizationRole | null;
-  about: string;
-  invitedBy: string | null;
-  acceptedAt: string | null;
-  expired: boolean;
-}
 /** Those still open, and the outsiders who accepted one: they can open what was shared with them. */
 export const invitations = Effect.fn("invitations.invitations")(function* (organization: string) {
   const rows = yield* all<Omit<InvitationListed, "expired"> & { expiresAt: string }>(

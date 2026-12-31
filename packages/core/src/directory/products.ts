@@ -7,20 +7,13 @@ import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
-
 import { storedTexts } from "../stored.ts";
 import { newId } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
-import type { Account } from "./people.ts";
-import {
-  freeHandle,
-  onlyScopes,
-  type Project,
-  projectById,
-  projects,
-  requireOperator,
-} from "./projects.ts";
+import { freeHandle, projectById, projects, requireOperator } from "./projects.ts";
+import { chosenAs, isProduct, onlyScopes } from "./rules.ts";
+import type { Account, Project } from "./types.ts";
 
 interface PermitRow {
   project_id: string;
@@ -67,7 +60,6 @@ const named = Effect.fnUntraced(function* (principal: Principal) {
   );
 });
 
-export const isProduct = ({ resource, kind }: Project) => resource !== null && kind !== "gateway";
 /** What can be given of what somebody wants to give. No scopes stays none. */
 const offered = Effect.fnUntraced(function* (product: Project, wanted: readonly Scope[]) {
   if (!isProduct(product))
@@ -164,12 +156,6 @@ export const setStandard = Effect.fn("products.setStandard")(function* (
   );
 });
 
-export interface Product extends Project {
-  handle: string;
-  resource: string;
-  personal: boolean;
-}
-
 /** What somebody may use in an organization, with the scopes that all their permits add up to. */
 export const permittedProducts = Effect.fn("products.permittedProducts")(function* (
   organization: string,
@@ -209,20 +195,6 @@ export const productChoices = Effect.fn("products.productChoices")(function* (
   }
   return choices;
 });
-
-/** How a connection keeps what somebody chose. Personal products are never part of "*". */
-const chosenAs = ({ id, personal }: Product) => (personal ? `private:${id}` : id);
-export const isChosen = (targets: readonly string[], product: Product) =>
-  targets.includes(chosenAs(product)) || (!product.personal && targets.includes("*"));
-
-export function chosenProducts(form: URLSearchParams) {
-  const org = form.get("organization");
-  const suffix = form.has("grouped") ? `.${org}` : "";
-  return [
-    ...form.getAll(`product${suffix}`).filter((id) => id !== "*"),
-    ...(form.get(`allProducts${suffix}`) === "yes" ? ["*"] : []),
-  ];
-}
 
 /** What is kept of a choice. Refused when nothing of it is available. */
 export const targetsOf = Effect.fn("products.targetsOf")(function* (

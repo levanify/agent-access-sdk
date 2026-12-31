@@ -3,8 +3,10 @@
 import { AccessError, type Principal, SCOPES, type Scope } from "@agent-access/client";
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { administer, groups } from "../directory/organizations.ts";
-import { isProduct, permit, permitsOf } from "../directory/products.ts";
-import { type Project, projects } from "../directory/projects.ts";
+import { permit, permitsOf } from "../directory/products.ts";
+import { projects } from "../directory/projects.ts";
+import { isProduct } from "../directory/rules.ts";
+import type { Project } from "../directory/types.ts";
 import { ask } from "../promises.ts";
 import { Permission } from "./layout.tsx";
 import { Act, done, insideOf, type PortalPage, show, Table, type Visit } from "./shared.tsx";

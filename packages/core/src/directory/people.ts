@@ -1,6 +1,5 @@
 /** Accounts: who exists, whose address is confirmed, passwords and links to set a new one. */
 
-import type { Person } from "@agent-access/client";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Effect } from "effect";
 import { z } from "zod";
@@ -12,16 +11,10 @@ import { networkOf } from "../network.ts";
 import type { Statement } from "../ports.ts";
 import { hashToken, newId, newToken, withCrypto } from "../tokens.ts";
 import { logged } from "./activity.ts";
+import type { Account } from "./types.ts";
 
 const MINUTE = 60 * 1000;
 export const DAY = 24 * 60 * MINUTE;
-
-/** Someone using the portal. */
-export interface Account extends Person {
-  /** Runs this server. */
-  operator: boolean;
-  signedOutAt: string | null;
-}
 
 interface PersonRow {
   id: string;

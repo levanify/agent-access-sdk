@@ -6,11 +6,10 @@
 import { AccessError } from "@agent-access/client";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
 import { first, sql } from "../db/sql.ts";
-import { allow, clientLabel } from "../directory/connections.ts";
+import { allow } from "../directory/connections.ts";
 import { accept, hasOpenInvitation, invitationOf } from "../directory/invitations.ts";
 import { organizationsOf } from "../directory/organizations.ts";
 import {
-  type Account,
   checkPassword,
   createWithPassword,
   expiredRows,
@@ -27,8 +26,10 @@ import {
   tooMany,
   useSignInLink,
 } from "../directory/people.ts";
-import { chosenProducts, productChoices } from "../directory/products.ts";
-import { isProjectId, projectAt, projectOf, projects } from "../directory/projects.ts";
+import { productChoices } from "../directory/products.ts";
+import { projectOf, projects } from "../directory/projects.ts";
+import { chosenProducts, clientLabel, isProjectId, projectAt } from "../directory/rules.ts";
+import type { Account } from "../directory/types.ts";
 import { hashToken, sameText } from "../ids.ts";
 import { mailSignInLink } from "../mail.ts";
 import type { Context } from "../ports.ts";

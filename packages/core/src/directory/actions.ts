@@ -6,8 +6,8 @@ import { all, batch } from "../db/database.ts";
 import { sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime } from "../host.ts";
-
-import { type Project, projects } from "./projects.ts";
+import { projects } from "./projects.ts";
+import type { Project } from "./types.ts";
 
 const KEPT_DAYS = 90;
 /** Stands for whatever somebody did with what is only theirs. Also in `updateProject`. */

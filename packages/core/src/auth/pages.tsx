@@ -1,8 +1,5 @@
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
-import type { Invitation } from "../directory/invitations.ts";
-import type { OrganizationSummary } from "../directory/organizations.ts";
-import type { Account } from "../directory/people.ts";
-import type { Project } from "../directory/projects.ts";
+import type { Account, Invitation, OrganizationSummary, Project } from "../directory/types.ts";
 import { Field, htmlPage, Permission, Problem } from "../portal/layout.tsx";
 import type { AgentScope } from "./server.ts";
 

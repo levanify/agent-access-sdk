@@ -13,8 +13,7 @@ import type { Statement } from "../ports.ts";
 import { newId } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { fromStored, toStored } from "./organizations.ts";
-import type { Account } from "./people.ts";
-import type { Project } from "./projects.ts";
+import type { Account, Project, UsageLine } from "./types.ts";
 
 const MOST = 1e9;
 export const monthStart = (now: Date) =>
@@ -260,24 +259,6 @@ export const setUnlimited = Effect.fn("credits.setUnlimited")(function* (
 /** Who did it, for people. */
 const WHO = `CASE WHEN u.person_id IS NULL THEN 'In the background' ELSE COALESCE(p.name, 'Removed') END`;
 
-export interface UsageLine {
-  name: string;
-  credits: Credits;
-  times: number;
-}
-export interface UsageReport {
-  total: Credits;
-  byPerson: UsageLine[];
-  byProject: UsageLine[];
-  recent: {
-    at: string;
-    person: string;
-    project: string;
-    what: string;
-    credits: Credits;
-    open: boolean;
-  }[];
-}
 /** Since the start of the month. `person` shows only theirs, which is all that a member may see. */
 export const usageReport = Effect.fn("credits.usageReport")(function* (
   organization: string,

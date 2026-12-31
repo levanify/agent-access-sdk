@@ -9,8 +9,10 @@ import { currentTime, Later, realTime } from "../host.ts";
 import { storedTexts } from "../stored.ts";
 import { hashToken, newToken } from "../tokens.ts";
 import { identityOf } from "./identity.ts";
-import { isChosen, permittedProducts } from "./products.ts";
-import { gatewayOf, type Project } from "./projects.ts";
+import { permittedProducts } from "./products.ts";
+import { gatewayOf } from "./projects.ts";
+import { isChosen } from "./rules.ts";
+import type { Project } from "./types.ts";
 
 export const KEY_PREFIX = "aak";
 const PASS_PREFIX = "kit";

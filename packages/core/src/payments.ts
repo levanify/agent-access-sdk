@@ -2,10 +2,11 @@
  * Buying credits with Stripe Checkout. People pay on Stripe's page, and credits are added when Stripe
  * says so in a signed message: coming back to our page proves nothing.
  */
+
 import { Console, Effect, Result, Schema } from "effect";
 import { grantCredits } from "./directory/credits.ts";
 import { administer } from "./directory/organizations.ts";
-import type { Account } from "./directory/people.ts";
+import type { Account } from "./directory/types.ts";
 import { noAnswer, refused } from "./errors.ts";
 import { currentTime, Settings } from "./host.ts";
 import { readText } from "./http/body.ts";

@@ -9,18 +9,10 @@ import { currentTime, Settings } from "../host.ts";
 import type { Statement } from "../ports.ts";
 import { newId } from "../tokens.ts";
 import { logged } from "./activity.ts";
-import { type Account, personById, readName } from "./people.ts";
+import { personById, readName } from "./people.ts";
 import { standardPermits } from "./projects.ts";
+import type { Account, Group, Member, OrganizationSummary } from "./types.ts";
 
-export interface Organization {
-  id: string;
-  name: string;
-  rules: Rules;
-  /** Null: work is never refused for lack of credits. */
-  credits: number | null;
-  /** Most that one member may use in a month. Null for no limit. */
-  memberLimit: number | null;
-}
 interface OrganizationRow {
   id: string;
   name: string;
@@ -85,10 +77,6 @@ export const administer = Effect.fn("organizations.administer")(function* (
   return organization;
 });
 
-export interface OrganizationSummary extends Organization {
-  role: OrganizationRole;
-  people: number;
-}
 export const organizationsOf = Effect.fn("organizations.organizationsOf")(function* (
   person: string,
 ) {
@@ -229,14 +217,6 @@ export const setMemberLimit = Effect.fn("organizations.setMemberLimit")(function
   ]);
 });
 
-export interface Member {
-  id: string;
-  name: string;
-  email: string;
-  confirmed: boolean;
-  role: OrganizationRole;
-  joinedAt: string;
-}
 export const members = Effect.fn("organizations.members")(function* (organization: string) {
   const rows = yield* all<Omit<Member, "confirmed"> & { confirmed: number }>(
     sql`SELECT p.id, p.name, p.email, p.email_verified AS confirmed, m.role, m.joined_at AS "joinedAt"
@@ -323,11 +303,6 @@ export const removeMember = Effect.fn("organizations.removeMember")(function* (
   );
 });
 
-export interface Group {
-  id: string;
-  name: string;
-  people: number;
-}
 export const groups = Effect.fn("organizations.groups")(function* (organization: string) {
   return yield* all<Group>(
     sql`SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS people

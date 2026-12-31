@@ -10,8 +10,9 @@ import {
   organizationsOf,
 } from "../directory/organizations.ts";
 import { changePassword, signOutEverywhere } from "../directory/people.ts";
-import { chosenProducts, productChoices } from "../directory/products.ts";
+import { productChoices } from "../directory/products.ts";
 import { projects } from "../directory/projects.ts";
+import { chosenProducts } from "../directory/rules.ts";
 import { ask } from "../promises.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
 import {

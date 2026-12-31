@@ -1,6 +1,6 @@
 /** Projects connected to this server: Whiteboard, Sites and so on. Only the operator connects one. */
 
-import { type ProjectInput, type ProjectKind, SCOPES, type Scope } from "@agent-access/client";
+import type { ProjectInput, Scope } from "@agent-access/client";
 import { Effect } from "effect";
 import { isLocalHost } from "../config.ts";
 import { all, batch, first, guarded } from "../db/database.ts";
@@ -8,24 +8,12 @@ import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
-
 import { storedTexts } from "../stored.ts";
 import { hashToken, newId, newToken } from "../tokens.ts";
-import { type Account, readName } from "./people.ts";
+import { readName } from "./people.ts";
+import { onlyScopes, PROJECT } from "./rules.ts";
+import type { Account, Project } from "./types.ts";
 
-export interface Project {
-  id: string;
-  name: string;
-  url: string;
-  /** Address of its MCP server. Null when agents cannot use it. */
-  resource: string | null;
-  scopes: Scope[];
-  kind: ProjectKind;
-  /** What the names of its tools begin with in Kit. */
-  handle: string | null;
-  /** What each new organization may do with it in Kit. Null when new ones do not get it. */
-  standard: Scope[] | null;
-}
 interface ProjectRow extends Omit<Project, "scopes" | "standard"> {
   scopes: string;
   standard: string | null;
@@ -37,8 +25,6 @@ const toProject = (row: ProjectRow): Project => ({
   scopes: onlyScopes(storedTexts(row.scopes)),
   standard: row.standard === null ? null : onlyScopes(storedTexts(row.standard)),
 });
-export const onlyScopes = (list: readonly string[]) =>
-  SCOPES.filter((scope) => list.includes(scope));
 
 export const requireOperator = Effect.fn("projects.requireOperator")(function* (person: Account) {
   if (!person.operator)
@@ -60,29 +46,11 @@ export const gatewayOf = Effect.fn("projects.gatewayOf")(function* () {
   return row && toProject(row);
 });
 
-/** The one whose MCP address this is, or is below: a project can have an address for each workspace. */
-export function projectAt(all: readonly Project[], address: string): Project | undefined {
-  const url = URL.canParse(address) ? new URL(address) : null;
-  const holds = ({ resource }: Project) => {
-    if (!url || !resource) return false;
-    const { origin, pathname } = new URL(resource);
-    return url.origin === origin && `${url.pathname}/`.startsWith(pathname.replace(/\/?$/, "/"));
-  };
-  return (
-    all.find(({ resource }) => resource === address) ??
-    all.filter(holds).sort((a, b) => (b.resource?.length ?? 0) - (a.resource?.length ?? 0))[0]
-  );
-}
-
 /** Part of the batch that makes an organization. Does nothing when it was there already. */
 export const standardPermits = (organization: string): Statement =>
   sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
       SELECT p.id, 'organization:' || o.id, o.id, p.standard FROM projects p, organizations o
       WHERE o.id = ${organization} AND p.standard IS NOT NULL`;
-
-/** Each starts with this, which no client that registered itself has. */
-const PREFIX = "project";
-export const isProjectId = (clientId: string) => clientId.startsWith(`${PREFIX}_`);
 
 const readAddress = Effect.fnUntraced(function* (text: string, what: string) {
   const url = URL.canParse(text.trim()) ? new URL(text.trim()) : null;
@@ -203,7 +171,7 @@ export const connectProject = Effect.fn("projects.connectProject")(function* (
 ) {
   yield* requireOperator(by);
   const { name, url, callback, resource, scopes } = yield* readProject(input);
-  const id = yield* newId(PREFIX);
+  const id = yield* newId(PROJECT);
   const secret = yield* newToken("secret");
   const hash = yield* hashToken(secret);
   const at = (yield* currentTime).toISOString();

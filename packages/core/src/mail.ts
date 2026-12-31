@@ -1,6 +1,8 @@
 /** The few emails this server sends. Without a mail server people pass the links on themselves. */
+
 import { Console, Effect } from "effect";
-import { type Account, DAY, tooMany } from "./directory/people.ts";
+import { DAY, tooMany } from "./directory/people.ts";
+import type { Account } from "./directory/types.ts";
 import { Later, Mailer, Settings } from "./host.ts";
 import type { Mail } from "./ports.ts";
 import { hashToken } from "./tokens.ts";

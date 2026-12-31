@@ -1,37 +1,21 @@
 /** Agents a person has let into a project, by consent or with a key. */
 
-import type { Scope } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
 import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
-
 import { storedTexts } from "../stored.ts";
 import { hashToken, newId, newToken } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { KEY_PREFIX } from "./agents.ts";
 import { roleIn } from "./organizations.ts";
-import { type Account, readName } from "./people.ts";
+import { readName } from "./people.ts";
 import { targetsOf } from "./products.ts";
-import { onlyScopes, type Project, projects } from "./projects.ts";
-
-export interface Connection {
-  id: string;
-  kind: "consent" | "key";
-  name: string;
-  project: string;
-  /** Null for the person's own things. */
-  organization: string | null;
-  scopes: Scope[];
-  lastUsedAt: string | null;
-  products: string[];
-}
-
-export const clientLabel = (name: string | null) =>
-  // Control and direction characters could make one name look like another.
-  name?.replace(/\p{C}/gu, "").trim().slice(0, 60) || "Unnamed app";
+import { projects } from "./projects.ts";
+import { clientLabel, onlyScopes } from "./rules.ts";
+import type { Account, Connection, Project } from "./types.ts";
 
 export const connectionsOf = Effect.fn("connections.connectionsOf")(function* (person: string) {
   const rows = yield* all<
