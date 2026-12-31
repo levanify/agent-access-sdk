@@ -202,3 +202,14 @@ test("no text in a person or an address leads to the pass of another", async () 
   expect(passes.map((pass) => pass?.token)).toEqual(["pass_1", "pass_2", "pass_3", "pass_4"]);
   expect(asked).toEqual(pairs.map(([person, resource]) => ({ person, resource })));
 });
+
+test("fetch gives the status text of the answer, or an empty one", async () => {
+  const { world, access } = start();
+  world.answer = async () => new Response("later", { status: 503, statusText: "Back at noon" });
+  const told = await access.fetch("/v1/anything", {});
+  expect([told.status, told.statusText, await told.text()]).toEqual([503, "Back at noon", "later"]);
+  world.answer = async () => new Response(null, { status: 204, statusText: "Nothing here" });
+  expect((await access.fetch("/v1/anything", {})).statusText).toBe("Nothing here");
+  world.answer = async () => new Response("fine");
+  expect((await access.fetch("/v1/anything", {})).statusText).toBe("");
+});
