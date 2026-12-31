@@ -161,6 +161,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | Every activity has a sentence on the page | the type of `sentence()` |
 | Every address, page, button, export and command is in `catalogue.json` | `packages/core/test/catalogue.test.ts` |
 | Who gets which products in Kit is what a short model says, for every combination | `packages/core/test/permitted.test.ts`, more of it at night |
+| What somebody had begun with an account is over once the address is proved, and what is taken away is gone when we say so | `packages/core/test/taking-back.ts`, `packages/core/test/ending.ts` |
 | Released migration steps never change, and a database of 0.2.3 opens | `packages/core/test/upgrade.ts` |
 | At most 500 lines in a file. Longer ones only shrink | `scripts/standard.mjs`, `standard.json` |
 

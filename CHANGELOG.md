@@ -1,22 +1,36 @@
 # v0.5.0 · Written with Effect
 
-The server, the command and the client are written anew inside. Addresses, cookies, tokens, settings and what is stored stay as
-they were. Update the server and the products in any order, and go back in the same way.
+**This version repairs a security fault. If people sign in to your server with passwords, update it now.** The other
+big change is inside: the server, the command and the client are written anew with Effect. Addresses, cookies, tokens,
+settings and what is stored stay as they were, and you can go back in the same way, but then the fault is back too.
 
-**Security: a server where people have passwords should be updated soon.** When somebody proves that an address is theirs, all access that an account with that address had before now ends without exception, also what was being stored in that moment. A sign-in at a product from that moment ends within two minutes. For that, a product asks somebody to sign in once more after a sign-out everywhere, about a minute later, which takes no click.
+## Security: access that outlasted the proof of an address
+
+**Whom it concerns:** servers of every version from 0.1.0 to 0.4.0 where people have passwords. Not those where people sign in only with Google or a company account.
+
+**What was wrong:** somebody who holds an invitation link for the address of another person can make the account for it. When that person proves that the address is theirs, everything the other one had ends. What was being given to them in just that moment could stay: a key or a connection for an agent, a session here, or a session at a product.
+
+**What to do:**
+
+1. Make a backup and update this server. This closes it here, and ends such a session at a product within two minutes.
+2. Then update `@agent-access/client` in every product. Such a session then ends at once. Products with an older client go on working meanwhile.
+3. The update does not take away what somebody has kept already. If somebody else may have used an account before its address was proved, ask that person to choose *Account > Sign out everywhere*, and to remove the agents that they do not know on the page *Agents*.
+
+**What people notice:** whoever signs in to a product within a minute after they signed out everywhere or got their account back is sent to sign in once more, a minute or two later. That takes no click.
+
+## For programs and products
 
 For programs that use `@agent-access/cli`: **install `effect` too, exactly `4.2.3`.** Nothing that you call has changed. The command `agent-access` needs nothing.
 
 For products that use `@agent-access/client`:
 
 - **Install `effect` too, exactly `4.2.3`: `pnpm add -E effect@4.2.3`.** Every entry needs it except `./share-element`, which a page still loads without anything else. Nothing that you call has changed.
-- **Security: update this in every product, after the server.** A sign-in that is under way while everything of that person ends is then over at once, and not within two minutes. It works with older servers too.
 - New for programs on Effect: `@agent-access/client/effect` has the same as services and layers, with the caller, the doors for agents and pages, sharing, credits and settings from `Config`. `@agent-access/client/effect/testing` has the made-up people for tests. [How to use it](docs/connect.md#with-effect).
 - A question that changes nothing is asked a second time after 200 ms when Agent Access is gone for a moment and no earlier answer is left. Reserving and settling credits and inviting somebody are never repeated.
 - An answer without the fields that every version has counts as no answer: the product gets the error `upstream`. Until now it went on with what was there. **A test of yours that answers in place of Agent Access has to give a whole identity.** Fields and words that the client does not know still pass.
 - `access.fetch()` gives its answer when all of it has arrived, and all of it has to arrive within ten seconds. If not, it fails with the `AccessError` `upstream`. Until now it gave the answer as soon as its start was there, and reading the rest failed after the same ten seconds with a `TimeoutError`.
 
-Repaired, and wrong in the versions before as well:
+## Also repaired, and wrong in the versions before as well
 
 - **Signing out** said that it had worked also when the database failed and the session went on. Now the page says that the session may still be valid, the browser forgets it all the same, and the server goes on trying to end it for half a minute.
 - **An organization could lose its last admin** when the operator removed one admin from the server while the other one left. The operator steps in then, as promised.
