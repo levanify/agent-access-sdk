@@ -110,6 +110,30 @@ test("an invitation from before does not bring back a member who was removed", a
   expect((await world.principals(boards, person)).join()).not.toContain("invite:");
 });
 
+test("an organization keeps an admin, also when the only other one steps down in the same moment", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const people = `/organizations/${id}/people`;
+  const [oliveId, mia] = [
+    await idOf(olive, boards),
+    await join(olive, id, { name: "Mia", email: "mia@example.com" }),
+  ];
+  const miaId = await idOf(mia, boards);
+  const stepDown = { do: "role", person: oliveId, role: "member" };
+  for (const alone of [stepDown, { do: "remove", person: oliveId }])
+    expect((await olive.post(people, alone)).status, alone.do).toBe(409);
+  expect((await olive.post(`/organizations/${id}`, { do: "leave" })).status).toBe(409);
+
+  await olive.submit(people, "role", { person: miaId, role: "admin" });
+  interrupt.before("role = 'admin' AND person_id <>", () =>
+    mia.submit(people, "role", { person: miaId, role: "member" }),
+  );
+  expect((await olive.post(people, stepDown)).status).toBe(409);
+  expect(interrupt.happened()).toBe(true);
+  expect(await olive.page(people)).toContain("Admin</span>");
+  expect((await world.principals(boards, oliveId)).join()).toContain(`organization:${id}`);
+});
+
 test("an invitation that is withdrawn while somebody accepts it lets nobody in", async () => {
   const interrupt = interruptible();
   const { world, olive, id, boards } = await acme({}, interrupt.db);
