@@ -1,0 +1,1866 @@
+
+### first use
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Set up this server | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Set up this server</h1>
+<p>The first person to enter the owner key runs this server.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="owner-email">Your email</label>
+<input id="owner-email" name="email" type="email" autocomplete="email" required=""/>
+</div>
+<button type="submit" class="main">Set up this server</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### not signed in
+303
+cache-control: no-store
+location: http://localhost:8788/signin?return=%2Fagents%3Fx%3D1
+
+### wrong key
+403
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Set up this server | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Set up this server</h1>
+<p class="failed" role="alert">That is not the owner key.</p>
+<p>The first person to enter the owner key runs this server.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="owner-email">Your email</label>
+<input id="owner-email" name="email" type="email" autocomplete="email" required=""/>
+</div>
+<button type="submit" class="main">Set up this server</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### no name
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Give yourself a name of 1 to 100 characters.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### no address
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Enter a full email address.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### owner key
+303
+cache-control: no-store
+location: http://localhost:8788/agents
+set-cookie: agent_access_session=…; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax
+
+### signed in already
+303
+cache-control: no-store
+location: http://localhost:8788/account
+
+### sign in
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/agents?x=%3Cb%3E"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/agents?x=%3Cb%3E"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### return https://evil.example
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### return //evil.example
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### return /\evil.example
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### return /.//evil.example
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="//evil.example"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="//evil.example"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### return x
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### wrong password
+403
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<p class="failed" role="alert">That address and password do not match.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### from elsewhere
+403
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>This request must come from a page on this site.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### invitation
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p>Olive from Acme invited <strong>mia@example.com</strong>.</p>
+<form method="post" class="stack">
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Make an account and accept</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### invitation, signed in as another
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p>Olive from Acme invited <strong>mia@example.com</strong>.</p>
+<p>You are signed in as <strong>olive@example.com</strong>, so this one is not for you. Sign out to use the other account.</p>
+<form method="post" action="/signout">
+<button type="submit" class="main">Sign out</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### invitation for another
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p class="failed" role="alert">This invitation is for mia@example.com, and you are signed in as olive@example.com. Sign out and come back with the other account, or ask for a new invitation.</p>
+<p>Olive from Acme invited <strong>mia@example.com</strong>.</p>
+<p>You are signed in as <strong>olive@example.com</strong>, so this one is not for you. Sign out to use the other account.</p>
+<form method="post" action="/signout">
+<button type="submit" class="main">Sign out</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### short password
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p class="failed" role="alert">Choose a password of 10 to 200 characters.</p>
+<p>Olive from Acme invited <strong>mia@example.com</strong>.</p>
+<form method="post" class="stack">
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Make an account and accept</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### no name
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p class="failed" role="alert">Give yourself a name of 1 to 100 characters.</p>
+<p>Olive from Acme invited <strong>mia@example.com</strong>.</p>
+<form method="post" class="stack">
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Make an account and accept</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### accept
+303
+cache-control: no-store
+location: http://localhost:8788/
+set-cookie: agent_access_session=…; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax
+
+### used
+404
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>This link no longer works | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>This link no longer works</h1>
+<p>Links work once, for a limited time. Ask the person who sent it for a new one.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### used, sent
+404
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>This link no longer works | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>This link no longer works</h1>
+<p>Links work once, for a limited time. Ask the person who sent it for a new one.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### invitation with an account
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Join <strong>Acme</strong>
+</h1>
+<p>Olive from Acme invited <strong>noa@example.com</strong>.</p>
+<a class="button main" href="/signin?return=%2Finvitations%…">Sign in to accept</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### invitation with an account, sent
+303
+cache-control: no-store
+location: http://localhost:8788/signin?return=%2Finvitations%…
+
+### item
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' https://boards.example.com; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Invitation | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Open <strong>&lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt;</strong>
+</h1>
+<p>Mia from Acme invited <strong>guest@example.com</strong>.</p>
+<form method="post" class="stack">
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Make an account and accept</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### item accepted
+303
+cache-control: no-store
+location: https://boards.example.com/b/1
+set-cookie: agent_access_session=…; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax
+
+### forgot
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Forgot your password? | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" class="stack">
+<h1>Forgot your password?</h1>
+<p>We send you a link to choose a new one.</p>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<button type="submit" class="main">Send the link</button>
+<a href="/signin">Back to sign in</a>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### forgot, no address
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Forgot your password? | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" class="stack">
+<h1>Forgot your password?</h1>
+<p class="failed" role="alert">Enter a full email address.</p>
+<p>We send you a link to choose a new one.</p>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<button type="submit" class="main">Send the link</button>
+<a href="/signin">Back to sign in</a>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### forgot, sent
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Look at your email | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Look at your email</h1>
+<p>If there is an account with that address, a link to choose a new password is on its way. It works for an hour.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### forgot, nobody
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Look at your email | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Look at your email</h1>
+<p>If there is an account with that address, a link to choose a new password is on its way. It works for an hour.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### link
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Choose a new password | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" class="stack">
+<h1>Choose a new password</h1>
+<p>For <strong>mia@example.com</strong>. You will be signed out everywhere else.</p>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Save and sign in</button>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### link, short password
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Choose a new password | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" class="stack">
+<h1>Choose a new password</h1>
+<p class="failed" role="alert">Choose a password of 10 to 200 characters.</p>
+<p>For <strong>mia@example.com</strong>. You will be signed out everywhere else.</p>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" aria-describedby="password-hint" autocomplete="new-password" minlength="10" maxlength="200" required=""/>
+<small id="password-hint">At least 10 characters.</small>
+</div>
+<button type="submit" class="main">Save and sign in</button>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### link, sent
+303
+cache-control: no-store
+location: http://localhost:8788/
+set-cookie: agent_access_session=…; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax
+
+### link, used
+404
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>This link no longer works | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>This link no longer works</h1>
+<p>Links work once, for a limited time. Ask the person who sent it for a new one.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### sign out
+303
+cache-control: no-store
+location: http://localhost:8788/signin
+set-cookie: agent_access_session=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+set-cookie: agent_access.session_data=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+set-cookie: agent_access_oauth_state=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+set-cookie: agent_access.dont_remember=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+
+### error access_denied
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Sign-in was cancelled.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### error email_not_verified
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Your sign-in did not confirm that the email address is yours. If it is a company account, ask its administrator to send the email_verified claim (for Entra ID: xms_edov).</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### error constructor
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Go back to where you started and try again.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### error 
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Go back to where you started and try again.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### too many guesses
+429
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<p class="failed" role="alert">Too many tries. Wait 15 minutes, then try again.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### too many keys
+429
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<p class="failed" role="alert">Too many tries. Wait 15 minutes, then try again.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<div class="field">
+<label for="email">Email</label>
+<input id="email" name="email" type="email" autocomplete="username" required=""/>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required=""/>
+</div>
+<button type="submit" class="main">Sign in</button>
+</form>
+<a href="/signin/forgot">Forgot your password?</a>
+<p class="quiet">New here? Open the invitation you were sent.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### mails
+{
+ "to": "mia@example.com",
+ "subject": "Olive invited you to Acme",
+ "text": "Olive invited you to Acme.\n\nOpen this link to accept. It works once, for 14 days, and only for mia@example.com:\nhttp://localhost:8788/invitations/invite_token1\n\nIf you do not know Olive from Acme, ignore this email. Nothing happens unless you accept.\n"
+}
+{
+ "to": "noa@example.com",
+ "subject": "Olive invited you to Acme",
+ "text": "Olive invited you to Acme.\n\nOpen this link to accept. It works once, for 14 days, and only for noa@example.com:\nhttp://localhost:8788/invitations/invite_token2\n\nIf you do not know Olive from Acme, ignore this email. Nothing happens unless you accept.\n"
+}
+{
+ "to": "noa@example.com",
+ "subject": "Olive invited you to Other",
+ "text": "Olive invited you to Other.\n\nOpen this link to accept. It works once, for 14 days, and only for noa@example.com:\nhttp://localhost:8788/invitations/invite_token3\n\nIf you do not know Olive from Other, ignore this email. Nothing happens unless you accept.\n"
+}
+{
+ "to": "guest@example.com",
+ "subject": "Mia shared <b onclick=\"x\">&amp; 'O' </script> with you",
+ "text": "Mia shared <b onclick=\"x\">&amp; 'O' </script> with you.\n\nOpen this link to accept. It works once, for 14 days, and only for guest@example.com:\nhttp://localhost:8788/invitations/invite_token4\n\nIf you do not know Mia from Acme, ignore this email. Nothing happens unless you accept.\n"
+}
+{
+ "to": "mia@example.com",
+ "subject": "Choose a new password",
+ "text": "Somebody asked for a new password for mia@example.com at localhost:8788.\n\nOpen this link to choose one. It works once, for an hour:\nhttp://localhost:8788/signin/link/signin_token1\n\nIf it was not you, ignore this email. Your password stays as it is.\n"
+}

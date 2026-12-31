@@ -1,0 +1,921 @@
+
+### not signed in
+303
+cache-control: no-store
+location: http://localhost:8788/signin?return=%2Foauth2%2Fauthorize%3Fclient_id%…%26redirect_uri%3Dhttp%253A%252F%252F127.0.0.1%253A33418%252Fcallback%26response_type%3Dcode%26state%3Ds%26code_challenge%…%26code_challenge_method%3DS256%26resource%3Dhttps%253A%252F%252Fboards.example.com%252Fmcp
+
+### authorize
+302
+content-type: application/json
+location: /oauth2/consent?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&scope=read+write+offline_access&state=s&client_id=…&prompt=consent&code_challenge=…&code_challenge_method=S256&resource=https%3A%2F%2Fboards.example.com%2Fmcp&exp=…&ba_iat=…&ba_param=ba_iat&ba_param=ba_param&ba_param=client_id&ba_param=code_challenge&ba_param=code_challenge_method&ba_param=exp&ba_param=prompt&ba_param=redirect_uri&ba_param=resource&ba_param=response_type&ba_param=scope&ba_param=state&sig=…
+
+### authorize below
+302
+content-type: application/json
+location: /oauth2/consent?response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&scope=read+write+offline_access&state=s&client_id=…&prompt=consent&code_challenge=…&code_challenge_method=S256&resource=https%3A%2F%2Fboards.example.com%2Fmcp&exp=…&ba_iat=…&ba_param=ba_iat&ba_param=ba_param&ba_param=client_id&ba_param=code_challenge&ba_param=code_challenge_method&ba_param=exp&ba_param=prompt&ba_param=redirect_uri&ba_param=resource&ba_param=response_type&ba_param=scope&ba_param=state&sig=…
+
+### nothing named
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>The app did not say what it wants to use, or this server does not know it.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### unknown client
+302
+content-type: application/json
+location: http://localhost:8788/signin/error?error=invalid_client&error_description=client+not+found
+
+### other callback
+302
+content-type: application/json
+location: http://localhost:8788/signin/error?error=invalid_redirect&error_description=invalid+redirect+uri
+
+### no code_challenge
+302
+content-type: application/json
+location: http://127.0.0.1:33418/callback?error=invalid_request&error_description=pkce+is+required+for+public+clients&state=s&iss=http%3A%2F%2Flocalhost%3A8788
+
+### consent
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' http://127.0.0.1:33418; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Allow access | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" action="/oauth2/consent" class="stack">
+<h1>Allow &lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt; to use Boards?</h1>
+<p>The app chose this name itself. We cannot check it. Your answer goes to <strong>a program on this computer</strong> (127.0.0.1:33418). Continue only if you just started connecting from there.</p>
+<fieldset>
+<legend>It works for</legend>
+<label class="choice">
+<input type="radio" name="organization" value="org_#1" checked=""/>
+<span>Acme</span>
+</label>
+<label class="choice">
+<input type="radio" name="organization" value=""/>
+<span>Only me<small>What is yours alone, and what people outside your organizations shared with you.</small>
+</span>
+</label>
+</fieldset>
+<fieldset>
+<legend>It will be able to</legend>
+<label class="choice">
+<input type="checkbox" name="scope" value="read" checked=""/>
+<span>Read<small>See what you can see.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="write" checked=""/>
+<span>Write<small>Create and change what you can change.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="offline_access" checked=""/>
+<span>Stay connected<small>Keep working without asking again, until you remove it.</small>
+</span>
+</label>
+</fieldset>
+<p class="quiet">Never more than you can do yourself. You are signed in as mia@example.com.</p>
+<input type="hidden" name="request" value="response_type=code&amp;redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&amp;scope=read+write+offline_access&amp;state=s&amp;client_id=…&amp;prompt=consent&amp;code_challenge=…&amp;code_challenge_method=S256&amp;resource=https%3A%2F%2Fboards.example.com%2Fmcp&amp;exp=…&amp;ba_iat=…&amp;ba_param=ba_iat&amp;ba_param=ba_param&amp;ba_param=client_id&amp;ba_param=code_challenge&amp;ba_param=code_challenge_method&amp;ba_param=exp&amp;ba_param=prompt&amp;ba_param=redirect_uri&amp;ba_param=resource&amp;ba_param=response_type&amp;ba_param=scope&amp;ba_param=state&amp;sig=…"/>
+<div class="row">
+<button type="submit" name="answer" value="allow" class="main">Allow</button>
+<button type="submit" name="answer" value="deny">Cancel</button>
+</div>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### consent for less
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' http://127.0.0.1:33418; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Allow access | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" action="/oauth2/consent" class="stack">
+<h1>Allow &lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt; to use Boards?</h1>
+<p>The app chose this name itself. We cannot check it. Your answer goes to <strong>a program on this computer</strong> (127.0.0.1:33418). Continue only if you just started connecting from there.</p>
+<fieldset>
+<legend>It works for</legend>
+<label class="choice">
+<input type="radio" name="organization" value="org_#1" checked=""/>
+<span>Acme</span>
+</label>
+<label class="choice">
+<input type="radio" name="organization" value=""/>
+<span>Only me<small>What is yours alone, and what people outside your organizations shared with you.</small>
+</span>
+</label>
+</fieldset>
+<fieldset>
+<legend>It will be able to</legend>
+<label class="choice">
+<input type="checkbox" name="scope" value="read" checked=""/>
+<span>Read<small>See what you can see.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="offline_access" checked=""/>
+<span>Stay connected<small>Keep working without asking again, until you remove it.</small>
+</span>
+</label>
+</fieldset>
+<p class="quiet">Never more than you can do yourself. You are signed in as mia@example.com.</p>
+<input type="hidden" name="request" value="response_type=code&amp;redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&amp;scope=read+offline_access&amp;state=s&amp;client_id=…&amp;prompt=consent&amp;code_challenge=…&amp;code_challenge_method=S256&amp;resource=https%3A%2F%2Fboards.example.com%2Fmcp&amp;exp=…&amp;ba_iat=…&amp;ba_param=ba_iat&amp;ba_param=ba_param&amp;ba_param=client_id&amp;ba_param=code_challenge&amp;ba_param=code_challenge_method&amp;ba_param=exp&amp;ba_param=prompt&amp;ba_param=redirect_uri&amp;ba_param=resource&amp;ba_param=response_type&amp;ba_param=scope&amp;ba_param=state&amp;sig=…"/>
+<div class="row">
+<button type="submit" name="answer" value="allow" class="main">Allow</button>
+<button type="submit" name="answer" value="deny">Cancel</button>
+</div>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### consent of an app
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' com.example.app:; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Allow access | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" action="/oauth2/consent" class="stack">
+<h1>Allow Claude to use Boards?</h1>
+<p>The app chose this name itself. We cannot check it. Your answer goes to the app on this device that opens <strong>com.example.app:</strong> links. Continue only if you just started connecting from there.</p>
+<fieldset>
+<legend>It works for</legend>
+<label class="choice">
+<input type="radio" name="organization" value="org_#1" checked=""/>
+<span>Acme</span>
+</label>
+<label class="choice">
+<input type="radio" name="organization" value=""/>
+<span>Only me<small>What is yours alone, and what people outside your organizations shared with you.</small>
+</span>
+</label>
+</fieldset>
+<fieldset>
+<legend>It will be able to</legend>
+<label class="choice">
+<input type="checkbox" name="scope" value="read" checked=""/>
+<span>Read<small>See what you can see.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="write" checked=""/>
+<span>Write<small>Create and change what you can change.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="offline_access" checked=""/>
+<span>Stay connected<small>Keep working without asking again, until you remove it.</small>
+</span>
+</label>
+</fieldset>
+<p class="quiet">Never more than you can do yourself. You are signed in as mia@example.com.</p>
+<input type="hidden" name="request" value="response_type=code&amp;redirect_uri=com.example.app%3A%2Fback&amp;scope=read+write+offline_access&amp;state=s&amp;client_id=…&amp;prompt=consent&amp;code_challenge=…&amp;code_challenge_method=S256&amp;resource=https%3A%2F%2Fboards.example.com%2Fmcp&amp;exp=…&amp;ba_iat=…&amp;ba_param=ba_iat&amp;ba_param=ba_param&amp;ba_param=client_id&amp;ba_param=code_challenge&amp;ba_param=code_challenge_method&amp;ba_param=exp&amp;ba_param=prompt&amp;ba_param=redirect_uri&amp;ba_param=resource&amp;ba_param=response_type&amp;ba_param=scope&amp;ba_param=state&amp;sig=…"/>
+<div class="row">
+<button type="submit" name="answer" value="allow" class="main">Allow</button>
+<button type="submit" name="answer" value="deny">Cancel</button>
+</div>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### consent for Kit
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' http://127.0.0.1:33418; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Allow access | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" action="/oauth2/consent" class="stack">
+<h1>Allow &lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt; to use Agent Kit?</h1>
+<p>The app chose this name itself. We cannot check it. Your answer goes to <strong>a program on this computer</strong> (127.0.0.1:33418). Continue only if you just started connecting from there.</p>
+<fieldset>
+<legend>It works for</legend>
+<div class="kit-choice">
+<label class="choice">
+<input type="radio" name="organization" value="org_#1" checked=""/>
+<span>Acme</span>
+</label>
+<fieldset>
+<legend>Products this app may use in the selected organization</legend>
+<label class="choice">
+<input type="checkbox" name="product" value="project_#1" checked=""/>
+<span>Boards</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="product" value="project_#2" checked=""/>
+<span>Sites</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="allProducts" value="yes" checked=""/>
+<span>Allow all current and future work products<small>Personal products still require separate permission.</small>
+</span>
+</label>
+<p>Organization permissions and sharing still apply. Reconnect to change your choices.</p>
+</fieldset>
+</div>
+<p>Connecting again replaces this app’s earlier organization and choices.</p>
+</fieldset>
+<fieldset>
+<legend>It will be able to</legend>
+<label class="choice">
+<input type="checkbox" name="scope" value="read" checked=""/>
+<span>Read<small>See what you can see.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="write" checked=""/>
+<span>Write<small>Create and change what you can change.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="offline_access" checked=""/>
+<span>Stay connected<small>Keep working without asking again, until you remove it.</small>
+</span>
+</label>
+</fieldset>
+<p class="quiet">Never more than you can do yourself. You are signed in as mia@example.com.</p>
+<input type="hidden" name="request" value="response_type=code&amp;redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&amp;scope=read+write+offline_access&amp;state=s&amp;client_id=…&amp;prompt=consent&amp;code_challenge=…&amp;code_challenge_method=S256&amp;resource=https%3A%2F%2Fkit.example.com%2Fmcp&amp;exp=…&amp;ba_iat=…&amp;ba_param=ba_iat&amp;ba_param=ba_param&amp;ba_param=client_id&amp;ba_param=code_challenge&amp;ba_param=code_challenge_method&amp;ba_param=exp&amp;ba_param=prompt&amp;ba_param=redirect_uri&amp;ba_param=resource&amp;ba_param=response_type&amp;ba_param=scope&amp;ba_param=state&amp;sig=…"/>
+<div class="row">
+<button type="submit" name="answer" value="allow" class="main">Allow</button>
+<button type="submit" name="answer" value="deny">Cancel</button>
+</div>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### consent for Kit, two
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' http://127.0.0.1:33418; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Allow access | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<form method="post" action="/oauth2/consent" class="stack">
+<h1>Allow &lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt; to use Agent Kit?</h1>
+<p>The app chose this name itself. We cannot check it. Your answer goes to <strong>a program on this computer</strong> (127.0.0.1:33418). Continue only if you just started connecting from there.</p>
+<fieldset>
+<legend>It works for</legend>
+<div class="kit-choice">
+<label class="choice">
+<input type="radio" name="organization" value="org_#1" checked=""/>
+<span>Acme</span>
+</label>
+<fieldset>
+<legend>Products this app may use in the selected organization</legend>
+<label class="choice">
+<input type="checkbox" name="product" value="project_#1" checked=""/>
+<span>Boards</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="product" value="project_#2" checked=""/>
+<span>Sites</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="allProducts" value="yes" checked=""/>
+<span>Allow all current and future work products<small>Personal products still require separate permission.</small>
+</span>
+</label>
+<p>Organization permissions and sharing still apply. Reconnect to change your choices.</p>
+</fieldset>
+</div>
+<p>Connecting again replaces this app’s earlier organization and choices.</p>
+</fieldset>
+<fieldset>
+<legend>It will be able to</legend>
+<label class="choice">
+<input type="checkbox" name="scope" value="read" checked=""/>
+<span>Read<small>See what you can see.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="write" checked=""/>
+<span>Write<small>Create and change what you can change.</small>
+</span>
+</label>
+<label class="choice">
+<input type="checkbox" name="scope" value="offline_access" checked=""/>
+<span>Stay connected<small>Keep working without asking again, until you remove it.</small>
+</span>
+</label>
+</fieldset>
+<p class="quiet">Never more than you can do yourself. You are signed in as olive@example.com.</p>
+<input type="hidden" name="request" value="response_type=code&amp;redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback&amp;scope=read+write+offline_access&amp;state=s&amp;client_id=…&amp;prompt=consent&amp;code_challenge=…&amp;code_challenge_method=S256&amp;resource=https%3A%2F%2Fkit.example.com%2Fmcp&amp;exp=…&amp;ba_iat=…&amp;ba_param=ba_iat&amp;ba_param=ba_param&amp;ba_param=client_id&amp;ba_param=code_challenge&amp;ba_param=code_challenge_method&amp;ba_param=exp&amp;ba_param=prompt&amp;ba_param=redirect_uri&amp;ba_param=resource&amp;ba_param=response_type&amp;ba_param=scope&amp;ba_param=state&amp;sig=…"/>
+<div class="row">
+<button type="submit" name="answer" value="allow" class="main">Allow</button>
+<button type="submit" name="answer" value="deny">Cancel</button>
+</div>
+</form>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### consent, stranger
+303
+cache-control: no-store
+location: http://localhost:8788/signin?return=%2Foauth2%2Fconsent%3Fresponse_type%3Dcode%26redirect_uri%3Dhttp%253A%252F%252F127.0.0.1%253A33418%252Fcallback%26scope%3Dread%2Bwrite%2Boffline_access%26state%3Ds%26client_id%…%26prompt%3Dconsent%26code_challenge%…%26code_challenge_method%3DS256%26resource%3Dhttps%253A%252F%252Fboards.example.com%252Fmcp%26exp%3D1781518200%26ba_iat%3D1781517600000%26ba_param%3Dba_iat%26ba_param%3Dba_param%26ba_param%3Dclient_id%26ba_param%3Dcode_challenge%26ba_param%3Dcode_challenge_method%26ba_param%3Dexp%26ba_param%3Dprompt%26ba_param%3Dredirect_uri%26ba_param%3Dresource%26ba_param%3Dresponse_type%26ba_param%3Dscope%26ba_param%3Dstate%26sig%3D…
+
+### consent, changed
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>This page has expired | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>This page has expired</h1>
+<p>Go back to the app and connect again.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### deny
+303
+cache-control: no-store
+location: http://127.0.0.1:33418/callback?error=access_denied&error_description=User+denied+access&state=s&iss=http%3A%2F%2Flocalhost%3A8788
+
+### nothing chosen
+400
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>Leave at least one thing checked that it may do, or cancel.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### from elsewhere
+403
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>That did not work | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>That did not work</h1>
+<p>This request must come from a page on this site.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### allow
+303
+cache-control: no-store
+location: http://127.0.0.1:33418/callback?code=…&state=s&iss=http%3A%2F%2Flocalhost%3A8788
+
+### token, wrong verifier
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+{"error_description":"code verification failed","error":"invalid_grant"}
+
+### token
+200
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+{"access_token":"…","expires_in":3600,"expires_at":1781521200,"token_type":"Bearer","refresh_token":"…","scope":"read write offline_access"}
+
+### token, used
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+{"error_description":"invalid code","error":"invalid_grant"}
+
+### token, no client
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+{"error_description":"Missing required client_id","error":"invalid_request"}
+
+### token, project
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+
+{"error_description":"code is required","error":"invalid_request"}
+
+### token, wrong secret
+401
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-expose-headers: WWW-Authenticate
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+www-authenticate: Basic realm="oauth"
+
+{"error_description":"invalid client_secret","error":"invalid_client"}
+
+### revoke
+415
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"message":"Content-Type \"text/plain;charset=UTF-8\" is not allowed. Allowed types: application/x-www-form-urlencoded","code":"UNSUPPORTED_MEDIA_TYPE"}
+
+### register 
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"error":"invalid_client_metadata","error_description":"Send the client's metadata as a JSON object."}
+
+### register []
+415
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"message":"Content-Type \"text/plain;charset=UTF-8\" is not allowed. Allowed types: application/json","code":"UNSUPPORTED_MEDIA_TYPE"}
+
+### register {}
+415
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"message":"Content-Type \"text/plain;charset=UTF-8\" is not allowed. Allowed types: application/json","code":"UNSUPPORTED_MEDIA_TYPE"}
+
+### register {"jwks_uri":"https://x.example"}
+400
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"error":"invalid_client_metadata","error_description":"jwks_uri is not supported. Send the keys themselves as jwks."}
+
+### register xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+413
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"error":"invalid_client_metadata","error_description":"The body is larger than 5120 bytes."}
+
+### register
+415
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+content-type: application/json
+
+{"message":"Content-Type \"text/plain;charset=UTF-8\" is not allowed. Allowed types: application/json","code":"UNSUPPORTED_MEDIA_TYPE"}
+
+### userinfo
+401
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-expose-headers: WWW-Authenticate
+access-control-max-age: 86400
+cache-control: no-store
+content-type: application/json
+pragma: no-cache
+www-authenticate: Bearer, DPoP algs="EdDSA ES256 ES512 PS256 RS256"
+
+{"error_description":"access token not found","error":"invalid_request"}
+
+### agent metadata
+200
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: public, max-age=3600
+content-type: application/json
+
+{"client_id_metadata_document_supported":true,"scopes_supported":["read","write","publish","offline_access"],"issuer":"http://localhost:8788","authorization_endpoint":"http://localhost:8788/oauth2/authorize","token_endpoint":"http://localhost:8788/oauth2/token","registration_endpoint":"http://localhost:8788/oauth2/register","revocation_endpoint":"http://localhost:8788/oauth2/revoke","response_types_supported":["code"],"response_modes_supported":["query"],"grant_types_supported":["authorization_code","refresh_token"],"token_endpoint_auth_methods_supported":["none","client_secret_basic","client_secret_post","private_key_jwt"],"token_endpoint_auth_signing_alg_values_supported":["RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512","EdDSA"],"revocation_endpoint_auth_methods_supported":["none","client_secret_basic","client_secret_post","private_key_jwt"],"revocation_endpoint_auth_signing_alg_values_supported":["RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512","EdDSA"],"code_challenge_methods_supported":["S256"],"authorization_response_iss_parameter_supported":true}
+
+### openid metadata
+200
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+cache-control: public, max-age=3600
+content-type: application/json
+
+{"client_id_metadata_document_supported":true,"scopes_supported":["openid","profile","email","read","write","publish","offline_access"],"issuer":"http://localhost:8788","authorization_endpoint":"http://localhost:8788/oauth2/authorize","token_endpoint":"http://localhost:8788/oauth2/token","registration_endpoint":"http://localhost:8788/oauth2/register","revocation_endpoint":"http://localhost:8788/oauth2/revoke","response_types_supported":["code"],"response_modes_supported":["query"],"grant_types_supported":["authorization_code","refresh_token"],"token_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post","private_key_jwt","none"],"token_endpoint_auth_signing_alg_values_supported":["RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512","EdDSA"],"revocation_endpoint_auth_methods_supported":["client_secret_basic","client_secret_post","private_key_jwt"],"revocation_endpoint_auth_signing_alg_values_supported":["RS256","RS384","RS512","PS256","PS384","PS512","ES256","ES384","ES512","EdDSA"],"code_challenge_methods_supported":["S256"],"authorization_response_iss_parameter_supported":true,"jwks_uri":"http://localhost:8788/jwks","claims_supported":["sub","iss","aud","exp","iat","sid","scope","azp","name","picture","given_name","family_name","email","email_verified"],"claims_parameter_supported":true,"userinfo_endpoint":"http://localhost:8788/oauth2/userinfo","subject_types_supported":["public"],"acr_values_supported":["0"],"id_token_signing_alg_values_supported":["RS256"],"request_parameter_supported":false,"request_uri_parameter_supported":false,"prompt_values_supported":["login","consent","create","select_account","none"]}
+
+### OPTIONS /signin
+405
+allow: GET, POST
+
+### PUT /signin
+405
+allow: GET, POST
+
+### HEAD /signin
+405
+allow: GET, POST
+
+### OPTIONS /signout
+405
+allow: POST
+
+### PUT /signout
+405
+allow: POST
+
+### HEAD /signout
+405
+allow: POST
+
+### OPTIONS /oauth2/token
+204
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+
+### PUT /oauth2/token
+405
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+allow: POST
+
+### HEAD /oauth2/token
+405
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+allow: POST
+
+### OPTIONS /oauth2/authorize
+405
+allow: GET
+
+### PUT /oauth2/authorize
+405
+allow: GET
+
+### HEAD /oauth2/authorize
+405
+allow: GET
+
+### OPTIONS /oauth2/consent
+405
+allow: GET, POST
+
+### PUT /oauth2/consent
+405
+allow: GET, POST
+
+### HEAD /oauth2/consent
+405
+allow: GET, POST
+
+### OPTIONS /jwks
+204
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+
+### PUT /jwks
+405
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+allow: GET
+
+### HEAD /jwks
+405
+access-control-allow-headers: Authorization, Content-Type, MCP-Protocol-Version
+access-control-allow-methods: GET, POST, OPTIONS
+access-control-allow-origin: *
+access-control-max-age: 86400
+allow: GET
+
+### OPTIONS /signin/link/x
+405
+allow: GET, POST
+
+### PUT /signin/link/x
+405
+allow: GET, POST
+
+### HEAD /signin/link/x
+405
+allow: GET, POST
+
+### OPTIONS /invitations/x
+405
+allow: GET, POST
+
+### PUT /invitations/x
+405
+allow: GET, POST
+
+### HEAD /invitations/x
+405
+allow: GET, POST

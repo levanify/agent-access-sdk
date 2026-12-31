@@ -42,8 +42,10 @@ async function restore(db: Sql, rows: Rows) {
 export const PACK = { credits: 1000, price: 1050, currency: "usd" };
 const payments = { secretKey: "sk_test", webhookSecret: "whsec_test", packs: [PACK] };
 
-export async function cast() {
+/** `prepare` sees the server before anybody does anything there. */
+export async function cast(prepare: (world: World) => void = () => {}) {
   const world = await World.start({ payments });
+  prepare(world);
   const { db } = world.ports;
   /** Runs the server, and is an admin of both organizations because she made them. */
   const olive = await world.operator();
