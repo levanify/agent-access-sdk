@@ -59,7 +59,8 @@ export async function startPooler(url: string, size: number) {
   const waiting: ((server: Socket) => void)[] = [];
   const clients = new Set<Socket>();
 
-  const listener = createServer((client) => {
+  // Without this, on Linux each small answer waits 40 ms for the client to confirm the one before.
+  const listener = createServer({ noDelay: true }, (client) => {
     clients.add(client);
     let lent: Promise<Socket> | null = null;
     const giveBack = (server: Socket) => {
