@@ -17,7 +17,8 @@ starts it at http://localhost:8788 and prints the owner key. The data is in a vo
 | `APP_ORIGIN` | yes | Its address: `https://access.example.com` |
 | `MASTER_KEY` | yes | Protects signing keys and sessions. `openssl rand -base64 32`. With a new one everybody signs in again, and the rows of `auth_jwks` must be deleted first, because nothing can read them any more |
 | `OWNER_KEY` | yes | Whoever has it runs the server. `openssl rand -hex 24` |
-| `DATABASE_URL` | no | Postgres. Without it, SQLite in `DATA_DIR` |
+| `DATABASE_URL` | no | [Postgres](#postgres). Without it, SQLite in `DATA_DIR` |
+| `DATABASE_POOL` | no | The most connections to Postgres from each copy of the server, 1 to 100. 5 if not set |
 | `DATA_DIR` | no | Folder for SQLite. `/data` in the container |
 | `TRUST_PROXY` | no | `1` behind a proxy that sets `X-Forwarded-For`. Otherwise everybody behind it shares one limit for guesses |
 | `SIGN_UP` | no | `invited` (default): only people who were invited, or who belong to `OIDC_ORGANIZATION`. `anyone`: also everybody the providers know |
@@ -34,6 +35,24 @@ Without a provider, invited people choose a password. With one, passwords are of
 
 The first person who signs in with the owner key gives their name and address, and becomes the
 **operator**: they connect products, add credits, and see all organizations.
+
+## Postgres
+
+```bash
+DATABASE_URL=postgres://access:password@db.example.com/access
+```
+
+The server needs a database of its own and a login that owns it. The login needs no other rights: no superuser, and
+none to create logins or databases. An administrator of Postgres makes both once:
+
+```sql
+CREATE ROLE access LOGIN PASSWORD '…';
+CREATE DATABASE access OWNER access;
+```
+
+The address can be that of a pooler such as PgBouncer in transaction mode. The server makes and updates its tables
+through it as well, so there is no second address to set. Several copies can share one database and start at the same
+time. Together they open at most `DATABASE_POOL` connections for each copy.
 
 ## Connect products
 
@@ -52,11 +71,16 @@ docker compose exec server agent-access connect tables --url https://tables.exam
 | --- | --- |
 | `agent-access list` | What is connected |
 | `agent-access update tables --url https://new.example.com` | Another address, name, or what agents may do |
+| `agent-access standard tables --scopes read,write` | Every new organization [gets it by itself](#products-for-everybody) |
 | `agent-access new-secret tables --out tables.env` | When a secret was lost, or somebody saw it. The old one stops at once |
 | `agent-access disconnect tables` | Nobody can sign in to it any more. The page *Projects* can do this too |
 
 For scripts, set `AGENT_ACCESS_OWNER_KEY`. It is never an argument, because others on the computer can see those. The
 key is sent only over `https://`, or to this computer.
+
+A script that connects products can run again. `POST /v1/operator/server` lists what is connected. For a product with
+that address or handle, send `update` with its `id`, which keeps its secret, and otherwise `connect`. A second `connect`
+with the same MCP address is refused. `ensureProject` in `@agent-access/cli` does all of this when it has the secret.
 
 Whoever has the owner key can do all of this from anywhere that reaches the server. After 20 wrong keys from one
 network, it answers nobody there for 15 minutes.
@@ -77,6 +101,26 @@ also for a single group. It works at once, without a restart:
 agent-access permit tables --to "Acme" --scopes read,write
 agent-access permit tables --to "Acme" --scopes none      # ends it
 ```
+
+### Products for everybody
+
+A service where people make their own organizations cannot wait for you to permit each one. Say it once for a product:
+
+```bash
+agent-access standard tables --scopes read,write             # each organization that is made from now on
+agent-access standard tables --scopes read,write --existing  # and those that there are
+agent-access standard tables --scopes none                   # not for new ones any more
+```
+
+An organization has these products from the moment it is made. Whoever made it, and everybody who joins, can choose them
+when they connect an agent to Agent Kit. The page *Projects* does the same, and a program can use
+`POST /v1/operator/standard`.
+
+You can still end or change such a permit for one organization. With `--existing`, an organization in which everybody
+has a permit for the product keeps that one, so running it twice changes nothing. But one where you had ended it gets it
+again. With `none`, nobody loses anything: end it one by one with `permit`.
+
+### What a permit does
 
 A permit only sets the most that agents may do. People still need access in the product itself, and choose the
 products when they connect an agent. "All current and future work products" is ticked for them, so a product that
@@ -190,7 +234,6 @@ sqlite3 agent-access.db ".backup backup.db"
 
 Copying the file alone can miss the last changes. With Postgres use `pg_dump`, or the backups of your
 provider. Keep `MASTER_KEY` somewhere else. An update changes the database when it starts.
-Several servers can share one Postgres database and start at the same time.
 
 ### From 0.2 to 0.3
 

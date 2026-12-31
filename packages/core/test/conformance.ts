@@ -181,28 +181,29 @@ export function conformance(name: string, start: () => Promise<Harness>) {
       });
 
       test("an organization that is made while a product becomes standard gets it, and once", async () => {
-        const notes = await world.project("Notes");
-        const { id: project } = notes;
-        const standard = (scopes: string[], existing = false) =>
-          world.operate("standard", { project, scopes, existing });
-        const made = await Promise.all(
-          [0, 1, 2, 3, 4, 5, 6, 7].map(async (at) => {
-            if (at === 3 || at === 5) return void (await standard(["read"], true));
-            const answer = await world.operate("organization", { name: `At once ${at}` });
-            return (answer as { id: string }).id;
-          }),
-        );
+        const products: string[] = [];
+        for (const at of [1, 2, 3, 4]) products.push((await world.project(`Notes${at}`)).id);
+        let done = false;
+        const making = [1, 2, 3, 4].map(async () => {
+          while (!done) await world.operate("organization", { name: "At once" });
+        });
+        try {
+          for (const project of products)
+            await world.operate("standard", { project, scopes: ["read"], existing: true });
+        } finally {
+          done = true;
+          await Promise.all(making);
+        }
         const { permits, organizations } = (await world.operate("server", {})) as {
-          permits: { project: string; principal: string; scopes: string[] }[];
+          permits: { project: string; principal: string }[];
           organizations: { id: string }[];
         };
-        const found = permits.filter((one) => one.project === project);
-        expect(made.filter(Boolean)).toHaveLength(6);
-        expect(found.map(({ principal }) => principal).sort()).toEqual(
-          organizations.map(({ id }) => `organization:${id}`).sort(),
-        );
-        await standard([]);
-        await world.operate("disconnect", { id: project });
+        const all = organizations.map(({ id }) => `organization:${id}`).sort();
+        for (const id of products) {
+          const has = permits.filter(({ project }) => project === id);
+          expect(has.map(({ principal }) => principal).sort()).toEqual(all);
+          await world.operate("disconnect", { id });
+        }
       });
 
       test("a product that is connected several times at one moment is there once", async () => {

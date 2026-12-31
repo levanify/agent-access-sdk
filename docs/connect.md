@@ -9,7 +9,7 @@ It is not on npm yet. Take `agent-access-client-<version>.tgz` from the
 [latest release](https://github.com/levanify/agent-access-sdk/releases/latest), and put the file into yours:
 
 ```bash
-pnpm add ./vendor/agent-access-client-0.3.0.tgz
+pnpm add ./vendor/agent-access-client-0.4.0.tgz
 ```
 
 Commit the file, so that your CI and your container find it too. It is plain JavaScript with types, has no
@@ -328,7 +328,7 @@ minutes, and everything else fails.
 ## Agent Kit
 
 A product that is connected here also works in Agent Kit, once the operator permits it for an organization
-([how](self-hosting.md#agent-kit)). The token that comes from there is checked by the same `people.agent(request)`.
+([how](self-hosting.md#agent-kit)) or gives it to [every new one](self-hosting.md#products-for-everybody). The token that comes from there is checked by the same `people.agent(request)`.
 `agent.kit.personal` says that the person allowed what is only theirs.
 
 Report each tool call that the product ran, however it ended. The admins of the organization see it:
