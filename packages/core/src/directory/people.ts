@@ -61,6 +61,21 @@ export const personById = Effect.fn("people.personById")(function* (id: string) 
   const row = yield* first<PersonRow>(sql`SELECT * FROM auth_user WHERE id = ${id}`);
   return row && toAccount(row);
 });
+/** Whose session this is. One question, so that nobody's session ends between it and the answer. */
+export const personOfSession = Effect.fn("people.personOfSession")(function* (session: string) {
+  const row = yield* first<PersonRow>(
+    sql`SELECT p.* FROM auth_session s JOIN auth_user p ON p.id = s.user_id WHERE s.id = ${session}`,
+  );
+  return row && toAccount(row);
+});
+/**
+ * Holds while nobody has signed this person out everywhere, taken the account back or removed it since
+ * it was read. What a request stores for them would otherwise outlive all that.
+ */
+export const unchanged = ({ id, confirmed, signedOutAt }: Account) =>
+  guard(sql`EXISTS (SELECT 1 FROM auth_user WHERE id = ${id} AND email_verified = ${confirmed ? 1 : 0}
+                    AND COALESCE(signed_out_at, '') = ${signedOutAt ?? ""})`);
+
 export const personByEmail = Effect.fn("people.personByEmail")(function* (email: string) {
   const row = yield* first<PersonRow>(sql`SELECT * FROM auth_user WHERE email = ${email}`);
   return row && toAccount(row);
@@ -141,6 +156,8 @@ export const takeBack = Effect.fn("people.takeBack")(function* (id: string) {
   return yield* batch(yield* takingBack(id));
 });
 
+export const taken = () =>
+  refused("conflict", "There is an account with this address. Sign in instead.");
 /** For whoever opened an invitation on a server where people have passwords. */
 export const createWithPassword = Effect.fn("people.createWithPassword")(function* (
   person: { email: string; name: string },
@@ -149,15 +166,13 @@ export const createWithPassword = Effect.fn("people.createWithPassword")(functio
 ) {
   const hash = yield* readPassword(password);
   const id = confirmed ? yield* confirm(person) : yield* create(person, false);
-  const taken = () =>
-    refused("conflict", "There is an account with this address. Sign in instead.");
   if (!id) return yield* taken();
   // Its real owner may have taken it back since it was made.
   const still = confirmed
     ? []
     : [guard(sql`EXISTS (SELECT 1 FROM auth_user WHERE id = ${id} AND email_verified = 0)`)];
   yield* guarded([...still, ...(yield* storePassword(id, hash))], taken);
-  return id;
+  return { id, hash };
 });
 
 const readPassword = Effect.fnUntraced(function* (password: string) {
@@ -285,7 +300,7 @@ export const useSignInLink = Effect.fn("people.useSignInLink")(function* (
     ...(confirmed ? yield* signOut(id) : yield* takingBack(id)),
     ...(yield* storePassword(id, hash)),
   ]);
-  return id;
+  return { id, hash };
 });
 
 /** Whoever holds the owner key. Makes the account the first time; ignores `person` after that. */

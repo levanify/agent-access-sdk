@@ -3,6 +3,8 @@
 The server, the command and the client are written anew inside. Addresses, cookies, tokens, settings and what is stored stay as
 they were. Update the server and the products in any order, and go back in the same way.
 
+**Security: a server where people have passwords should be updated soon.** When somebody proves that an address is theirs, all access that an account with that address had before now ends without exception, also what was being stored in that moment. A sign-in at a product from that moment ends within two minutes. For that, a product asks somebody to sign in once more after a sign-out everywhere, about a minute later, which takes no click.
+
 For programs that use `@agent-access/cli`: **install `effect` too, exactly `4.2.3`.** Nothing that you call has changed. The command `agent-access` needs nothing.
 
 For products that use `@agent-access/client`:

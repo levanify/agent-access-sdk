@@ -13,13 +13,27 @@ import { Effect } from "effect";
 import { all, first } from "../db/database.ts";
 import { chunks, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
-
+import { currentTime } from "../host.ts";
 import type { SqlValue, Statement } from "../ports.ts";
+import { justBefore, msSince } from "../times.ts";
 import { roleIn, rulesOf } from "./organizations.ts";
 import { personById } from "./people.ts";
 
 export const memberPrincipal = (organization: string, person: string): Principal =>
   `member:${organization}:${person}`;
+
+/** Longer than a product takes from a code to the identity: it gives up after ten seconds each time. */
+const SETTLES = 60_000;
+/**
+ * When everything of this person ended, as products hear it. A product's session goes by the time that
+ * it heard when it began, and a sign-in from before may still be under way: the product has asked for the
+ * tokens, and not yet for the identity. So for a minute they hear a time that is a little off. What
+ * began then is over once they hear the real one, and whoever is signed in here comes back at once.
+ */
+export const toldSignOut = Effect.fnUntraced(function* (signedOutAt: string | null) {
+  if (!signedOutAt) return null;
+  return msSince(signedOutAt, yield* currentTime) < SETTLES ? justBefore(signedOutAt) : signedOutAt;
+});
 
 /** What an agent works for. Null for what belongs to the person and to no organization. */
 export interface Within {
@@ -80,7 +94,7 @@ export const identityOf = Effect.fn("identity.identityOf")(function* (id: string
         .map((row): Principal => `group:${row.id}`),
       ...invited.map((row): Principal => `invite:${row.id}`),
     ],
-    signedOutAt,
+    signedOutAt: yield* toldSignOut(signedOutAt),
   } satisfies Identity;
 });
 

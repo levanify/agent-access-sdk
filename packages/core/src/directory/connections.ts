@@ -12,7 +12,7 @@ import { hashToken, newId, newToken } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { KEY_PREFIX } from "./agents.ts";
 import { roleIn } from "./organizations.ts";
-import { readName } from "./people.ts";
+import { readName, unchanged } from "./people.ts";
 import { targetsOf } from "./products.ts";
 import { projects } from "./projects.ts";
 import { clientLabel, onlyScopes } from "./rules.ts";
@@ -55,14 +55,16 @@ const checked = Effect.fnUntraced(function* (person: Account, allowed: Allowed) 
     return yield* refused("invalid", "Leave at least one thing checked that it may do, or cancel.");
   return scopes;
 });
-/** Holds when the person still belongs to the organization, at the moment of writing. */
-const stillIn = (person: string, organization: string | null): Statement[] =>
-  organization
+/** At the moment of writing: the account is as it was, and the person still in the organization. */
+const stillIn = (person: Account, organization: string | null): Statement[] => [
+  unchanged(person),
+  ...(organization
     ? [
         guard(sql`EXISTS (SELECT 1 FROM memberships
-                          WHERE organization_id = ${organization} AND person_id = ${person})`),
+                          WHERE organization_id = ${organization} AND person_id = ${person.id})`),
       ]
-    : [];
+    : []),
+];
 const noted = Effect.fnUntraced(function* (person: Account, allowed: Allowed, agent: string) {
   return allowed.organization
     ? [
@@ -106,7 +108,7 @@ export const allow = Effect.fn("connections.allow")(function* (
   const forgotten = forget(person.id, client.id, allowed.project.resource ?? "");
   yield* guarded(
     [
-      ...stillIn(person.id, allowed.organization),
+      ...stillIn(person, allowed.organization),
       ...(allowed.stays ? forgotten.map((statement) => only(statement, changed)) : forgotten),
       {
         sql: `DELETE FROM connections WHERE ${theirs.sql} AND NOT (${same.sql})`,
@@ -160,7 +162,7 @@ export const createKey = Effect.fn("connections.createKey")(function* (
   const key = yield* newToken(KEY_PREFIX);
   yield* guarded(
     [
-      ...stillIn(person.id, allowed.organization),
+      ...stillIn(person, allowed.organization),
       sql`INSERT INTO connections (id, person_id, project_id, organization_id, key_hash, name, scopes, created_at)
           VALUES (${yield* newId("con")}, ${person.id}, ${allowed.project.id}, ${allowed.organization},
                   ${yield* hashToken(key)}, ${name}, ${JSON.stringify(scopes)}, ${(yield* currentTime).toISOString()})`,

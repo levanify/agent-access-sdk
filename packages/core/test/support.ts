@@ -47,8 +47,7 @@ export function memorySql(): Sql {
 }
 
 /** Runs `meanwhile` just before the first batch that contains this text. */
-export function interruptible() {
-  const db = memorySql();
+export function interruptible(db: Sql = memorySql()) {
   let waiting: { text: string; meanwhile: () => Promise<unknown> } | null = null;
   const batch: Sql["batch"] = async (statements) => {
     const now = waiting;

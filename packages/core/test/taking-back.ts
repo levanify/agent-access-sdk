@@ -1,0 +1,212 @@
+/** Ann proves that an address is hers, while whoever claimed it first is in the middle of something. */
+import { agentAccess, type People } from "@agent-access/client";
+import { beforeAll, describe, expect, test } from "vitest";
+import type { Sql } from "../src/index.ts";
+import {
+  askConsent,
+  Browser,
+  connectAgent,
+  interruptible,
+  join,
+  location,
+  organization,
+  type Project,
+  registerAgent,
+  shown,
+  World,
+} from "./support.ts";
+
+const MINUTE = 60_000;
+const PASSWORD = "a long password";
+
+/** Keeps the cookies of a product's own pages. */
+class Visitor {
+  readonly #cookies = new Map<string, string>();
+  readonly #people: People;
+  constructor(people: People) {
+    this.#people = people;
+  }
+  #request(url: string) {
+    const cookie = [...this.#cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+    return new Request(url, { headers: { cookie } });
+  }
+  async open(url: string) {
+    const answer = await this.#people.handle(this.#request(url));
+    for (const line of answer?.headers.getSetCookie() ?? []) {
+      const [name = "", value = ""] = line.split(";")[0]?.split(/=(.*)/s) ?? [];
+      this.#cookies.set(name, value);
+    }
+    return answer ?? new Response(null, { status: 404 });
+  }
+  who = (origin: string) => this.#people.who(this.#request(origin));
+}
+
+export function takingBack(database: () => Sql) {
+  describe("while an account is taken back", () => {
+    let world: World;
+    let mia: Browser;
+    let olive: Browser;
+    let ours: string;
+    let other: string;
+    let boards: Project;
+    let gap: ReturnType<typeof interruptible>;
+    let asked: string[] = [];
+
+    beforeAll(async () => {
+      gap = interruptible(database());
+      world = await World.start({}, gap.db);
+      olive = await world.operator();
+      [ours, other] = [await organization(olive, "Ours"), await organization(olive, "Theirs")];
+      boards = await world.project("Notes");
+      mia = await join(olive, ours, { name: "Max", email: "max@example.com", role: "admin" });
+    }, 60_000);
+
+    let count = 0;
+    /** Two links for one address: from a colleague, and from the operator, who vouches for it. */
+    const claimed = async () => {
+      const email = `ann${++count}@example.com`;
+      const from = async (by: Browser, organization: string) =>
+        shown(await by.submit(`/organizations/${organization}/people`, "invite", { email }));
+      const [first, proof] = [await from(mia, ours), await from(olive, other)];
+      const [fake, ann] = [new Browser(world), new Browser(world)];
+      const accept = () => fake.post(first, { name: "Not Ann", password: PASSWORD });
+      const proves = async () => {
+        const answer = await ann.post(proof, { name: "Ann", password: "the real one's" });
+        expect(answer.status).toBe(303);
+      };
+      return { fake, ann, accept, proves };
+    };
+    const signedIn = async () => {
+      const both = await claimed();
+      expect((await both.accept()).status).toBe(303);
+      return both;
+    };
+    const key = { do: "key", name: "Kept", organization: "", scope: ["read"] };
+    const works = (token: string) =>
+      world.call(boards, "agent", { token }).then(
+        () => true,
+        () => false,
+      );
+
+    test("a key that is being made is not stored", async () => {
+      const { fake, ann, proves } = await signedIn();
+      gap.before("INSERT INTO connections", proves);
+      expect((await fake.post("/agents", { ...key, project: boards.id })).status).toBe(409);
+      expect(gap.happened()).toBe(true);
+      expect(await ann.page("/agents")).not.toContain("Kept");
+    });
+
+    test("nor one by whoever was still signed in when the request came", async () => {
+      const { fake, ann, proves } = await signedIn();
+      gap.before("JOIN auth_user p ON p.id = s.user_id", proves);
+      const answer = await fake.post("/agents", { ...key, project: boards.id });
+      expect(gap.happened()).toBe(true);
+      expect(answer.status).toBe(303);
+      expect(location(answer)).toContain("/signin");
+      expect(await ann.page("/agents")).not.toContain("Kept");
+    });
+
+    test("an app that is being allowed is not connected", async () => {
+      const { fake, ann, proves } = await signedIn();
+      const client = await registerAgent(world, { client_name: "Kept" });
+      const { request } = await askConsent(fake, client, { resource: boards.resource });
+      gap.before("INSERT INTO connections", proves);
+      const form = { request, scope: ["read"], organization: "", answer: "allow" };
+      expect((await fake.post("/oauth2/consent", form)).status).toBe(409);
+      expect(gap.happened()).toBe(true);
+      expect(await ann.page("/agents")).not.toContain("Kept");
+    });
+
+    test("an app gets nothing that works, also when Ann allows the same one later", async () => {
+      const { fake, ann, proves } = await signedIn();
+      const client = await registerAgent(world);
+      const scope = ["read", "offline_access"];
+      gap.before("INSERT INTO auth_oauth_refresh_token", proves);
+      const old = await connectAgent(fake, boards, "", scope, client);
+      expect(gap.happened()).toBe(true);
+      const { access_token: hers } = await connectAgent(ann, boards, "", scope, client);
+      expect(await works(hers)).toBe(true);
+      expect(await works(old.access_token)).toBe(false);
+      const refreshed = await world.fetch("/oauth2/token", {
+        method: "POST",
+        body: new URLSearchParams({
+          ...{ client_id: client, grant_type: "refresh_token", resource: boards.resource },
+          refresh_token: old.refresh_token ?? "",
+        }),
+      });
+      expect(refreshed.status).toBe(400);
+    });
+
+    test("whoever is accepting an invitation is not signed in", async () => {
+      const { fake, ann, accept, proves } = await claimed();
+      gap.before("INSERT INTO auth_session", proves);
+      const answer = await accept();
+      expect(gap.happened()).toBe(true);
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(fake.cookies.size).toBe(0);
+      expect((await ann.send("/account")).status).toBe(200);
+    });
+
+    /** Boards as our client makes it: it asks for the tokens, and then for the identity. */
+    const product = (between: () => Promise<void>) => {
+      const { appOrigin: url } = world.config;
+      const { origin, resource, id, secret } = boards;
+      asked = [];
+      const people = agentAccess({
+        settings: { url, id, secret },
+        ...{ origin, resource, scopes: ["read"], now: () => world.ports.clock.getTime() },
+        fetch: async (to, init) => {
+          const path = String(to).slice(url.length);
+          asked.push(path);
+          if (path === "/v1/identity" && asked.includes("/oauth2/token")) await between();
+          return world.fetch(path, init);
+        },
+      });
+      return new Visitor(people);
+    };
+    const enter = async (visitor: Visitor, browser: Browser) => {
+      const begun = await visitor.open(`${boards.origin}/access/signin`);
+      const at = location(begun).slice(world.config.appOrigin.length);
+      return visitor.open(location(await browser.send(at)));
+    };
+
+    test("a sign-in at a product that was under way is over soon, and Ann's is not", async () => {
+      const { fake, ann, proves } = await signedIn();
+      let proved = false;
+      const visitor = product(async () => {
+        if (!proved) await proves();
+        proved = true;
+      });
+      await enter(visitor, fake);
+      expect(proved).toBe(true);
+      const { clock } = world.ports;
+      try {
+        // A minute until the real time is told, and one more for what the product remembers.
+        world.ports.clock = new Date(clock.getTime() + 2 * MINUTE + 1000);
+        expect(await visitor.who(boards.origin)).toBeNull();
+        const hers = product(async () => {});
+        await enter(hers, ann);
+        expect(await hers.who(boards.origin)).toMatchObject({ person: { confirmed: true } });
+      } finally {
+        world.ports.clock = clock;
+      }
+    });
+
+    test("nothing is left of twenty requests at the same time", async () => {
+      for (let round = 0; round < 3; round++) {
+        const { fake, ann, proves } = await signedIn();
+        const making = Array.from({ length: 20 }, async (_, at) => {
+          // Some begin before the proof, some in the middle of it.
+          await new Promise((resolve) => setTimeout(resolve, at * 3));
+          return fake.post("/agents", { ...key, project: boards.id });
+        });
+        const [answers] = await Promise.all([Promise.all(making), proves()]);
+        const keys = await Promise.all(
+          answers.map(async (answer) => (answer.status === 200 ? shown(await answer.text()) : "")),
+        );
+        expect(await Promise.all(keys.filter(Boolean).map(works))).not.toContain(true);
+        expect(await ann.page("/agents")).not.toContain("Kept");
+      }
+    }, 60_000);
+  });
+}
