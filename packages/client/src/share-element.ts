@@ -3,9 +3,9 @@
  * none. `src` answers with `answerSharing`. Set `--agent-share-accent` and `--agent-share-accent-ink`
  * for the project's own colours. It speaks the language of the page (`lang`), if it knows it.
  */
-import type { Failure, Listed, Principal, Role } from "./contracts.ts";
+import type { Failure, Listed, Principal, Role } from "./api.ts";
 import { say, type Words } from "./share-words.ts";
-import type { Added, Sharing } from "./sharing.ts";
+import type { Added, Sharing } from "./types.ts";
 
 const ROLE_NAMES: Record<Role, Words> = {
   viewer: "Can view",

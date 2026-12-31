@@ -1,9 +1,14 @@
 import { expect, test } from "vitest";
 import { connectAccess } from "../src/access.ts";
 import { createAgents } from "../src/agents.ts";
+import type { AgentIdentity } from "../src/index.ts";
 
 const resource = "https://boards.example.com/mcp";
-const known = { agent: { id: "agent_1", name: "Claude" }, person: { id: "usr_1" } };
+const known: AgentIdentity = {
+  ...{ agent: { id: "agent_1", name: "Claude" }, scopes: ["read"], organization: null },
+  person: { id: "usr_1", name: "Mia", email: "mia@example.com", confirmed: true },
+  ...{ organizations: [], principals: ["person:usr_1"], signedOutAt: null },
+};
 function start(at = resource) {
   const world = { status: 200, asked: 0 };
   const settings = { url: "https://access.example.com", id: "project_a", secret: "s" };
