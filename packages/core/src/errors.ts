@@ -8,11 +8,11 @@ export const refused = (code: AccessRefused["code"], message: string) =>
 /** Another server gave no answer that can be used. */
 export const noAnswer = (message: string) => new AccessUnreachable({ message });
 
-/** Drivers throw this when the CHECK on `guards` fails, whatever their database calls that error. */
+/** The CHECK on `guards` failed, whatever the database calls that error, which is `cause`. */
 export class GuardFailed extends Schema.TaggedError<
   GuardFailed,
   { readonly brand: unique symbol }
->()("GuardFailed", {}) {}
+>()("GuardFailed", { cause: Schema.optionalKey(Schema.Defect()) }) {}
 
 /** The database did not do what it was asked. Nobody outside hears why. */
 export class DatabaseFailed extends Schema.TaggedError<

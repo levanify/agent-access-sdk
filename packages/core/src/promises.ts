@@ -13,15 +13,16 @@ import { configOf, type Env } from "./config.ts";
 import * as database from "./db/database.ts";
 import { migrate as bringUpToDate } from "./db/migrate.ts";
 import { hasOpenInvitation } from "./directory/invitations.ts";
-import { DatabaseFailed, GuardFailed, MailFailed, SignInFailed } from "./errors.ts";
+import * as errors from "./errors.ts";
+import { DatabaseFailed, MailFailed, SignInFailed } from "./errors.ts";
 import { Audit, Database, type Host, Later, Mailer, RealClock, Settings } from "./host.ts";
-import type { Config, Ports, Sql, Statement } from "./ports.ts";
+import * as places from "./places.ts";
+import type { Config, Context as Given, Ports, Sql, Statement } from "./ports.ts";
 import * as tokens from "./tokens.ts";
 
-/** What the host supplied. */
-interface Given {
-  ports: Ports;
-  config: Config;
+/** Drivers throw this when the CHECK on `guards` fails, whatever their database calls that error. */
+export class GuardFailed extends Error {
+  override name = "GuardFailed";
 }
 
 /** Goes on in microtasks as promises do, also where a test has stopped the timers. */
@@ -72,8 +73,12 @@ const databaseOf = (host: { readonly db: Sql }) =>
     },
     batch: (statements) =>
       Effect.tryPromise({
-        try: () => host.db.batch(statements),
-        catch: (cause) => (cause instanceof GuardFailed ? cause : new DatabaseFailed({ cause })),
+        // Without types some give the value itself. The same goes for the other ports.
+        try: () => Promise.resolve(host.db.batch(statements)),
+        catch: (cause) =>
+          cause instanceof GuardFailed || cause instanceof errors.GuardFailed
+            ? new errors.GuardFailed({ cause })
+            : new DatabaseFailed({ cause }),
       }),
   });
 
@@ -120,7 +125,7 @@ const partsOf = (given: Given, secret: string) => {
   const run: better.Run = (work) => start(host, work);
   return {
     ...{ config, secret, run },
-    outbound: (request: Request) => ports.outbound(request),
+    outbound: (request: Request) => Promise.resolve(ports.outbound(request)),
     defer: (work: Promise<unknown>) => ports.defer(work),
   };
 };
@@ -181,6 +186,15 @@ export function createAccess(
       ),
     );
 }
+
+/** For programs that are neither projects nor agents. */
+type Place = (given: Given, request: Request) => Promise<Response>;
+export const PLACES: Record<string, Place> = Object.fromEntries(
+  Object.entries(places.PLACES).map(([path, answer]): [string, Place] => [
+    path,
+    (given, request) => start(servicesOf(given), answer(request), errorOf),
+  ]),
+);
 
 /** Bring a database up to date. Safe to call on every start and from several servers at once. */
 export const migrate = (db: Sql, migrations?: string[][]): Promise<void> =>

@@ -84,6 +84,12 @@ export interface Pack {
   currency: string;
 }
 
+/** What a host supplied. */
+export interface Context {
+  ports: Ports;
+  config: Config;
+}
+
 export interface Config {
   /** Where the portal, the API and sign-in are, for example `https://access.example.com`. */
   appOrigin: string;

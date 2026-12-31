@@ -10,7 +10,9 @@ const ask = (statements: Statement[]) => Effect.flatMap(Database, ({ batch }) =>
 /** All of them or none. Without a guard: those go through `guarded`. */
 export const batch = (statements: Statement[]) =>
   ask(statements).pipe(
-    Effect.catchTag("GuardFailed", (cause) => Effect.fail(new DatabaseFailed({ cause }))),
+    Effect.catchTag("GuardFailed", (guard) =>
+      Effect.fail(new DatabaseFailed({ cause: guard.cause ?? guard })),
+    ),
   );
 
 export const all = <Row>(statement: Statement) =>
