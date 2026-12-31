@@ -16,7 +16,7 @@ There was no release 0.5.0. **If a product has a client with that number, replac
 
 1. Make a backup and update this server. This closes it here, and ends such a session at a product within two minutes.
 2. Then update `@agent-access/client` in every product. Such a session then ends at once. Products with an older client go on working meanwhile.
-3. The update does not take away what somebody has kept already. If somebody else may have used an account before its address was proved, ask that person to choose *Account > Sign out everywhere*, and to remove **every** agent on the page *Agents*, also those that they know. Then they connect anew what they need.
+3. The update does not take away what somebody has kept already. **Only for people whose account somebody else may have used before its address was proved:** ask them to choose *Account > Sign out everywhere*, and to remove **every** agent on the page *Agents*, also those that they know. Then they connect anew what they need. Nobody else has to do this.
 4. If somebody else may have been admin of an organization with such an account before the address was proved, look at *People* and *Activity* of that organization. Remove the accounts and the open invitations that nobody knows, also those that such an account sent. Proving the address does not do that, in this version either.
 
 **What people notice:** whoever signs in to a product within a minute after they signed out everywhere or got their account back is sent to sign in once more, a minute or two later. That takes no click. An app that renews its access just while it is removed, or while the account is taken back, has to be connected again.
