@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
@@ -105,4 +105,10 @@ test.each([
   ["a word it does not know", { CREDITS: "yes" }, /off or on/],
 ])("refuses %s", (_, change, message) => {
   expect(() => readSettings({ ...production, ...change })).toThrow(message);
+});
+
+test("the keys that are made for a first try are for this user only, also in another program", async () => {
+  const { config } = readSettings({ DATA_DIR });
+  expect(readSettings({ DATA_DIR }).config.masterKey).toBe(config.masterKey);
+  expect((await stat(join(DATA_DIR, "keys.json"))).mode & 0o777).toBe(0o600);
 });
