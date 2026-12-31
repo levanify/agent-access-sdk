@@ -1,4 +1,5 @@
 /** The pages of one organization. Members see most of them, and only admins can change anything. */
+
 import type { OrganizationRole } from "@agent-access/client";
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { redirect } from "../auth/request.ts";
@@ -29,6 +30,7 @@ import {
 } from "../directory/organizations.ts";
 import { CHECKOUT, packKey, startCheckout } from "../payments.ts";
 import type { Pack } from "../ports.ts";
+import { ask } from "../promises.ts";
 import { actionsPage } from "./actions.tsx";
 import { Field, type OrganizationPlace, organizationPath } from "./layout.tsx";
 import { productsPage } from "./products.tsx";
@@ -53,12 +55,12 @@ function overview(id: string): PortalPage {
   return {
     async view(visit) {
       const { ctx, person } = visit;
-      const organization = await openOrganization(ctx, person, id);
+      const organization = await ask(ctx, openOrganization(person, id));
       const admin = organization.role === "admin";
       const [people, usage, waiting] = await Promise.all([
-        members(ctx, id),
-        usageReport(ctx, id, admin ? null : person.id),
-        admin ? invitations(ctx, id) : [],
+        ask(ctx, members(id)),
+        ask(ctx, usageReport(id, admin ? null : person.id)),
+        admin ? ask(ctx, invitations(id)) : [],
       ]);
       const { credits, memberLimit, rules } = organization;
       const outside = waiting.filter((row) => row.role === null && row.acceptedAt).length;
@@ -127,7 +129,7 @@ function overview(id: string): PortalPage {
     },
     actions: {
       async leave(visit) {
-        await removeMember(visit.ctx, visit.person, id, visit.person.id);
+        await ask(visit.ctx, removeMember(visit.person, id, visit.person.id));
         return done(visit, "left", "/");
       },
     },
@@ -151,11 +153,11 @@ function people(id: string): PortalPage {
   return {
     async view(visit) {
       const { ctx, person } = visit;
-      const organization = await openOrganization(ctx, person, id);
+      const organization = await ask(ctx, openOrganization(person, id));
       const admin = organization.role === "admin";
       const [all, invited] = await Promise.all([
-        members(ctx, id),
-        admin ? invitations(ctx, id) : [],
+        ask(ctx, members(id)),
+        admin ? ask(ctx, invitations(id)) : [],
       ]);
       const waiting = invited.filter((row) => row.role !== null);
       const guests = invited.filter((row) => row.role === null);
@@ -249,14 +251,17 @@ function people(id: string): PortalPage {
       async invite(visit, form) {
         const { ctx, person } = visit;
         const email = form.get("email") ?? "";
-        const { url, emailed } = await inviteMember(ctx, person, id, {
-          email,
-          role: readRole(form),
-        });
+        const { url, emailed } = await ask(
+          ctx,
+          inviteMember(person, id, {
+            email,
+            role: readRole(form),
+          }),
+        );
         return once(visit, {
           title: "Invitation created",
           place: "people",
-          inside: insideOf(await openOrganization(ctx, person, id)),
+          inside: insideOf(await ask(ctx, openOrganization(person, id))),
           copies: [["Link", url]],
           children: (
             <p>
@@ -275,16 +280,16 @@ function people(id: string): PortalPage {
         });
       },
       async role(visit, form) {
-        await setRole(visit.ctx, visit.person, id, form.get("person") ?? "", readRole(form));
+        await ask(visit.ctx, setRole(visit.person, id, form.get("person") ?? "", readRole(form)));
         return done(visit, "saved");
       },
       async remove(visit, form) {
         const target = form.get("person") ?? "";
-        await removeMember(visit.ctx, visit.person, id, target);
+        await ask(visit.ctx, removeMember(visit.person, id, target));
         return done(visit, "removed", target === visit.person.id ? "/" : undefined);
       },
       async withdraw(visit, form) {
-        await removeInvitation(visit.ctx, visit.person, id, form.get("id") ?? "");
+        await ask(visit.ctx, removeInvitation(visit.person, id, form.get("id") ?? ""));
         return done(visit, "removed");
       },
     },
@@ -321,10 +326,13 @@ function groupsPage(id: string): PortalPage {
   return {
     async view(visit) {
       const { ctx, person } = visit;
-      const organization = await openOrganization(ctx, person, id);
+      const organization = await ask(ctx, openOrganization(person, id));
       const admin = organization.role === "admin";
-      const [all, everybody] = await Promise.all([groups(ctx, id), members(ctx, id)]);
-      const within = await Promise.all(all.map((group) => groupMembers(ctx, group.id)));
+      const [all, everybody] = await Promise.all([
+        await ask(ctx, groups(id)),
+        ask(ctx, members(id)),
+      ]);
+      const within = await Promise.all(all.map((group) => ask(ctx, groupMembers(group.id))));
       return show(visit, {
         title: "Groups",
         place: "groups",
@@ -417,21 +425,21 @@ function groupsPage(id: string): PortalPage {
     },
     actions: {
       async create(visit, form) {
-        await createGroup(visit.ctx, visit.person, id, form.get("name") ?? "");
+        await ask(visit.ctx, createGroup(visit.person, id, form.get("name") ?? ""));
         return done(visit, "created");
       },
       async delete(visit, form) {
-        await removeGroup(visit.ctx, visit.person, id, form.get("group") ?? "");
+        await ask(visit.ctx, removeGroup(visit.person, id, form.get("group") ?? ""));
         return done(visit, "removed");
       },
       async "put-in"(visit, form) {
         const [group, target] = [form.get("group") ?? "", form.get("person") ?? ""];
-        await putInGroup(visit.ctx, visit.person, id, group, target);
+        await ask(visit.ctx, putInGroup(visit.person, id, group, target));
         return done(visit, "saved");
       },
       async "take-out"(visit, form) {
         const [group, target] = [form.get("group") ?? "", form.get("person") ?? ""];
-        await takeOutOfGroup(visit.ctx, visit.person, id, group, target);
+        await ask(visit.ctx, takeOutOfGroup(visit.person, id, group, target));
         return done(visit, "removed");
       },
     },
@@ -464,9 +472,9 @@ function usagePage(id: string): PortalPage {
   return {
     async view(visit) {
       const { ctx, person } = visit;
-      const organization = await openOrganization(ctx, person, id);
+      const organization = await ask(ctx, openOrganization(person, id));
       const admin = organization.role === "admin";
-      const report = await usageReport(ctx, id, admin ? null : person.id);
+      const report = await ask(ctx, usageReport(id, admin ? null : person.id));
       const packs =
         admin && organization.credits !== null ? (ctx.config.payments?.packs ?? []) : [];
       return show(visit, {
@@ -545,7 +553,7 @@ const money = ({ price, currency }: Pack) => {
 function settings(id: string): PortalPage {
   return {
     async view(visit) {
-      const organization = await administer(visit.ctx, visit.person, id);
+      const organization = await ask(visit.ctx, administer(visit.person, id));
       const { rules, memberLimit } = organization;
       return show(visit, {
         title: "Settings",
@@ -616,16 +624,16 @@ function settings(id: string): PortalPage {
     },
     actions: {
       async rename(visit, form) {
-        await rename(visit.ctx, visit.person, id, form.get("name") ?? "");
+        await ask(visit.ctx, rename(visit.person, id, form.get("name") ?? ""));
         return done(visit, "saved");
       },
       async rules(visit, form) {
         const rules = { shareOutside: form.has("outside"), sharePublicly: form.has("public") };
-        await setRules(visit.ctx, visit.person, id, rules);
+        await ask(visit.ctx, setRules(visit.person, id, rules));
         return done(visit, "saved");
       },
       async limit(visit, form) {
-        await setMemberLimit(visit.ctx, visit.person, id, readAmount(form.get("limit")));
+        await ask(visit.ctx, setMemberLimit(visit.person, id, readAmount(form.get("limit"))));
         return done(visit, "saved");
       },
     },
@@ -680,8 +688,8 @@ function sentence({ action, detail }: ActivityEntry): string {
 function activity(id: string): PortalPage {
   return {
     async view(visit) {
-      const organization = await administer(visit.ctx, visit.person, id);
-      const entries = await recentActivity(visit.ctx, id);
+      const organization = await ask(visit.ctx, administer(visit.person, id));
+      const entries = await ask(visit.ctx, recentActivity(id));
       return show(visit, {
         title: "Activity",
         place: "activity",

@@ -2,6 +2,7 @@
  * Buying credits with Stripe Checkout. People pay on Stripe's page, and credits are added when Stripe
  * says so in a signed message: coming back to our page proves nothing.
  */
+
 import { AccessError } from "@agent-access/client";
 import { z } from "zod";
 import { readText } from "./auth/request.ts";
@@ -10,6 +11,7 @@ import { administer } from "./directory/organizations.ts";
 import type { Account } from "./directory/people.ts";
 import { json } from "./http/respond.ts";
 import type { Context, Pack } from "./ports.ts";
+import { ask } from "./promises.ts";
 
 const STRIPE = "https://api.stripe.com/v1/checkout/sessions";
 export const CHECKOUT = new URL("https://checkout.stripe.com");
@@ -24,7 +26,7 @@ export async function startCheckout(
   organization: string,
   key: string,
 ): Promise<string> {
-  const { name } = await administer(ctx, by, organization);
+  const { name } = await ask(ctx, administer(by, organization));
   const { payments, appOrigin } = ctx.config;
   const pack = payments?.packs.find((each) => packKey(each) === key);
   if (!payments || !pack)
@@ -93,11 +95,14 @@ export async function stripeMessage(ctx: Context, request: Request): Promise<Res
   if (!message.success || message.data.data.object.payment_status !== "paid")
     return json({ received: true });
   const { id, metadata } = message.data.data.object;
-  await grantCredits(ctx, metadata.person, metadata.organization, {
-    credits: metadata.credits,
-    note: "Bought",
-    reference: `stripe:${id}`,
-  }).catch((error: unknown) => {
+  await ask(
+    ctx,
+    grantCredits(metadata.person, metadata.organization, {
+      credits: metadata.credits,
+      note: "Bought",
+      reference: `stripe:${id}`,
+    }),
+  ).catch((error: unknown) => {
     // Sent twice, which happens: it was added the first time.
     if (!(error instanceof AccessError && error.code === "conflict")) throw error;
   });

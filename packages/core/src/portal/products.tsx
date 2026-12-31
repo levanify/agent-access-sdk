@@ -1,9 +1,11 @@
 /** Which products an organization may use through Kit. Its admins see it, and the operator decides. */
+
 import { AccessError, type Principal, SCOPES, type Scope } from "@agent-access/client";
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
 import { administer, groups } from "../directory/organizations.ts";
 import { isProduct, permit, permitsOf } from "../directory/products.ts";
 import { type Project, projects } from "../directory/projects.ts";
+import { ask } from "../promises.ts";
 import { Permission } from "./layout.tsx";
 import { Act, done, insideOf, type PortalPage, show, Table, type Visit } from "./shared.tsx";
 
@@ -43,11 +45,11 @@ export function productsPage(id: string): PortalPage {
   return {
     async view(visit) {
       const { ctx, person } = visit;
-      const organization = await administer(ctx, person, id);
+      const organization = await ask(ctx, administer(person, id));
       const [everything, permits, all] = await Promise.all([
-        projects(ctx),
-        permitsOf(ctx, id),
-        groups(ctx, id),
+        ask(ctx, projects()),
+        ask(ctx, permitsOf(id)),
+        await ask(ctx, groups(id)),
       ]);
       const products = everything.filter(isProduct);
       const whoIs = (principal: Principal) =>
@@ -146,7 +148,7 @@ async function permitHere(
   const isOurs =
     principal === `organization:${id}` ||
     principal.startsWith(`member:${id}:`) ||
-    (await groups(ctx, id)).some((group) => principal === `group:${group.id}`);
+    (await ask(ctx, groups(id))).some((group) => principal === `group:${group.id}`);
   if (!isOurs) throw new AccessError("invalid", "Choose somebody in this organization.");
-  await permit(ctx, person, { project: form.get("project") ?? "", principal, scopes });
+  await ask(ctx, permit(person, { project: form.get("project") ?? "", principal, scopes }));
 }

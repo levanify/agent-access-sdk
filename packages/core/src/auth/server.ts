@@ -6,6 +6,7 @@
  * Its routes are not served directly: `index.ts` forwards the few we want. It reads the clock itself,
  * so its rows are compared with `Date.now()` and not `ports.now()`.
  */
+
 import { type OAuthOptions, oauthProvider } from "@better-auth/oauth-provider";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthEndpoint } from "better-auth/api";
@@ -19,6 +20,7 @@ import { joinThroughProvider } from "../directory/organizations.ts";
 import { personByEmail, takeBack } from "../directory/people.ts";
 import { hashToken } from "../ids.ts";
 import type { Config, Context, Provider } from "../ports.ts";
+import { ask } from "../promises.ts";
 import { sqlAdapter } from "./adapter.ts";
 import { metadataDocuments } from "./clients.ts";
 
@@ -117,8 +119,8 @@ function options(
           return open ? undefined : { error: "not_invited" };
         }
         if (source.action === "link-account") {
-          const existing = await personByEmail(ctx, email);
-          if (existing && !existing.confirmed) await takeBack(ctx, existing.id);
+          const existing = await ask(ctx, personByEmail(email));
+          if (existing && !existing.confirmed) await ask(ctx, takeBack(existing.id));
         }
         return undefined;
       },
@@ -134,10 +136,12 @@ function options(
           after: async (account) => {
             const provider = providerOf(account.providerId);
             if (provider?.organization)
-              await joinThroughProvider(
+              await ask(
                 ctx,
-                { id: provider.id, organization: provider.organization },
-                { id: account.userId, subject: account.accountId },
+                joinThroughProvider(
+                  { id: provider.id, organization: provider.organization },
+                  { id: account.userId, subject: account.accountId },
+                ),
               );
           },
         },

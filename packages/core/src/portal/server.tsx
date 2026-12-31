@@ -1,4 +1,5 @@
 /** For whoever runs this server: every organization and person, and the connected projects. */
+
 import { AccessError } from "@agent-access/client";
 import { addCredits, setUnlimited } from "../directory/credits.ts";
 import { everyOrganization } from "../directory/organizations.ts";
@@ -6,6 +7,7 @@ import { createSignInLink, everyPerson, removePerson } from "../directory/people
 import { isProduct, setStandard } from "../directory/products.ts";
 import { disconnectProject, projects } from "../directory/projects.ts";
 import { newId } from "../ids.ts";
+import { ask } from "../promises.ts";
 import { Copy, Field, organizationPath } from "./layout.tsx";
 import { chosenScopes, ProductFields } from "./products.tsx";
 import {
@@ -28,7 +30,7 @@ function requireOperator({ person }: Visit) {
 export const serverOrganizations: PortalPage = {
   async view(visit) {
     requireOperator(visit);
-    const all = await everyOrganization(visit.ctx);
+    const all = await ask(visit.ctx, everyOrganization());
     const { credits } = visit.ctx.config;
     return show(visit, {
       title: "Organizations",
@@ -95,19 +97,22 @@ export const serverOrganizations: PortalPage = {
   },
   actions: {
     async credits(visit, form) {
-      await addCredits(visit.ctx, visit.person, form.get("organization") ?? "", {
-        credits: readAmount(form.get("credits")) ?? 0,
-        note: (form.get("note") ?? "").slice(0, 200),
-        reference: form.get("reference") ?? newId("manual"),
-      });
+      await ask(
+        visit.ctx,
+        addCredits(visit.person, form.get("organization") ?? "", {
+          credits: readAmount(form.get("credits")) ?? 0,
+          note: (form.get("note") ?? "").slice(0, 200),
+          reference: form.get("reference") ?? newId("manual"),
+        }),
+      );
       return done(visit, "credits-added");
     },
     async unlimited(visit, form) {
-      await setUnlimited(visit.ctx, visit.person, form.get("organization") ?? "", true);
+      await ask(visit.ctx, setUnlimited(visit.person, form.get("organization") ?? "", true));
       return done(visit, "saved");
     },
     async limited(visit, form) {
-      await setUnlimited(visit.ctx, visit.person, form.get("organization") ?? "", false);
+      await ask(visit.ctx, setUnlimited(visit.person, form.get("organization") ?? "", false));
       return done(visit, "saved");
     },
   },
@@ -122,7 +127,7 @@ export const serverPeople: PortalPage = {
       place: "server/people",
       children: (
         <Table head={["Name", "Address", ""]}>
-          {(await everyPerson(visit.ctx)).map((row) => (
+          {(await ask(visit.ctx, everyPerson())).map((row) => (
             <tr>
               <th scope="row">
                 {row.name}
@@ -164,12 +169,12 @@ export const serverPeople: PortalPage = {
   },
   actions: {
     async remove(visit, form) {
-      await removePerson(visit.ctx, visit.person, form.get("person") ?? "");
+      await ask(visit.ctx, removePerson(visit.person, form.get("person") ?? ""));
       return done(visit, "removed");
     },
     async link(visit, form) {
       const { ctx, person } = visit;
-      const token = await createSignInLink(ctx, person, form.get("person") ?? "");
+      const token = await ask(ctx, createSignInLink(person, form.get("person") ?? ""));
       return once(visit, {
         title: "Sign-in link",
         place: "server/people",
@@ -187,7 +192,7 @@ export const serverPeople: PortalPage = {
 export const serverProjects: PortalPage = {
   async view(visit) {
     requireOperator(visit);
-    const all = await projects(visit.ctx);
+    const all = await ask(visit.ctx, projects());
     const products = all.filter(isProduct);
     return show(visit, {
       title: "Projects",
@@ -279,20 +284,23 @@ export const serverProjects: PortalPage = {
   },
   actions: {
     async disconnect(visit, form) {
-      await disconnectProject(visit.ctx, visit.person, form.get("project") ?? "");
+      await ask(visit.ctx, disconnectProject(visit.person, form.get("project") ?? ""));
       return done(visit, "removed");
     },
     async standard(visit, form) {
-      await setStandard(visit.ctx, visit.person, {
-        project: form.get("project") ?? "",
-        scopes: chosenScopes(form),
-        existing: form.get("existing") === "yes",
-      });
+      await ask(
+        visit.ctx,
+        setStandard(visit.person, {
+          project: form.get("project") ?? "",
+          scopes: chosenScopes(form),
+          existing: form.get("existing") === "yes",
+        }),
+      );
       return done(visit, "saved");
     },
     async end(visit, form) {
       const project = form.get("project") ?? "";
-      await setStandard(visit.ctx, visit.person, { project, scopes: [] });
+      await ask(visit.ctx, setStandard(visit.person, { project, scopes: [] }));
       return done(visit, "saved");
     },
   },

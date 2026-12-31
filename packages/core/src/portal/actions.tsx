@@ -1,7 +1,9 @@
 /** What agents did, for the admins of an organization. */
+
 import type { Outcome } from "@agent-access/client";
 import { latestActions } from "../directory/actions.ts";
 import { administer } from "../directory/organizations.ts";
+import { ask } from "../promises.ts";
 import { insideOf, type PortalPage, show, Table, When } from "./shared.tsx";
 
 const ENDED: Record<Outcome, string> = {
@@ -15,9 +17,9 @@ const ENDED: Record<Outcome, string> = {
 export function actionsPage(id: string): PortalPage {
   return {
     async view(visit) {
-      const organization = await administer(visit.ctx, visit.person, id);
+      const organization = await ask(visit.ctx, administer(visit.person, id));
       const trouble = visit.url.searchParams.get("show") === "trouble";
-      const actions = await latestActions(visit.ctx, id, { trouble });
+      const actions = await ask(visit.ctx, latestActions(id, { trouble }));
       return show(visit, {
         title: "Agent actions",
         place: "actions",

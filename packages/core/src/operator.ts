@@ -1,4 +1,5 @@
 /** The API for whoever runs this server: `POST /v1/operator/{operation}`, with the owner key as Bearer. */
+
 import {
   AccessError,
   type OperatorApi,
@@ -30,6 +31,7 @@ import {
 import { answer, refuse } from "./http/answer.ts";
 import { sameText } from "./ids.ts";
 import type { Context } from "./ports.ts";
+import { ask } from "./promises.ts";
 
 export const OPERATOR_PATH = "/v1/operator/";
 
@@ -55,7 +57,7 @@ const operation = <Name extends OperatorOperation>(
 
 /** What is done here is done by a person, whose name others see. */
 async function operator(ctx: Context): Promise<Account> {
-  const person = await operatorOf(ctx);
+  const person = await ask(ctx, operatorOf());
   if (!person)
     throw new AccessError(
       "conflict",
@@ -70,10 +72,10 @@ export const OPERATIONS: Record<
 > = {
   server: operation("server", z.object({}), async (ctx) => {
     const [person, organizations, projects, permits] = await Promise.all([
-      operatorOf(ctx),
-      everyOrganization(ctx),
-      projectsInFull(ctx),
-      everyPermit(ctx),
+      ask(ctx, operatorOf()),
+      ask(ctx, everyOrganization()),
+      ask(ctx, projectsInFull()),
+      ask(ctx, everyPermit()),
     ]);
     return {
       url: ctx.config.appOrigin,
@@ -87,7 +89,7 @@ export const OPERATIONS: Record<
     "begin",
     z.object({ name: z.string().max(300), email: z.string().max(300) }),
     async (ctx, given) => {
-      await operatorId(ctx, given);
+      await ask(ctx, operatorId(given));
       const { name, email } = await operator(ctx);
       return { name, email };
     },
@@ -95,7 +97,9 @@ export const OPERATIONS: Record<
   organization: operation(
     "organization",
     z.object({ name: z.string().max(300) }),
-    async (ctx, { name }) => ({ id: await createOrganization(ctx, await operator(ctx), name) }),
+    async (ctx, { name }) => ({
+      id: await ask(ctx, createOrganization(await operator(ctx), name)),
+    }),
   ),
   invite: operation(
     "invite",
@@ -105,20 +109,20 @@ export const OPERATIONS: Record<
       role: z.enum(["admin", "member"]),
     }),
     async (ctx, { organization, ...person }) =>
-      inviteMember(ctx, await operator(ctx), organization, person),
+      ask(ctx, inviteMember(await operator(ctx), organization, person)),
   ),
   connect: operation("connect", Project, async (ctx, project) =>
-    connectProject(ctx, await operator(ctx), project),
+    ask(ctx, connectProject(await operator(ctx), project)),
   ),
   update: operation("update", Project.extend({ id: Id }), async (ctx, { id, ...project }) => {
-    await updateProject(ctx, await operator(ctx), id, project);
+    await ask(ctx, updateProject(await operator(ctx), id, project));
     return {};
   }),
   secret: operation("secret", z.object({ id: Id }), async (ctx, { id }) => ({
-    secret: await replaceSecret(ctx, await operator(ctx), id),
+    secret: await ask(ctx, replaceSecret(await operator(ctx), id)),
   })),
   disconnect: operation("disconnect", z.object({ id: Id }), async (ctx, { id }) => {
-    await disconnectProject(ctx, await operator(ctx), id);
+    await ask(ctx, disconnectProject(await operator(ctx), id));
     return {};
   }),
   permit: operation(
@@ -132,7 +136,7 @@ export const OPERATIONS: Record<
       scopes: z.array(z.enum(SCOPES)),
     }),
     async (ctx, wanted) => {
-      await permit(ctx, await operator(ctx), wanted);
+      await ask(ctx, permit(await operator(ctx), wanted));
       return {};
     },
   ),
@@ -144,14 +148,14 @@ export const OPERATIONS: Record<
       existing: z.boolean().optional(),
     }),
     async (ctx, wanted) => {
-      await setStandard(ctx, await operator(ctx), wanted);
+      await ask(ctx, setStandard(await operator(ctx), wanted));
       return {};
     },
   ),
   actions: operation(
     "actions",
     z.object({ organization: Id, after: z.string().max(200).optional() }),
-    actionsAfter,
+    (ctx, input) => ask(ctx, actionsAfter(input)),
   ),
 };
 
@@ -161,11 +165,11 @@ export async function operatorApi(ctx: Context, request: Request): Promise<Respo
     return refuse("not_found", "There is no such address.", 404);
   if (request.method !== "POST") return refuse("invalid", "Use POST.", 405, { Allow: "POST" });
   // Counted with the guesses on the sign-in page. Only wrong keys count, because one setup asks often.
-  if (await usedUp(ctx, "sign-in", request, GUESSES))
+  if (await ask(ctx, usedUp("sign-in", request, GUESSES)))
     return refuse("too_many", "Too many tries. Wait 15 minutes, then try again.", 429);
   const key = /^Bearer +(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
   if (!(await sameText(key, ctx.config.ownerKey))) {
-    await tooMany(ctx, "sign-in", request, GUESSES);
+    await ask(ctx, tooMany("sign-in", request, GUESSES));
     return refuse("unauthorized", "That is not the owner key.", 401, {
       "WWW-Authenticate": 'Bearer realm="agent-access"',
     });

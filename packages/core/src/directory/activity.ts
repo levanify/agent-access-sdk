@@ -1,8 +1,12 @@
 /** What an organization's admins can look back on. Written in the same batch as what it is about. */
+
 import type { OrganizationRole, Rules, Scope } from "@agent-access/client";
-import { all, sql } from "../db/sql.ts";
-import { newId } from "../ids.ts";
-import type { Context, Statement } from "../ports.ts";
+import { Effect } from "effect";
+import { all } from "../db/database.ts";
+import { sql } from "../db/statement.ts";
+import { currentTime } from "../host.ts";
+import { stored } from "../stored.ts";
+import { newId } from "../tokens.ts";
 
 /** Names are written down as they were, because the person or group may be gone when it is read. */
 export interface ActivityDetails {
@@ -31,24 +35,25 @@ export type ActivityEntry = {
   [A in Action]: { action: A; detail: ActivityDetails[A]; at: string; by: string | null };
 }[Action];
 
-export const logged = <A extends Action>(
-  { ports }: Context,
+export const logged = Effect.fn("activity.logged")(function* <A extends Action>(
   organization: string,
   /** Null for the server itself. */
   person: string | null,
   action: A,
   detail: ActivityDetails[A],
-): Statement =>
-  sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
-      VALUES (${newId("act")}, ${organization}, ${ports.now().toISOString()}, ${person}, ${action},
+) {
+  return sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
+      VALUES (${yield* newId("act")}, ${organization}, ${(yield* currentTime).toISOString()}, ${person}, ${action},
               ${JSON.stringify(detail)})`;
+});
 
-export async function recentActivity({ ports }: Context, organization: string) {
-  const rows = await all<{ action: string; detail: string; at: string; by: string | null }>(
-    ports.db,
+export const recentActivity = Effect.fn("activity.recentActivity")(function* (
+  organization: string,
+) {
+  const rows = yield* all<{ action: string; detail: string; at: string; by: string | null }>(
     sql`SELECT a.action, a.detail, a.at, p.name AS by FROM activity a
         LEFT JOIN auth_user p ON p.id = a.person_id
         WHERE a.organization_id = ${organization} ORDER BY a.at DESC, a.id LIMIT 100`,
   );
-  return rows.map((row) => ({ ...row, detail: JSON.parse(row.detail) }) as ActivityEntry);
-}
+  return rows.map((row) => ({ ...row, detail: stored(row.detail) }) as ActivityEntry);
+});

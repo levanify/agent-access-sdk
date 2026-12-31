@@ -32,6 +32,7 @@ import { isProjectId, projectAt, projectOf, projects } from "../directory/projec
 import { hashToken, sameText } from "../ids.ts";
 import { mailSignInLink } from "../mail.ts";
 import type { Context } from "../ports.ts";
+import { ask } from "../promises.ts";
 import { readRegistration } from "./clients.ts";
 import {
   consentPage,
@@ -108,18 +109,23 @@ export function createAuth(ctx: Context): Auth {
       return server;
     };
   };
-  const mayJoin = (email: string) => hasOpenInvitation(ctx, email);
+  const mayJoin = (email: string) => ask(ctx, hasOpenInvitation(email));
   const agents = lazy((key) => agentServer(ctx, key, mayJoin));
   const people = lazy((key) => projectServer(ctx, key));
   const outside = lazy((key) => providerServer(ctx, key, mayJoin));
 
   /** Tidying is optional: if it fails, the next sign-in or token does it. */
-  const tidy = () => ports.defer(ports.db.batch(expiredRows(ctx)).catch(() => {}));
+  const tidy = () =>
+    ports.defer(
+      ask(ctx, expiredRows())
+        .then((rows) => ports.db.batch(rows))
+        .catch(() => {}),
+    );
 
   async function currentPerson(request: Request): Promise<Account | null> {
     if (!request.headers.has("cookie")) return null;
     const found = await (await agents()).api.getSession({ headers: request.headers });
-    return found && personById(ctx, found.user.id);
+    return found && ask(ctx, personById(found.user.id));
   }
 
   async function startSession(request: Request, userId: string, returnTo: string | null) {
@@ -147,7 +153,7 @@ export function createAuth(ctx: Context): Auth {
     const path = pathOf(returnTo);
     return signInPage({
       returnTo: path,
-      firstUse: !(await hasOperator(ctx)),
+      firstUse: !(await ask(ctx, hasOperator())),
       providers: buttons(path),
       open: config.signUp === "anyone",
       canMail: Boolean(ports.mail),
@@ -169,9 +175,9 @@ export function createAuth(ctx: Context): Auth {
    * limit for an address is high: whoever reaches it from many networks keeps its owner out too.
    */
   const guessing = async (request: Request, email?: string) =>
-    (await tooMany(ctx, "sign-in", request, GUESSES)) ||
+    (await ask(ctx, tooMany("sign-in", request, GUESSES))) ||
     (email !== undefined &&
-      (await tooMany(ctx, "sign-in-to", await hashToken(email), { each: 1000, minutes: 60 })));
+      (await ask(ctx, tooMany("sign-in-to", await hashToken(email), { each: 1000, minutes: 60 }))));
   const wait = { text: "Too many tries. Wait 15 minutes, then try again.", status: 429 };
 
   const signIn: Handler = async (request) => {
@@ -184,17 +190,17 @@ export function createAuth(ctx: Context): Auth {
         return showSignIn(returnTo, { text: "That is not the owner key.", status: 403 });
       return startSession(
         request,
-        await operatorId(ctx, { name: form.get("name") ?? "", email }),
+        await ask(ctx, operatorId({ name: form.get("name") ?? "", email })),
         returnTo,
       );
     }
     if (!passwords) return showSignIn(returnTo);
     if (await guessing(request, email)) return showSignIn(returnTo, wait);
-    const found = await checkPassword(ctx, email, form.get("password") ?? "");
+    const found = await ask(ctx, checkPassword(email, form.get("password") ?? ""));
     if (found) {
       const response = await startSession(request, found.id, returnTo);
       // Somebody who took the account back meanwhile has ended only the sessions there were.
-      if (await isStillPassword(ctx, found)) return response;
+      if (await ask(ctx, isStillPassword(found))) return response;
     }
     return showSignIn(returnTo, { text: "That address and password do not match.", status: 403 });
   };
@@ -203,19 +209,19 @@ export function createAuth(ctx: Context): Auth {
     const form = await readForm(request, appOrigin);
     let email: string;
     try {
-      email = readEmail(form.get("email") ?? "");
+      email = await ask(ctx, readEmail(form.get("email") ?? ""));
     } catch (error) {
       return forgotPage({ text: (error as AccessError).message, status: 400 });
     }
-    if (await tooMany(ctx, "forgot", request, { each: 10, minutes: 60 }))
+    if (await ask(ctx, tooMany("forgot", request, { each: 10, minutes: 60 })))
       return forgotPage({ text: "Too many tries. Wait an hour, then try again.", status: 429 });
     // After the answer, which is the same either way: neither it nor its delay says who has an account.
     ports.defer(
       (async () => {
-        if (await tooMany(ctx, "forgot-of", await hashToken(email), { each: 5, minutes: 60 }))
+        if (await ask(ctx, tooMany("forgot-of", await hashToken(email), { each: 5, minutes: 60 })))
           return;
-        const token = await signInLinkFor(ctx, email);
-        if (token) await mailSignInLink(ctx, email, `${appOrigin}/signin/link/${token}`);
+        const token = await ask(ctx, signInLinkFor(email));
+        if (token) await ask(ctx, mailSignInLink(email, `${appOrigin}/signin/link/${token}`));
       })(),
     );
     return messagePage(
@@ -249,15 +255,15 @@ export function createAuth(ctx: Context): Auth {
     );
 
   const showLink: Handler = async (_, url) => {
-    const person = passwords ? await personOfLink(ctx, lastPart(url)) : null;
+    const person = passwords ? await ask(ctx, personOfLink(lastPart(url))) : null;
     return person ? linkPage({ email: person.email }) : deadLink();
   };
   const answerLink: Handler = async (request, url) => {
     const form = await readForm(request, appOrigin);
-    const person = passwords ? await personOfLink(ctx, lastPart(url)) : null;
+    const person = passwords ? await ask(ctx, personOfLink(lastPart(url))) : null;
     if (!person) return deadLink();
     try {
-      const id = await useSignInLink(ctx, lastPart(url), form.get("password") ?? "");
+      const id = await ask(ctx, useSignInLink(lastPart(url), form.get("password") ?? ""));
       return id ? startSession(request, id, null) : deadLink();
     } catch (error) {
       if (!(error instanceof AccessError)) throw error;
@@ -268,11 +274,11 @@ export function createAuth(ctx: Context): Auth {
   /** Whoever holds an invitation can make an account for its address, unless it has one. */
   const mayCreate = async (invitation: { email: string; byOperator: boolean }) => {
     if (!passwords) return false;
-    const existing = await personByEmail(ctx, invitation.email);
+    const existing = await ask(ctx, personByEmail(invitation.email));
     return !existing || (invitation.byOperator && !existing.confirmed);
   };
   const showInvitation = async (request: Request, url: URL, problem?: string) => {
-    const invitation = await invitationOf(ctx, lastPart(url));
+    const invitation = await ask(ctx, invitationOf(lastPart(url)));
     if (!invitation) return deadLink();
     return invitationPage({
       invitation,
@@ -286,25 +292,30 @@ export function createAuth(ctx: Context): Auth {
   const answerInvitation: Handler = async (request, url) => {
     const form = await readForm(request, appOrigin);
     const token = lastPart(url);
-    const invitation = await invitationOf(ctx, token);
+    const invitation = await ask(ctx, invitationOf(token));
     if (!invitation) return deadLink();
     const after = invitation.returnTo || `${appOrigin}/`;
     try {
       const person = await currentPerson(request);
       if (person) {
-        await accept(ctx, person, token);
+        await ask(ctx, accept(person, token));
         return redirect(after);
       }
       if (!(await mayCreate(invitation))) return askToSignIn(url);
-      const id = await createWithPassword(
+      const id = await ask(
         ctx,
-        { email: invitation.email, name: readName(form.get("name") ?? "", "yourself") },
-        form.get("password") ?? "",
-        invitation.byOperator,
+        createWithPassword(
+          {
+            email: invitation.email,
+            name: await ask(ctx, readName(form.get("name") ?? "", "yourself")),
+          },
+          form.get("password") ?? "",
+          invitation.byOperator,
+        ),
       );
-      const created = await personById(ctx, id);
+      const created = await ask(ctx, personById(id));
       if (!created) return deadLink();
-      await accept(ctx, created, token);
+      await ask(ctx, accept(created, token));
       const response = await startSession(request, id, null);
       response.headers.set("Location", after);
       return response;
@@ -333,7 +344,7 @@ export function createAuth(ctx: Context): Auth {
       if (query.get("prompt") !== "none") query.delete("prompt");
       query.delete("max_age");
     } else {
-      const all = (await projects(ctx)).filter((project) => project.resource);
+      const all = (await ask(ctx, projects())).filter((project) => project.resource);
       const wanted = query.get("resource") ?? (all.length === 1 ? all[0]?.resource : null);
       const project = projectAt(all, wanted ?? "");
       if (!project?.resource)
@@ -350,7 +361,7 @@ export function createAuth(ctx: Context): Auth {
           ports.db,
           sql`SELECT 1 AS found FROM auth_oauth_client WHERE client_id = ${client}`,
         )) &&
-        (await tooMany(ctx, "client", signedIn?.id ?? "", { each: 30, minutes: 60 }))
+        (await ask(ctx, tooMany("client", signedIn?.id ?? "", { each: 30, minutes: 60 })))
       )
         return messagePage(
           429,
@@ -382,7 +393,7 @@ export function createAuth(ctx: Context): Auth {
   const readConsent = async (signed: string) => {
     if (!(await verifyOAuthQueryParams(signed, await secret()))) return null;
     const query = new URLSearchParams(signed);
-    const project = await projectOf(ctx, query.get("resource") ?? "");
+    const project = await ask(ctx, projectOf(query.get("resource") ?? ""));
     const client = await first<{ id: string; name: string | null; discovery: string | null }>(
       ports.db,
       sql`SELECT client_id AS id, name, client_discovery_id AS discovery FROM auth_oauth_client
@@ -402,9 +413,11 @@ export function createAuth(ctx: Context): Auth {
     const asked = await readConsent(signed);
     if (!asked) return messagePage(400, EXPIRED, AGAIN);
     const { client, project, query, scopes } = asked;
-    const organizations = await organizationsOf(ctx, person.id);
+    const organizations = await ask(ctx, organizationsOf(person.id));
     const products =
-      project.kind === "gateway" ? await productChoices(ctx, person.id, organizations) : undefined;
+      project.kind === "gateway"
+        ? await ask(ctx, productChoices(person.id, organizations))
+        : undefined;
     if (products && !products.length)
       return messagePage(
         403,
@@ -434,15 +447,18 @@ export function createAuth(ctx: Context): Auth {
     let scope: string | undefined;
     if (accepted) {
       const chosen = asked.scopes.filter((s) => form.getAll("scope").includes(s));
-      const allowed = await allow(ctx, person, asked.client, {
-        ...(asked.project.kind === "gateway" && {
-          targets: chosenProducts(form),
+      const allowed = await ask(
+        ctx,
+        allow(person, asked.client, {
+          ...(asked.project.kind === "gateway" && {
+            targets: chosenProducts(form),
+          }),
+          project: asked.project,
+          organization: form.get("organization") || null,
+          scopes: chosen,
+          stays: chosen.includes("offline_access"),
         }),
-        project: asked.project,
-        organization: form.get("organization") || null,
-        scopes: chosen,
-        stays: chosen.includes("offline_access"),
-      });
+      );
       scope = [...allowed, ...chosen.filter((s) => s === "offline_access")].join(" ");
     }
     const { url } = await (await agents()).api.oauth2Consent({
@@ -457,7 +473,7 @@ export function createAuth(ctx: Context): Auth {
     const form = new URLSearchParams(body);
     const asked = form.getAll("resource");
     if (!asked.length) return body;
-    const all = await projects(ctx);
+    const all = await ask(ctx, projects());
     form.delete("resource");
     for (const address of asked)
       form.append("resource", projectAt(all, address)?.resource ?? address);
@@ -467,7 +483,7 @@ export function createAuth(ctx: Context): Auth {
   /** For programs, which bring no cookie. */
   const forward: Handler = async (request, url) => {
     const registering = url.pathname === "/oauth2/register";
-    if (registering && (await tooMany(ctx, "register", request, { each: 100, minutes: 60 })))
+    if (registering && (await ask(ctx, tooMany("register", request, { each: 100, minutes: 60 }))))
       return Response.json(
         {
           error: "temporarily_unavailable",

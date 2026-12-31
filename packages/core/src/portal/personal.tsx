@@ -1,4 +1,5 @@
 /** What everybody has: the start page, the agents they connected, their account. */
+
 import { AccessError } from "@agent-access/client";
 import { Products, WorksFor } from "../auth/pages.tsx";
 import { redirect } from "../auth/request.ts";
@@ -11,6 +12,7 @@ import {
 import { changePassword, signOutEverywhere } from "../directory/people.ts";
 import { chosenProducts, productChoices } from "../directory/products.ts";
 import { projects } from "../directory/projects.ts";
+import { ask } from "../promises.ts";
 import { Field, organizationPath, Permission } from "./layout.tsx";
 import {
   Act,
@@ -27,8 +29,11 @@ import {
 export const home: PortalPage = {
   async view(visit) {
     const { ctx, person } = visit;
-    const [mine, connected] = await Promise.all([organizationsOf(ctx, person.id), projects(ctx)]);
-    const may = mayCreateOrganizations(ctx, person);
+    const [mine, connected] = await Promise.all([
+      ask(ctx, organizationsOf(person.id)),
+      ask(ctx, projects()),
+    ]);
+    const may = await ask(ctx, mayCreateOrganizations(person));
     return show(visit, {
       title: "Home",
       heading: `Hello, ${person.name}`,
@@ -90,7 +95,7 @@ export const home: PortalPage = {
   },
   actions: {
     async create(visit, form) {
-      const id = await createOrganization(visit.ctx, visit.person, form.get("name") ?? "");
+      const id = await ask(visit.ctx, createOrganization(visit.person, form.get("name") ?? ""));
       return done(visit, "created", organizationPath(id, "overview"));
     },
   },
@@ -100,9 +105,9 @@ export const agents: PortalPage = {
   async view(visit) {
     const { ctx, person } = visit;
     const [connections, mine, all] = await Promise.all([
-      connectionsOf(ctx, person.id),
-      organizationsOf(ctx, person.id),
-      projects(ctx),
+      ask(ctx, connectionsOf(person.id)),
+      ask(ctx, organizationsOf(person.id)),
+      ask(ctx, projects()),
     ]);
     const open = all.filter((project) => project.resource);
     return show(visit, {
@@ -213,12 +218,12 @@ export const agents: PortalPage = {
   },
   actions: {
     async remove(visit, form) {
-      await removeConnection(visit.ctx, visit.person, form.get("id") ?? "");
+      await ask(visit.ctx, removeConnection(visit.person, form.get("id") ?? ""));
       return done(visit, "removed");
     },
     async key(visit, form) {
       const { ctx, person } = visit;
-      const project = (await projects(ctx)).find(({ id }) => id === form.get("project"));
+      const project = (await ask(ctx, projects())).find(({ id }) => id === form.get("project"));
       if (!project?.resource) throw new AccessError("invalid", "Choose what the key is for.");
       // Kit does what somebody chose on the consent page, and a key has no such choice.
       if (project.kind === "gateway")
@@ -226,12 +231,15 @@ export const agents: PortalPage = {
           "invalid",
           `${project.name} needs somebody to choose products in a browser. Make a key for each product instead.`,
         );
-      const key = await createKey(ctx, person, {
-        project,
-        organization: form.get("organization") || null,
-        scopes: form.getAll("scope"),
-        name: form.get("name") ?? "",
-      });
+      const key = await ask(
+        ctx,
+        createKey(person, {
+          project,
+          organization: form.get("organization") || null,
+          scopes: form.getAll("scope"),
+          name: form.get("name") ?? "",
+        }),
+      );
       return once(visit, {
         title: "Your new key",
         place: "agents",
@@ -252,7 +260,7 @@ export const agents: PortalPage = {
 
 /** Which project asks, for which other one, and where the person goes afterwards. */
 async function readAsked({ ctx, url }: Visit) {
-  const all = await projects(ctx);
+  const all = await ask(ctx, projects());
   const asked = (name: string) => url.searchParams.get(name) ?? "";
   const from = all.find(({ id }) => id === asked("project"));
   const to = all.find(({ resource }) => resource === asked("resource"));
@@ -271,9 +279,9 @@ export const allowProject: PortalPage = {
   async view(visit) {
     const { ctx, person } = visit;
     const { from, to, back } = await readAsked(visit);
-    const organizations = await organizationsOf(ctx, person.id);
+    const organizations = await ask(ctx, organizationsOf(person.id));
     const products =
-      to.kind === "gateway" ? await productChoices(ctx, person.id, organizations) : undefined;
+      to.kind === "gateway" ? await ask(ctx, productChoices(person.id, organizations)) : undefined;
     return show(visit, {
       title: `Allow ${from.name} to use ${to.name}?`,
       place: "agents",
@@ -309,21 +317,24 @@ export const allowProject: PortalPage = {
   actions: {
     async allow(visit, form) {
       const { from, to, back } = await readAsked(visit);
-      await allow(visit.ctx, visit.person, from, {
-        ...{ project: to, stays: true },
-        ...(to.kind === "gateway" && {
-          targets: chosenProducts(form),
+      await ask(
+        visit.ctx,
+        allow(visit.person, from, {
+          ...{ project: to, stays: true },
+          ...(to.kind === "gateway" && {
+            targets: chosenProducts(form),
+          }),
+          organization: form.get("organization") || null,
+          scopes: form.getAll("scope"),
         }),
-        organization: form.get("organization") || null,
-        scopes: form.getAll("scope"),
-      });
+      );
       return redirect(back.href);
     },
   },
 };
 
 async function signedOut({ ctx, person }: Visit) {
-  await signOutEverywhere(ctx, person.id);
+  await ask(ctx, signOutEverywhere(person.id));
   return Response.redirect(`${ctx.config.appOrigin}/signin`, 303);
 }
 
@@ -394,7 +405,7 @@ export const account: PortalPage = {
   actions: {
     async password(visit, form) {
       const { ctx, person } = visit;
-      await changePassword(ctx, person, form.get("current") ?? "", form.get("password") ?? "");
+      await ask(ctx, changePassword(person, form.get("current") ?? "", form.get("password") ?? ""));
       return signedOut(visit);
     },
     "sign-out": signedOut,
