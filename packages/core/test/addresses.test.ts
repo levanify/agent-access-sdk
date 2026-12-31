@@ -63,6 +63,30 @@ test("a form is refused when the browser says that another page sent it", async 
     expect((await send(site)).status, `${site}`).not.toBe(403);
 });
 
+test("over https the cookie of a sign-in is for this address only, and new with each sign-in", async () => {
+  const world = await World.start({ appOrigin: "https://access.example.com" });
+  const olive = new Browser(world);
+  const signIn = async () => {
+    const answer = await olive.post("/signin", {
+      ...{ with: "owner-key", key: world.config.ownerKey },
+      ...{ name: "Olive", email: "olive@example.com" },
+    });
+    expect(answer.status).toBe(303);
+    return answer.headers.getSetCookie();
+  };
+  // Browsers take a name that begins with __Host- only over https, for "/", and without a domain.
+  const name = "__Host-agent_access_session";
+  expect(await signIn()).toEqual([
+    expect.stringMatching(
+      new RegExp(`^${name}=[^;]+; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax$`),
+    ),
+  ]);
+  // Whoever put a cookie into this browser before does not share the session that begins now.
+  const before = olive.cookies.get(name);
+  await signIn();
+  expect(olive.cookies.get(name)).not.toBe(before);
+});
+
 test("an agent finds every address in one document, and each of them is there", async () => {
   const { world } = await start();
   const { appOrigin } = world.config;
