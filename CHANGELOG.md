@@ -16,6 +16,13 @@ For products that use `@agent-access/client`:
 - An answer without the fields that every version has counts as no answer: the product gets the error `upstream`. Until now it went on with what was there. **A test of yours that answers in place of Agent Access has to give a whole identity.** Fields and words that the client does not know still pass.
 - `access.fetch()` gives its answer when all of it has arrived, and all of it has to arrive within ten seconds. If not, it fails with the `AccessError` `upstream`. Until now it gave the answer as soon as its start was there, and reading the rest failed after the same ten seconds with a `TimeoutError`.
 
+Repaired, and wrong in the versions before as well:
+
+- **Signing out** said that it had worked also when the database failed and the session went on. Now the page says that the session may still be valid, the browser forgets it all the same, and the server goes on trying to end it for half a minute.
+- **An organization could lose its last admin** when the operator removed one admin from the server while the other one left. The operator steps in then, as promised.
+- **Removing an app** said that it had worked also when the same app was allowed anew in that moment and stayed. Removing a group, or somebody from a group, twice at once was listed twice.
+- **A new password** and the end of all sessions are saved together. If the second failed before, the password was new and the old sessions went on.
+
 # v0.4.0 · Products for everybody, and Postgres behind a pooler
 
 Make a backup, then update. The database gets one new column when the server starts, and nothing else has to be done.

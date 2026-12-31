@@ -189,18 +189,23 @@ export const removeConnection = Effect.fn("connections.removeConnection")(functi
         WHERE c.id = ${id} AND c.person_id = ${person.id}`,
   );
   if (!row) return yield* refused("not_found", "That connection was already removed.");
-  yield* batch([
-    ...(row.client_id ? forget(person.id, row.client_id, row.resource ?? "") : []),
-    sql`DELETE FROM connections WHERE id = ${id}`,
-    ...(row.organization_id
-      ? [
-          yield* logged(row.organization_id, person.id, "agent.removed", {
-            agent: row.name,
-            project: row.project,
-          }),
-        ]
-      : []),
-  ]);
+  yield* guarded(
+    [
+      // Allowing the same app again puts another one in its place, which would stay.
+      guard(sql`EXISTS (SELECT 1 FROM connections WHERE id = ${id})`),
+      ...(row.client_id ? forget(person.id, row.client_id, row.resource ?? "") : []),
+      sql`DELETE FROM connections WHERE id = ${id}`,
+      ...(row.organization_id
+        ? [
+            yield* logged(row.organization_id, person.id, "agent.removed", {
+              agent: row.name,
+              project: row.project,
+            }),
+          ]
+        : []),
+    ],
+    () => refused("conflict", "This connection just changed. Reload the page and try again."),
+  );
 });
 
 /** The other projects, and what this person lets `from` do in each. */
