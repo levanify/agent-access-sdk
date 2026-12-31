@@ -6,6 +6,7 @@ Make a backup, then update. The database gets one new column when the server sta
 - `DATABASE_POOL` sets the most connections to Postgres. **It is 5 if you do not set it. Until now it was always 10.**
 - `DATABASE_URL` can be the address of a pooler such as PgBouncer in transaction mode. Until now it refused the connection. The login only has to own its database.
 - When a project is connected twice at the same moment, the second is told that its address is taken. Until now it got an error of the server.
+- The server does not print an `OWNER_KEY` any more that you set yourself, because what it prints ends up in log files. It still prints one that it made. **If you ran it on your own computer with `OWNER_KEY` set, the key is in its old logs.** Delete them, or set a new key.
 - `ensureProject` also finds a product by its handle, so one that moved is changed and not refused.
 
 # v0.3.0 · One place for products, permits and what agents did

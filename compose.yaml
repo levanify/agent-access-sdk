@@ -1,5 +1,5 @@
 # docker compose up
-#   One server, with SQLite in a volume, at http://localhost:8788. It prints the owner key.
+#   One server, with SQLite in a volume, at http://localhost:8788. It prints the owner key, unless you set one.
 #
 # DATABASE_URL=postgres://postgres:agent-access@postgres/postgres docker compose --profile postgres up
 #   The same with Postgres.

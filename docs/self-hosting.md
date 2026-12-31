@@ -7,7 +7,7 @@ job.
 docker compose up
 ```
 
-starts it at http://localhost:8788 and prints the owner key. The data is in a volume.
+starts it at http://localhost:8788 and prints the owner key, unless you set one. The data is in a volume.
 
 ## Settings
 
@@ -16,7 +16,7 @@ starts it at http://localhost:8788 and prints the owner key. The data is in a vo
 | `NODE_ENV` | yes | `production`: refuses weak settings and never prints the owner key |
 | `APP_ORIGIN` | yes | Its address: `https://access.example.com` |
 | `MASTER_KEY` | yes | Protects signing keys and sessions. `openssl rand -base64 32`. With a new one everybody signs in again, and the rows of `auth_jwks` must be deleted first, because nothing can read them any more |
-| `OWNER_KEY` | yes | Whoever has it runs the server. `openssl rand -hex 24` |
+| `OWNER_KEY` | yes | Whoever has it runs the server. `openssl rand -hex 24`. One that you set is never printed |
 | `DATABASE_URL` | no | [Postgres](#postgres). Without it, SQLite in `DATA_DIR` |
 | `DATABASE_POOL` | no | The most connections to Postgres from each copy of the server, 1 to 100. 5 if not set |
 | `DATA_DIR` | no | Folder for SQLite. `/data` in the container |

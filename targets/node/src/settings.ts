@@ -15,7 +15,10 @@ export interface Settings {
   databasePool: number;
   /** Links are shown and not sent when absent. */
   mail?: MailSettings | undefined;
-  /** Print the owner key at start: only for a server that only this machine can reach. */
+  /**
+   * Print the owner key at start: only one that was made here, which nobody knows yet, and only for a
+   * server that only this machine can reach. What is printed often ends up in a log file.
+   */
   showOwnerKey: boolean;
 }
 
@@ -33,7 +36,7 @@ export function readSettings(env: Env): Settings {
     databaseUrl: env.DATABASE_URL || undefined,
     databasePool: readNumber(env, "DATABASE_POOL", 5, 100),
     mail: readMail(env),
-    showOwnerKey: !production && isLocalHost(new URL(config.appOrigin).hostname),
+    showOwnerKey: !production && !env.OWNER_KEY && isLocalHost(new URL(config.appOrigin).hostname),
   };
 }
 

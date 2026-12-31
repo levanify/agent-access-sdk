@@ -104,7 +104,7 @@ async function open(): Promise<Operator> {
   if (!ownerKey && isAsking)
     ownerKey = await given(
       ask.password({
-        message: "Its owner key (it was printed when it started)",
+        message: "Its owner key (what you set as OWNER_KEY, or what was printed when it started)",
         validate: needed,
       }),
     );
