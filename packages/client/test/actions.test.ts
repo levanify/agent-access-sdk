@@ -242,6 +242,40 @@ test("sending that broke off does not keep the next action from being sent", asy
   expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
 });
 
+test.each([
+  [
+    "throws",
+    () => {
+      throw new TypeError("Illegal invocation");
+    },
+  ],
+  ["fails later", () => Promise.reject(new Error("The request is over."))],
+])(
+  "an action is sent also when the host's waitUntil %s, and its call hears nothing",
+  async (_, waitUntil) => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const { got, access: to } = access();
+    const recorder = createRecorder(to, { waitUntil }, atOnce);
+    recorder.record(agent, { action: "first", outcome: "ok" });
+    recorder.record(agent, { action: "second", outcome: "ok" });
+    await recorder.recorded();
+    // Node tells of a rejection after everything that is ready has run.
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+    expect(unhandled).not.toHaveBeenCalled();
+  },
+);
+
+test("a call that gives its answer at once sends each action once", async () => {
+  const call = vi.fn(() => ({}));
+  const recorder = createRecorder({ call: call as never }, {}, atOnce);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await recorder.recorded();
+  expect(call).toHaveBeenCalledTimes(1);
+});
+
 test("a batch that is too large goes out in parts, and only a record that is too large alone is lost", async () => {
   const got: string[] = [];
   const limit = 2_000;

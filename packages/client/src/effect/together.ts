@@ -14,6 +14,7 @@ export const endOf = <A, E>(
 ): Promise<Exit.Exit<A, E>> => {
   const { promise, resolve } = Promise.withResolvers<Exit.Exit<A, E>>();
   fiber.addObserver(resolve);
-  waitUntil?.(promise);
+  // A host refuses it outside of a request, at once or later. The work goes on all the same.
+  new Promise((told) => told(waitUntil?.(promise))).catch(() => {});
   return promise;
 };
