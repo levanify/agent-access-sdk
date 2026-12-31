@@ -1,13 +1,14 @@
 /** What agents did, for the admins of the organization they worked for. */
-import {
-  AccessError,
-  type ActionRecord,
-  type Outcome,
-  type RecordedAction,
-} from "@agent-access/client";
-import { all, sql } from "../db/sql.ts";
-import type { Context } from "../ports.ts";
-import { type Project, projects } from "./projects.ts";
+
+import type { ActionRecord, Outcome, RecordedAction } from "@agent-access/client";
+import { Effect } from "effect";
+import { all, batch } from "../db/database.ts";
+import { sql } from "../db/statement.ts";
+import { refused } from "../errors.ts";
+import { currentTime } from "../host.ts";
+import { isoAfter } from "../times.ts";
+import { projects } from "./projects.ts";
+import type { Project } from "./types.ts";
 
 const KEPT_DAYS = 90;
 /** Stands for whatever somebody did with what is only theirs. Also in `updateProject`. */
@@ -17,20 +18,18 @@ const PRIVATE = "private";
  * A product says what it did, and Kit what it asked for, also when no answer came. Both have the same
  * trace. Sending a record twice keeps the first.
  */
-export async function recordActions(
-  ctx: Context,
+export const recordActions = Effect.fn("actions.recordActions")(function* (
   from: Project,
   actions: readonly ActionRecord[],
-): Promise<void> {
-  const { db, now } = ctx.ports;
+) {
   const isGateway = from.kind === "gateway";
   if (!isGateway && actions.some(({ product }) => product !== undefined))
-    throw new AccessError("invalid", "Only the gateway reports for other products.");
-  const products = isGateway ? await projects(ctx) : [];
-  const at = now();
-  await db.batch([
+    return yield* refused("invalid", "Only the gateway reports for other products.");
+  const products = isGateway ? yield* projects() : [];
+  const at = yield* currentTime;
+  yield* batch([
     sql`DELETE FROM agent_actions
-        WHERE recorded_at < ${new Date(at.getTime() - KEPT_DAYS * 86_400_000).toISOString()}`,
+        WHERE recorded_at < ${isoAfter(at, -KEPT_DAYS * 86_400_000)}`,
     ...actions.map((one) => {
       const about = products.find(({ handle }) => handle && handle === one.product) ?? from;
       // One that is not known any more may have been personal.
@@ -49,7 +48,7 @@ export async function recordActions(
                  ON CONFLICT (reported_by, id) DO NOTHING`;
     }),
   ]);
-}
+});
 
 interface Row {
   id: string;
@@ -90,28 +89,30 @@ const toAction = (row: Row): RecordedAction => ({
 });
 
 /** Newest first. `trouble` leaves out what went well. */
-export async function latestActions(
-  { ports }: Context,
+export const latestActions = Effect.fn("actions.latestActions")(function* (
   organization: string,
   { trouble }: { trouble: boolean },
-): Promise<RecordedAction[]> {
-  const rows = await all<Row>(ports.db, {
+) {
+  const rows = yield* all<Row>({
     sql: `${SELECT} WHERE a.organization_id = ? AND ${EACH_ONCE}
           ${trouble ? "AND a.outcome <> 'ok'" : ""}
           ORDER BY a.recorded_at DESC, a.id DESC LIMIT ${PAGE}`,
     params: [organization],
   });
   return rows.map(toAction);
-}
+});
 
 /** Oldest first, for a program that keeps its own copy. */
-export async function actionsAfter(
-  { ports }: Context,
-  { organization, after = "" }: { organization: string; after?: string | undefined },
-): Promise<{ actions: RecordedAction[]; next: string }> {
+export const actionsAfter = Effect.fn("actions.actionsAfter")(function* ({
+  organization,
+  after = "",
+}: {
+  organization: string;
+  after?: string | undefined;
+}) {
   const [recorded = "", id = ""] = after.split("|");
-  const settled = new Date(ports.now().getTime() - SETTLED_MS).toISOString();
-  const rows = await all<Row>(ports.db, {
+  const settled = isoAfter(yield* currentTime, -SETTLED_MS);
+  const rows = yield* all<Row>({
     sql: `${SELECT} WHERE a.organization_id = ? AND ${EACH_ONCE}
           AND (a.recorded_at > ? OR (a.recorded_at = ? AND a.id > ?)) AND a.recorded_at <= ?
           ORDER BY a.recorded_at, a.id LIMIT ${PAGE}`,
@@ -122,4 +123,4 @@ export async function actionsAfter(
     actions: rows.map(toAction),
     next: last ? `${last.recorded_at}|${last.id}` : after,
   };
-}
+});

@@ -1,0 +1,108 @@
+/** Postgres: every batch is one serializable transaction, which is run again when others were faster. */
+import {
+  DatabaseFailed,
+  GuardFailed,
+  type SqlResult,
+  type Statement,
+} from "@agent-access/core/effect";
+import { Effect, Exit, Random, Result } from "effect";
+import pg from "pg";
+import { type Query, toPostgres } from "./dialect.ts";
+
+const { builtins } = pg.types;
+
+/** Results as SQLite gives them: every number a number, booleans 0 or 1. */
+const parsers: Record<number, (text: string) => number> = {
+  [builtins.INT8]: Number, // COUNT(*)
+  [builtins.NUMERIC]: Number, // SUM of integers
+  [builtins.BOOL]: (text) => (text === "t" ? 1 : 0),
+};
+const types = {
+  getTypeParser: (oid: number, format?: "text" | "binary") =>
+    parsers[oid] ?? pg.types.getTypeParser(oid, format),
+} as pg.CustomTypesConfig;
+
+/** `report` hears of connections that were lost. */
+export function openPool(connectionString: string, max: number, report: (line: string) => void) {
+  const pool = new pg.Pool({
+    connectionString,
+    types,
+    max,
+    connectionTimeoutMillis: 10_000,
+  });
+  // A connection that drops, busy or idle, is replaced on the next query; unhandled, its error event
+  // would end the process. A busy one also fails its query, which is where that is dealt with.
+  pool.on("error", (error) => report(`Postgres connection lost: ${error.message}`));
+  pool.on("connect", (client) => client.on("error", () => {}));
+  return pool;
+}
+
+const asked = <A>(ask: () => Promise<A>) =>
+  Effect.tryPromise({ try: ask, catch: (cause) => new DatabaseFailed({ cause }) });
+
+export const batch = Effect.fn("postgres.batch")(function* (
+  pool: pg.Pool,
+  statements: Statement[],
+) {
+  const queries = statements.map(toPostgres);
+  for (let attempt = 1; ; attempt++) {
+    const tried = yield* Effect.result(runBatch(pool, queries));
+    if (Result.isSuccess(tried)) return tried.success;
+    const { failure } = tried;
+    if (isGuardFailure(failure.cause)) return yield* new GuardFailed();
+    if (attempt >= attemptsFor(failure.cause)) return yield* failure;
+    yield* Effect.sleep((yield* Random.next) * Math.min(10 * 2 ** attempt, 500));
+  }
+});
+
+// Behind a pooler such as PgBouncer the next transaction may get another connection, and settings of a
+// connection are refused. So nothing here outlives its transaction, and statements have no names.
+const BEGIN = "BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL statement_timeout = '30s'";
+
+const runBatch = (pool: pg.Pool, queries: Query[]) =>
+  Effect.acquireUseRelease(
+    asked(() => pool.connect()),
+    (client) =>
+      Effect.gen(function* () {
+        yield* asked(() => client.query(BEGIN));
+        const results: SqlResult[] = [];
+        for (const query of queries) {
+          const { rows, command, rowCount } = yield* asked(() => client.query(query));
+          const isWrite = command === "INSERT" || command === "UPDATE" || command === "DELETE";
+          results.push({ rows, changes: isWrite ? (rowCount ?? 0) : 0 });
+        }
+        yield* asked(() => client.query("COMMIT"));
+        return results;
+      }),
+    (client, exit) =>
+      Exit.isSuccess(exit)
+        ? Effect.sync(() => client.release())
+        : asked(() => client.query("ROLLBACK")).pipe(
+            Effect.match({
+              onSuccess: () => client.release(),
+              // Nobody knows what this connection still does, so it is not used again.
+              onFailure: () => client.release(true),
+            }),
+          ),
+  );
+
+const isGuardFailure = (error: unknown) =>
+  error instanceof pg.DatabaseError && error.code === "23514" && error.table === "guards";
+
+/** How often a batch may run when it fails like this. Each run sees what others have committed. */
+function attemptsFor(error: unknown): number {
+  switch (error instanceof pg.DatabaseError && error.code) {
+    case "40001": // serialization failure
+    case "40P01": // deadlock
+      return 20;
+    // Two batches passed their guards and inserted the same key, or both found no table and created
+    // it. Next time the loser sees the winner's work, as if they had run in turn. A real duplicate
+    // fails the same way again.
+    case "23505": // unique violation
+    case "42P07": // duplicate table
+    case "42710": // duplicate object: the type that comes with a table
+      return 3;
+    default:
+      return 1;
+  }
+}

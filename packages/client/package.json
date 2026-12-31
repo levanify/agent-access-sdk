@@ -5,6 +5,10 @@
   "license": "Apache-2.0",
   "description": "Connects a project to Agent Access: sign-in, people, sharing and credits.",
   "private": true,
+  "sideEffects": [
+    "./src/share-element.ts",
+    "./dist/share-element.js"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./share-element": "./src/share-element.ts",

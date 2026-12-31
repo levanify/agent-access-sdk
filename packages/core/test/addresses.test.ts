@@ -4,6 +4,7 @@ import { createAuth } from "../src/auth/index.ts";
 import type { Sql } from "../src/index.ts";
 import {
   agentTokens,
+  askConsent,
   Browser,
   connectAgent,
   idOf,
@@ -46,6 +47,65 @@ test("programs may call theirs from any page, and nothing else can be called fro
         expect(answer.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     }
   }
+});
+
+test("a form is refused when the browser says that another page sent it", async () => {
+  const { world, olive } = await start();
+  const send = (site?: string) =>
+    olive.send("/account", {
+      method: "POST",
+      headers: { origin: world.config.appOrigin, ...(site && { "sec-fetch-site": site }) },
+      body: new URLSearchParams({ do: "nothing" }),
+    });
+  for (const site of ["cross-site", "same-site", "none"])
+    expect((await send(site)).status, site).toBe(403);
+  // From our own page, or from a browser too old to say it: the form is read.
+  for (const site of ["same-origin", undefined])
+    expect((await send(site)).status, `${site}`).not.toBe(403);
+});
+
+test("over https the cookie of a sign-in is for this address only, and new with each sign-in", async () => {
+  const world = await World.start({ appOrigin: "https://access.example.com" });
+  const olive = new Browser(world);
+  const signIn = async () => {
+    const answer = await olive.post("/signin", {
+      ...{ with: "owner-key", key: world.config.ownerKey },
+      ...{ name: "Olive", email: "olive@example.com" },
+    });
+    expect(answer.status).toBe(303);
+    return answer.headers.getSetCookie();
+  };
+  // Browsers take a name that begins with __Host- only over https, for "/", and without a domain.
+  const name = "__Host-agent_access_session";
+  expect(await signIn()).toEqual([
+    expect.stringMatching(
+      new RegExp(`^${name}=[^;]+; Max-Age=2592000; Path=/; HttpOnly; Secure; SameSite=Lax$`),
+    ),
+  ]);
+  // Whoever put a cookie into this browser before does not share the session that begins now.
+  const before = olive.cookies.get(name);
+  await signIn();
+  expect(olive.cookies.get(name)).not.toBe(before);
+});
+
+test("a client whose document or registration breaks off is refused like any other that is wrong", async () => {
+  const { world, olive, boards } = await start();
+  const breaking = (start: string) =>
+    new ReadableStream<Uint8Array>({
+      start: (body) => body.enqueue(new TextEncoder().encode(start)),
+      pull: (body) => body.error(new Error("connection lost")),
+    });
+  for (const start of [" ", '{"client_id":"https://app.example.com/client.json"']) {
+    world.ports.outbound = async () => new Response(breaking(start));
+    const { page } = await askConsent(olive, "https://app.example.com/client.json", {
+      resource: boards.resource,
+    });
+    expect(page, start).toContain("This server does not know that app");
+  }
+  const registered = await world.fetch("/oauth2/register", {
+    ...{ method: "POST", body: breaking('{"redirect_uris":'), duplex: "half" },
+  });
+  expect(registered.status).toBe(400);
 });
 
 test("an agent finds every address in one document, and each of them is there", async () => {

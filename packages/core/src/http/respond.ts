@@ -1,16 +1,27 @@
-/** Small pieces every route shares. */
-import { AccessError } from "@agent-access/client";
-
-/** Forms carry the session cookie wherever they were sent from, so they must come from our own pages. */
-export function requireSameOrigin(request: Request, origin: string): void {
-  const site = request.headers.get("sec-fetch-site");
-  if (request.headers.get("origin") !== origin || (site !== null && site !== "same-origin"))
-    throw new AccessError("forbidden", "This request must come from a page on this site.");
-}
+/** Answers that every route shares, and where they may lead. */
 
 export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return Response.json(body, {
     status,
     headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", ...headers },
   });
+}
+
+/**
+ * Where to go after signing in. Always an absolute URL on our own origin: a path such as `/.//evil`
+ * is harmless as part of one, but would leave the origin if sent as a relative `Location`.
+ */
+export function returnUrl(path: string | null | undefined, appOrigin: string): string {
+  if (path?.startsWith("/") && URL.canParse(path, appOrigin)) {
+    const url = new URL(path, appOrigin);
+    if (url.origin === appOrigin) return url.href;
+  }
+  return `${appOrigin}/`;
+}
+
+export function redirect(location: string, headers: HeadersInit = {}): Response {
+  const response = new Response(null, { status: 303, headers });
+  response.headers.set("Location", location);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }

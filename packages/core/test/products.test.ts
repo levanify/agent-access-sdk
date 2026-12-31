@@ -9,6 +9,8 @@ import {
 import { beforeEach, describe, expect, test } from "vitest";
 import { allowPage, stored } from "./cast.ts";
 import {
+  AGENT_CALLBACK,
+  askConsent,
   type Browser,
   connectAgent,
   idOf,
@@ -16,6 +18,7 @@ import {
   join,
   organization,
   type Project,
+  registerAgent,
   shown,
   World,
 } from "./support.ts";
@@ -186,7 +189,88 @@ describe("a permit", () => {
   });
 });
 
+describe("the answer on the consent page", () => {
+  const connections = async () =>
+    (await world.ports.db.batch([{ sql: "SELECT scopes FROM connections" }]))[0]?.rows;
+  const allow = { answer: "allow", scope: ["read", "write"] };
+
+  test("counts only for the request that this server signed", async () => {
+    const client = await registerAgent(world);
+    const asked = { resource: boards.resource, scope: "read" };
+    const { request } = await askConsent(mia, client, asked);
+    for (const [from, to] of [
+      ["scope=read", "scope=read+write"],
+      [encodeURIComponent(AGENT_CALLBACK), encodeURIComponent("https://evil.example/")],
+      ["sig=", "sig=x"],
+    ] as const) {
+      expect(request).toContain(from);
+      const changed = { ...allow, organization: acme, request: request.replace(from, to) };
+      expect((await mia.post("/oauth2/consent", changed)).status, to).toBe(400);
+    }
+    expect(await connections()).toEqual([]);
+  });
+
+  test("gives no more than what the app asked for", async () => {
+    const client = await registerAgent(world);
+    const asked = { resource: boards.resource, scope: "read" };
+    const { request } = await askConsent(mia, client, asked);
+    await mia.post("/oauth2/consent", { ...allow, organization: acme, request });
+    expect(await connections()).toEqual([{ scopes: '["read"]' }]);
+  });
+
+  test("chooses only products that the person may use, also when they may later", async () => {
+    const sites = await world.project("Sites");
+    await world.permit(boards, `organization:${acme}`);
+    const chosen = [boards.id, sites.id];
+    const { access_token: token } = await connectAgent(mia, kit, acme, ["read"], undefined, chosen);
+    await world.permit(sites, `organization:${acme}`);
+    const products = await world.call(kit, "products", { token });
+    expect(products.map(({ handle }) => handle)).toEqual(["boards"]);
+  });
+});
+
 /** The client asks these again when an answer got lost, so asking twice must do no harm. */
+describe("what an agent brings", () => {
+  const who = (at: Project, token: string) => world.call(at, "agent", { token });
+
+  test("is a pass for one product, also where its person may use more", async () => {
+    const sites = await world.project("Sites");
+    for (const each of [boards, sites]) await world.permit(each, `member:${acme}:${miaId}`);
+    const { access_token: token } = await connectAgent(mia, kit, acme, ["read"], undefined, ["*"]);
+    const products = await world.call(kit, "products", { token });
+    expect(products.map(({ handle }) => handle).sort()).toEqual(["boards", "sites"]);
+    for (const { handle, pass } of products) {
+      const [right, wrong] = handle === "boards" ? [boards, sites] : [sites, boards];
+      expect((await who(right, pass.token)).person.id).toBe(miaId);
+      await expect(who(wrong, pass.token)).rejects.toThrow("not_found");
+    }
+  });
+
+  test("counts for the project it is connected to, when one app is connected to two", async () => {
+    const sites = await world.project("Sites");
+    const other = await organization(olive, "Second");
+    const one = await connectAgent(olive, boards, acme, ["read", "write"]);
+    const two = await connectAgent(olive, sites, other, ["read"], one.client);
+    const at = {
+      boards: await who(boards, one.access_token),
+      sites: await who(sites, two.access_token),
+    };
+    expect(at.boards).toMatchObject({ organization: acme, scopes: ["read", "write"] });
+    expect(at.sites).toMatchObject({ organization: other, scopes: ["read"] });
+    expect(at.boards.agent.id).not.toBe(at.sites.agent.id);
+    await expect(who(sites, one.access_token)).rejects.toThrow("not_found");
+  });
+
+  test("is refused when it is bound to a key that nobody asked it to prove", async () => {
+    const { access_token: token } = await connectAgent(mia, boards, acme, ["read"]);
+    expect((await who(boards, token)).person.id).toBe(miaId);
+    await world.ports.db.batch([
+      { sql: 'UPDATE auth_oauth_access_token SET confirmation = \'{"jkt":"x"}\'' },
+    ]);
+    await expect(who(boards, token)).rejects.toThrow("not_found");
+  });
+});
+
 test("what the client may ask twice changes nothing that lasts", async () => {
   await world.permit(boards, `organization:${acme}`);
   const harness = await world.project("Harness");

@@ -81,10 +81,36 @@
         "allowedUnstableApis": [],
         "overrides": [
           {
+            "include": ["packages/cli/src/main.ts", "targets/node/src/main.ts"],
+            "options": {
+              "diagnosticSeverity": {
+                "strictEffectProvide": "off",
+                "schemaSync": "off"
+              },
+              "allowedUnstableApis": [
+                "@effect/platform-node/NodeRuntime",
+                "@effect/platform-node/NodeServices",
+                "@effect/platform-bun/BunRuntime",
+                "@effect/platform-bun/BunServices"
+              ]
+            }
+          },
+          {
             "include": [
               "packages/client/src/effect/**/*",
-              "packages/core/**/*",
-              "targets/node/**/*"
+              "packages/core/src/tokens.ts",
+              "packages/core/src/mail.ts",
+              "packages/core/src/stripe.ts",
+              "packages/core/src/db/**/*",
+              "packages/core/src/directory/**/*",
+              "packages/core/src/http/body.ts",
+              "packages/core/src/auth/better.ts",
+              "packages/core/src/auth/adapter.ts",
+              "packages/core/src/auth/clients.ts",
+              "packages/core/src/auth/servers.ts",
+              "packages/cli/src/parts/**/*",
+              "targets/node/src/parts/**/*",
+              "targets/node/src/parts/addresses.ts"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -93,7 +119,12 @@
             }
           },
           {
-            "include": ["packages/client/src/promises.ts"],
+            "include": [
+              "packages/client/src/promises.ts",
+              "packages/core/src/promises.ts",
+              "packages/cli/src/promises.ts",
+              "targets/node/src/promises.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",
@@ -108,7 +139,11 @@
             }
           },
           {
-            "include": ["packages/client/src/effect/settings.ts"],
+            "include": [
+              "packages/client/src/effect/settings.ts",
+              "packages/cli/src/environment.ts",
+              "targets/node/src/environment.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "processEnv": "off",
@@ -117,7 +152,23 @@
             }
           },
           {
-            "include": ["packages/client/src/roles.ts"],
+            "include": [
+              "packages/client/src/roles.ts",
+              "packages/core/src/config.ts",
+              "packages/core/src/currency.ts",
+              "packages/core/src/network.ts",
+              "packages/core/src/stored.ts",
+              "packages/core/src/times.ts",
+              "packages/core/src/db/statement.ts",
+              "packages/core/src/directory/rules.ts",
+              "packages/cli/src/products.ts",
+              "packages/cli/src/arguments.ts",
+              "packages/cli/src/address.ts",
+              "packages/cli/src/env.ts",
+              "packages/cli/src/projects.ts",
+              "packages/cli/src/wanted.ts",
+              "targets/node/src/parts/dialect.ts"
+            ],
             "options": {
               "diagnosticSeverity": {
                 "globalDate": "off"
@@ -129,7 +180,32 @@
               "packages/client/src/api.ts",
               "packages/client/src/types.ts",
               "packages/client/src/effect/errors.ts",
-              "packages/client/src/effect/schemas.ts"
+              "packages/client/src/effect/schemas.ts",
+              "packages/core/src/ports.ts",
+              "packages/core/src/host.ts",
+              "packages/core/src/errors.ts",
+              "packages/core/src/inputs.ts",
+              "packages/core/src/db/schema.ts",
+              "packages/core/src/directory/types.ts",
+              "packages/core/src/http/**/*",
+              "packages/core/src/auth/replies.ts",
+              "packages/core/src/portal/shown.ts",
+              "packages/cli/src/commands.ts",
+              "packages/cli/src/types.ts",
+              "packages/cli/src/errors.ts",
+              "targets/node/src/errors.ts"
+            ],
+            "options": {
+              "diagnosticSeverity": {
+                "globalDate": "off"
+              }
+            }
+          },
+          {
+            "include": [
+              "packages/core/src/auth/pages.tsx",
+              "packages/core/src/auth/choices.tsx",
+              "packages/core/src/portal/views/**/*"
             ],
             "options": {
               "diagnosticSeverity": {
@@ -164,6 +240,9 @@
             "include": [
               "packages/client/src/effect/testing.ts",
               "packages/client/src/testing.ts",
+              "packages/core/test/**/*",
+              "packages/cli/test/**/*",
+              "targets/node/test/**/*",
               "examples/**/*",
               "scripts/**/*",
               "**/test/**/*",
@@ -177,10 +256,7 @@
               "**/*.testing.*",
               "**/*.config.*",
               "**/generated/**/*",
-              "**/vendor/**/*",
-              "packages/core/**/*",
-              "packages/cli/**/*",
-              "targets/node/**/*"
+              "**/vendor/**/*"
             ],
             "options": {
               "diagnosticSeverity": {

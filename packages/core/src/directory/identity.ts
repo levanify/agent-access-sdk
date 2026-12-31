@@ -1,17 +1,20 @@
 /** Who somebody is right now, for the projects. Everything here is read, never changed. */
-import {
-  AccessError,
-  type Identity,
-  type Listed,
-  type Members,
-  type Membership,
-  type OrganizationRole,
-  type Person,
-  type Principal,
-  type Rules,
+
+import type {
+  Identity,
+  Listed,
+  Members,
+  Membership,
+  OrganizationRole,
+  Person,
+  Principal,
 } from "@agent-access/client";
-import { all, chunks, first, sql } from "../db/sql.ts";
-import type { Context, SqlValue, Statement } from "../ports.ts";
+import { Effect } from "effect";
+import { all, first } from "../db/database.ts";
+import { chunks, sql } from "../db/statement.ts";
+import { refused } from "../errors.ts";
+
+import type { SqlValue, Statement } from "../ports.ts";
 import { roleIn, rulesOf } from "./organizations.ts";
 import { personById } from "./people.ts";
 
@@ -24,13 +27,8 @@ export interface Within {
 }
 
 /** `within` leaves out everything that the agent does not work for. */
-export async function identityOf(
-  ctx: Context,
-  id: string,
-  within?: Within,
-): Promise<Identity | null> {
-  const { db } = ctx.ports;
-  const account = await personById(ctx, id);
+export const identityOf = Effect.fn("identity.identityOf")(function* (id: string, within?: Within) {
+  const account = yield* personById(id);
   if (!account) return null;
   type OrganizationRow = {
     id: string;
@@ -39,26 +37,26 @@ export async function identityOf(
     share_outside: number;
     share_publicly: number;
   };
-  const [organizations, groups, invitations] = await Promise.all([
-    all<OrganizationRow>(
-      db,
-      sql`SELECT o.id, o.name, m.role, o.share_outside, o.share_publicly
+  const [organizations, groups, invitations] = yield* Effect.all(
+    [
+      all<OrganizationRow>(
+        sql`SELECT o.id, o.name, m.role, o.share_outside, o.share_publicly
           FROM memberships m JOIN organizations o ON o.id = m.organization_id
           WHERE m.person_id = ${id} ORDER BY LOWER(o.name), o.id`,
-    ),
-    all<{ id: string; organization: string }>(
-      db,
-      sql`SELECT g.id, g.organization_id AS organization
+      ),
+      all<{ id: string; organization: string }>(
+        sql`SELECT g.id, g.organization_id AS organization
           FROM group_members m JOIN people_groups g ON g.id = m.group_id
           JOIN memberships o ON o.organization_id = g.organization_id AND o.person_id = m.person_id
           WHERE m.person_id = ${id} ORDER BY g.id`,
-    ),
-    all<{ id: string }>(
-      db,
-      sql`SELECT i.id FROM invitations i JOIN organizations o ON o.id = i.organization_id
+      ),
+      all<{ id: string }>(
+        sql`SELECT i.id FROM invitations i JOIN organizations o ON o.id = i.organization_id
           WHERE i.accepted_by = ${id} AND i.role IS NULL AND o.share_outside = 1 ORDER BY i.id`,
-    ),
-  ]);
+      ),
+    ],
+    { concurrency: 8 },
+  );
   const inside = (organization: string) => !within || organization === within.organization;
   const mine = organizations.filter((row) => inside(row.id));
   // Somebody's own things and invitations from elsewhere are not that organization's business.
@@ -83,29 +81,35 @@ export async function identityOf(
       ...invited.map((row): Principal => `invite:${row.id}`),
     ],
     signedOutAt,
-  };
-}
+  } satisfies Identity;
+});
 
 /** Of one organization, for a visitor who is not in it and so has no membership to read them from. */
-export async function rulesOfOrganization({ ports }: Context, id: string): Promise<Rules> {
-  const row = await first<{ share_outside: number; share_publicly: number }>(
-    ports.db,
+export const rulesOfOrganization = Effect.fn("identity.rulesOfOrganization")(function* (
+  id: string,
+) {
+  const row = yield* first<{ share_outside: number; share_publicly: number }>(
     sql`SELECT share_outside, share_publicly FROM organizations WHERE id = ${id}`,
   );
-  if (!row) throw new AccessError("not_found", "There is no such organization.");
+  if (!row) return yield* refused("not_found", "There is no such organization.");
   return rulesOf(row);
-}
+});
 
 const peopleText = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 const MOST_FOUND = 20;
 
 /** Whom a member may share with inside the organization. Empty for anyone who is not in it. */
-export async function search(
-  ctx: Context,
-  { person, organization, text }: { person: string; organization: string; text: string },
-): Promise<Listed[]> {
-  if (!(await roleIn(ctx, organization, person))) return [];
-  const { db } = ctx.ports;
+export const search = Effect.fn("identity.search")(function* ({
+  person,
+  organization,
+  text,
+}: {
+  person: string;
+  organization: string;
+  text: string;
+}) {
+  if (!(yield* roleIn(organization, person))) return [];
+
   const wanted = text.trim().toLowerCase().slice(0, 100);
   // Means "contains" in every database, and nothing in the text has a special meaning.
   const has = (column: string): Statement =>
@@ -114,34 +118,34 @@ export async function search(
       : { sql: "1 = 1", params: [] };
   const query = (text: string, ...params: SqlValue[]): Statement => ({ sql: text, params });
   const [name, email, group, whole] = [has("p.name"), has("p.email"), has("g.name"), has("o.name")];
-  const [organizations, groups, people] = await Promise.all([
-    all<{ id: string; name: string; people: number }>(
-      db,
-      query(
-        `SELECT o.id, o.name, (SELECT COUNT(*) FROM memberships m WHERE m.organization_id = o.id) AS people
+  const [organizations, groups, people] = yield* Effect.all(
+    [
+      all<{ id: string; name: string; people: number }>(
+        query(
+          `SELECT o.id, o.name, (SELECT COUNT(*) FROM memberships m WHERE m.organization_id = o.id) AS people
          FROM organizations o WHERE o.id = ? AND ${whole.sql}`,
-        ...[organization, ...(whole.params ?? [])],
+          ...[organization, ...(whole.params ?? [])],
+        ),
       ),
-    ),
-    all<{ id: string; name: string; people: number }>(
-      db,
-      query(
-        `SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS people
+      all<{ id: string; name: string; people: number }>(
+        query(
+          `SELECT g.id, g.name, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS people
          FROM people_groups g WHERE g.organization_id = ? AND ${group.sql}
          ORDER BY LOWER(g.name), g.id LIMIT ${MOST_FOUND}`,
-        ...[organization, ...(group.params ?? [])],
+          ...[organization, ...(group.params ?? [])],
+        ),
       ),
-    ),
-    all<{ id: string; name: string; email: string }>(
-      db,
-      query(
-        `SELECT p.id, p.name, p.email FROM memberships m JOIN auth_user p ON p.id = m.person_id
+      all<{ id: string; name: string; email: string }>(
+        query(
+          `SELECT p.id, p.name, p.email FROM memberships m JOIN auth_user p ON p.id = m.person_id
          WHERE m.organization_id = ? AND (${name.sql} OR ${email.sql})
          ORDER BY LOWER(p.name), p.id LIMIT ${MOST_FOUND}`,
-        ...[organization, ...(name.params ?? []), ...(email.params ?? [])],
+          ...[organization, ...(name.params ?? []), ...(email.params ?? [])],
+        ),
       ),
-    ),
-  ]);
+    ],
+    { concurrency: 8 },
+  );
   const listed: Listed[] = [
     ...organizations.map(
       (row): Listed => ({
@@ -165,58 +169,62 @@ export async function search(
     ),
   ];
   return listed.slice(0, MOST_FOUND);
-}
+});
 
 /** Names for what a project has stored. What is gone keeps its place, so it can be taken off a list. */
-export async function describe(ctx: Context, principals: Principal[]): Promise<Listed[]> {
-  const { db } = ctx.ports;
+export const describe = Effect.fn("identity.describe")(function* (principals: Principal[]) {
   const parsed = principals.map((principal) => {
     const [kind = "", first = "", second = ""] = principal.split(":");
     return { principal, kind, id: kind === "member" ? second : first, organization: first };
   });
-  const lookUp = async <Row extends { id: string }>(
+  const lookUp = Effect.fnUntraced(function* <Row extends { id: string }>(
     kinds: string[],
     text: (list: string) => string,
-  ) => {
+  ) {
     const ids = [...new Set(parsed.filter((p) => kinds.includes(p.kind)).map((p) => p.id))];
     const found = new Map<string, Row>();
     for (const part of chunks(ids, 90))
-      for (const row of await all<Row>(db, {
+      for (const row of yield* all<Row>({
         sql: text(part.map(() => "?").join(", ")),
         params: part,
       }))
         found.set(row.id, row);
     return found;
-  };
+  });
   type Named = { id: string; name: string; people: number; organization: string };
-  const [people, groups, organizations, invites, memberships] = await Promise.all([
-    lookUp<{ id: string; name: string; email: string }>(
-      ["person", "member"],
-      (list) => `SELECT id, name, email FROM auth_user WHERE id IN (${list})`,
-    ),
-    lookUp<Named>(
-      ["group"],
-      (list) => `SELECT g.id, g.name, g.organization_id AS organization,
+  const [people, groups, organizations, invites, memberships] = yield* Effect.all(
+    [
+      lookUp<{ id: string; name: string; email: string }>(
+        ["person", "member"],
+        (list) => `SELECT id, name, email FROM auth_user WHERE id IN (${list})`,
+      ),
+      lookUp<Named>(
+        ["group"],
+        (list) => `SELECT g.id, g.name, g.organization_id AS organization,
           (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS people
         FROM people_groups g WHERE g.id IN (${list})`,
-    ),
-    lookUp<Named>(
-      ["organization"],
-      (list) => `SELECT o.id, o.name, o.id AS organization,
+      ),
+      lookUp<Named>(
+        ["organization"],
+        (list) => `SELECT o.id, o.name, o.id AS organization,
           (SELECT COUNT(*) FROM memberships m WHERE m.organization_id = o.id) AS people
         FROM organizations o WHERE o.id IN (${list})`,
-    ),
-    lookUp<{ id: string; email: string; name: string | null; organization: string }>(
-      ["invite"],
-      (list) => `SELECT i.id, i.email, p.name, i.organization_id AS organization FROM invitations i
+      ),
+      lookUp<{ id: string; email: string; name: string | null; organization: string }>(
+        ["invite"],
+        (
+          list,
+        ) => `SELECT i.id, i.email, p.name, i.organization_id AS organization FROM invitations i
         LEFT JOIN auth_user p ON p.id = i.accepted_by WHERE i.id IN (${list})`,
-    ),
-    lookUp<{ id: string; organizations: string }>(
-      ["member"],
-      (list) => `SELECT person_id AS id, STRING_AGG(organization_id, ' ') AS organizations
+      ),
+      lookUp<{ id: string; organizations: string }>(
+        ["member"],
+        (list) => `SELECT person_id AS id, STRING_AGG(organization_id, ' ') AS organizations
         FROM memberships WHERE person_id IN (${list}) GROUP BY person_id`,
-    ),
-  ]);
+      ),
+    ],
+    { concurrency: 8 },
+  );
   return parsed.map(({ principal, kind, id, organization }): Listed => {
     const gone = (name: string): Listed => ({
       principal,
@@ -268,19 +276,17 @@ export async function describe(ctx: Context, principals: Principal[]): Promise<L
       }
     }
   });
-}
+});
 
 const MOST_MEMBERS = 1_000;
 
 /** The people behind principals, by the same rules as `identityOf`: who would have it right now. */
-export async function membersOf(
-  ctx: Context,
+export const membersOf = Effect.fn("identity.membersOf")(function* (
   principals: Principal[],
   offset = 0,
-): Promise<Members[]> {
-  const { db } = ctx.ports;
-  const from = (rest: Statement): Promise<(Omit<Person, "confirmed"> & { confirmed: number })[]> =>
-    all(db, {
+) {
+  const from = (rest: Statement) =>
+    all<Omit<Person, "confirmed"> & { confirmed: number }>({
       sql: `SELECT p.id, p.name, p.email, p.email_verified AS confirmed FROM auth_user p ${rest.sql}
             ORDER BY LOWER(p.name), p.id LIMIT ${MOST_MEMBERS + 1} OFFSET ?`,
       params: [...(rest.params ?? []), offset],
@@ -308,17 +314,19 @@ export async function membersOf(
         return null;
     }
   };
-  return Promise.all(
-    principals.map(async (principal): Promise<Members> => {
+  return yield* Effect.forEach(
+    principals,
+    Effect.fnUntraced(function* (principal) {
       const rest = behind(principal);
-      const rows = rest ? await from(rest) : [];
+      const rows = rest ? yield* from(rest) : [];
       return {
         principal,
         people: rows
           .slice(0, MOST_MEMBERS)
           .map((row) => ({ ...row, confirmed: Boolean(row.confirmed) })),
         more: rows.length > MOST_MEMBERS,
-      };
+      } satisfies Members;
     }),
+    { concurrency: 8 },
   );
-}
+});

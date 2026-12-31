@@ -1,7 +1,11 @@
 /** The few emails this server sends. Without a mail server people pass the links on themselves. */
-import { type Account, DAY, tooMany } from "./directory/people.ts";
-import { hashToken } from "./ids.ts";
-import type { Context, Mail } from "./ports.ts";
+
+import { Console, Effect } from "effect";
+import { DAY, tooMany } from "./directory/people.ts";
+import type { Account } from "./directory/types.ts";
+import { Later, Mailer, Settings } from "./host.ts";
+import type { Mail } from "./ports.ts";
+import { hashToken } from "./tokens.ts";
 
 /**
  * Names are chosen by whoever sends an invitation, and it goes to a stranger from our address. One that
@@ -14,62 +18,64 @@ const safe = (name: string, instead: string) => {
 };
 
 /** Whoever invites is waiting, and a project that asked for them gives up after ten seconds. */
-const PATIENCE_MS = 4_000;
+const PATIENCE = "4 seconds";
 
 /** False when it was not sent, so that the link has to be passed on. */
-async function send({ ports }: Context, mail: Mail): Promise<boolean> {
-  if (!ports.mail) return false;
-  try {
-    await ports.mail(mail);
-    return true;
-  } catch (error) {
-    // Not the whole error: it can quote the address.
-    const { code, name } = error as { code?: string; name?: string };
-    console.error(`An email could not be sent: ${code ?? name ?? "unknown reason"}`);
-    return false;
-  }
-}
+const send = Effect.fnUntraced(function* (mail: Mail) {
+  const mailer = yield* Mailer;
+  if (!(yield* mailer.here)) return false;
+  return yield* mailer.send(mail).pipe(
+    Effect.as(true),
+    Effect.catchTag("MailFailed", ({ reason }) =>
+      Effect.as(Console.error(`An email could not be sent: ${reason}`), false),
+    ),
+  );
+});
 
-export async function mailInvitation(
-  ctx: Context,
+export const mailInvitation = Effect.fn("mail.mailInvitation")(function* (
   by: Account,
   invitation: { email: string; organizationName: string; about: string; url: string },
-): Promise<boolean> {
+) {
   // Asked first, so that a server without email does not count.
-  if (!ctx.ports.mail) return false;
+  if (!(yield* (yield* Mailer).here)) return false;
   const { email, organizationName, about, url } = invitation;
   const minutes = DAY / 60_000;
-  if (await tooMany(ctx, "mail", by.id, { each: 50, minutes })) return false;
-  if (await tooMany(ctx, "mail-to", await hashToken(email), { each: 5, minutes })) return false;
+  if (yield* tooMany("mail", by.id, { each: 50, minutes })) return false;
+  if (yield* tooMany("mail-to", yield* hashToken(email), { each: 5, minutes })) return false;
   const who = safe(by.name, "Someone");
   const from = safe(organizationName, "their organization");
   const subject = about
     ? `${who} shared ${safe(about, "something")} with you`
     : `${who} invited you to ${from}`;
-  const sent = send(ctx, {
-    to: email,
-    subject,
-    text: `${subject}.
+  // It may still arrive after we stop waiting, and its link works then too.
+  const sent = yield* (yield* Later).begin(
+    send({
+      to: email,
+      subject,
+      text: `${subject}.
 
 Open this link to accept. It works once, for 14 days, and only for ${email}:
 ${url}
 
 If you do not know ${who} from ${from}, ignore this email. Nothing happens unless you accept.
 `,
+    }),
+  );
+  return yield* Effect.timeoutOrElse(sent, {
+    duration: PATIENCE,
+    orElse: () => Effect.succeed(false),
   });
-  // It may still arrive later, and its link works then too.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<false>((resolve) => {
-    timer = setTimeout(() => resolve(false), PATIENCE_MS);
-  });
-  return Promise.race([sent, late]).finally(() => clearTimeout(timer));
-}
+});
 
-export const mailSignInLink = (ctx: Context, email: string, url: string) =>
-  send(ctx, {
+export const mailSignInLink = Effect.fn("mail.mailSignInLink")(function* (
+  email: string,
+  url: string,
+) {
+  const { appOrigin } = yield* Settings;
+  return yield* send({
     to: email,
     subject: "Choose a new password",
-    text: `Somebody asked for a new password for ${email} at ${new URL(ctx.config.appOrigin).host}.
+    text: `Somebody asked for a new password for ${email} at ${new URL(appOrigin).host}.
 
 Open this link to choose one. It works once, for an hour:
 ${url}
@@ -77,3 +83,4 @@ ${url}
 If it was not you, ignore this email. Your password stays as it is.
 `,
   });
+});

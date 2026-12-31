@@ -1,3 +1,7 @@
+/** The development server: this machine only, so weak settings cannot expose anything. */
+export const isLocalHost = (hostname: string) =>
+  hostname === "localhost" || hostname.endsWith(".localhost") || hostname === "127.0.0.1";
+
 /**
  * Whom to count a request against. Targets set the header to one address they vouch for, overwriting
  * what the caller sent; requests without one share a count.

@@ -1,0 +1,1445 @@
+
+### identity
+200 {"person":{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},"organizations":[{"id":"org_#1","name":"Acme","role":"member","rules":{"shareOutside":true,"sharePublicly":true}}],"principals":["person:usr_#1","member:org_#1:usr_#1","organization:org_#1","group:grp_#1"],"signedOutAt":null}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+more: 200 {"person":{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},"organizations":[{"id":"org_#1","name":"Acme","role":"member","rules":{"shareOutside":true,"sharePublicly":true}}],"principals":["person:usr_#1","member:org_#1:usr_#1","organization:org_#1","group:grp_#1"],"signedOutAt":null}
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received null"}}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 404 {"error":{"code":"not_found","message":"There is no such person."}}
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+
+### agent
+200 {"person":{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},"organizations":[{"id":"org_#1","name":"Acme","role":"member","rules":{"shareOutside":true,"sharePublicly":true}}],"principals":["member:org_#1:usr_#1","organization:org_#1","group:grp_#1"],"signedOutAt":null,"agent":{"id":"con_#1","name":"Claude"},"scopes":["read","write"],"organization":"org_#1"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received undefined"}}
+more: 200 {"person":{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},"organizations":[{"id":"org_#1","name":"Acme","role":"member","rules":{"shareOutside":true,"sharePublicly":true}}],"principals":["member:org_#1:usr_#1","organization:org_#1","group:grp_#1"],"signedOutAt":null,"agent":{"id":"con_#1","name":"Claude"},"scopes":["read","write"],"organization":"org_#1"}
+token left out: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received undefined"}}
+token = null: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received null"}}
+token = true: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received boolean"}}
+token = 5: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = -1: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = 1.5: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = 1000000000: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = "": 400 {"error":{"code":"invalid","message":"token: Too small: expected string to have >=1 characters"}}
+token = "text": 404 {"error":{"code":"not_found","message":"This token is not valid for this project any more."}}
+token = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"token: Too big: expected string to have <=500 characters"}}
+token = "a\u0000b": 404 {"error":{"code":"not_found","message":"This token is not valid for this project any more."}}
+token = []: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received array"}}
+token = ["x"]: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received array"}}
+token = {}: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received object"}}
+
+### search
+200 [{"principal":"member:org_#1:usr_#2","kind":"person","name":"Noa","detail":"noa@example.com","waiting":false,"organization":"org_#1"}]
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+more: 200 [{"principal":"member:org_#1:usr_#2","kind":"person","name":"Noa","detail":"noa@example.com","waiting":false,"organization":"org_#1"}]
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received null"}}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 200 []
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 200 []
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 400 {"error":{"code":"invalid","message":"organization: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+text left out: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received undefined"}}
+text = null: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received null"}}
+text = true: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received boolean"}}
+text = 5: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received number"}}
+text = -1: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received number"}}
+text = 1.5: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received number"}}
+text = 1000000000: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received number"}}
+text = "": 200 [{"principal":"organization:org_#1","kind":"organization","name":"Acme","detail":"4 people","waiting":false,"organization":"org_#1"},{"principal":"group:grp_#1","kind":"group","name":"Design","detail":"1 person","waiting":false,"organization":"org_#1"},{"principal":"member:org_#1:usr_#3","kind":"person","name":"Ada","detail":"ada@example.com","waiting":false,"organization":"org_#1"},{"principal":"member:org_#1:usr_#1","kind":"person","name":"Mia","detail":"mia@example.com","waiting":false,"organization":"org_#1"},{"principal":"member:org_#1:usr_#2","kind":"person","name":"Noa","detail":"noa@example.com","waiting":false,"organization":"org_#1"},{"principal":"member:org_#1:usr_#4","kind":"person","name":"Olive Owner","detail":"olive@example.com","waiting":false,"organization":"org_#1"}]
+text = "text": 200 []
+text = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"text: Too big: expected string to have <=300 characters"}}
+text = "a\u0000b": 200 []
+text = []: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received array"}}
+text = ["x"]: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received array"}}
+text = {}: 400 {"error":{"code":"invalid","message":"text: Invalid input: expected string, received object"}}
+
+### describe
+200 [{"principal":"everyone","kind":"everyone","name":"Everyone","detail":"Anyone on the internet","waiting":false,"organization":null},{"principal":"person:usr_#1","kind":"person","name":"Mia","detail":"mia@example.com","waiting":false,"organization":null}]
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received undefined"}}
+more: 200 [{"principal":"everyone","kind":"everyone","name":"Everyone","detail":"Anyone on the internet","waiting":false,"organization":null},{"principal":"person:usr_#1","kind":"person","name":"Mia","detail":"mia@example.com","waiting":false,"organization":null}]
+principals left out: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received undefined"}}
+principals = null: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received null"}}
+principals = true: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received boolean"}}
+principals = 5: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = -1: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = 1.5: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = 1000000000: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = "": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "text": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "a\u0000b": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = []: 200 []
+principals = ["x"]: 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals = {}: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received object"}}
+principals.0 = null: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received null"}}
+principals.0 = true: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received boolean"}}
+principals.0 = 5: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = -1: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = 1.5: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = 1000000000: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = "": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = "text": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principals.0: Too big: expected string to have <=300 characters"}}
+principals.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = []: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received array"}}
+principals.0 = ["x"]: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received array"}}
+principals.0 = {}: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received object"}}
+principals.1 = null: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received null"}}
+principals.1 = true: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received boolean"}}
+principals.1 = 5: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received number"}}
+principals.1 = -1: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received number"}}
+principals.1 = 1.5: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received number"}}
+principals.1 = 1000000000: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received number"}}
+principals.1 = "": 400 {"error":{"code":"invalid","message":"principals.1: Not a principal."}}
+principals.1 = "text": 400 {"error":{"code":"invalid","message":"principals.1: Not a principal."}}
+principals.1 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principals.1: Too big: expected string to have <=300 characters"}}
+principals.1 = "a\u0000b": 400 {"error":{"code":"invalid","message":"principals.1: Not a principal."}}
+principals.1 = []: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received array"}}
+principals.1 = ["x"]: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received array"}}
+principals.1 = {}: 400 {"error":{"code":"invalid","message":"principals.1: Invalid input: expected string, received object"}}
+
+### members
+200 [{"principal":"organization:org_#1","people":[{"id":"usr_#3","name":"Ada","email":"ada@example.com","confirmed":true},{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},{"id":"usr_#2","name":"Noa","email":"noa@example.com","confirmed":true},{"id":"usr_#4","name":"Olive Owner","email":"olive@example.com","confirmed":true}],"more":false}]
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received undefined"}}
+more: 200 [{"principal":"organization:org_#1","people":[{"id":"usr_#3","name":"Ada","email":"ada@example.com","confirmed":true},{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},{"id":"usr_#2","name":"Noa","email":"noa@example.com","confirmed":true},{"id":"usr_#4","name":"Olive Owner","email":"olive@example.com","confirmed":true}],"more":false}]
+principals left out: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received undefined"}}
+principals = null: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received null"}}
+principals = true: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received boolean"}}
+principals = 5: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = -1: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = 1.5: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = 1000000000: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received number"}}
+principals = "": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "text": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = "a\u0000b": 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received string"}}
+principals = []: 200 []
+principals = ["x"]: 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals = {}: 400 {"error":{"code":"invalid","message":"principals: Invalid input: expected array, received object"}}
+principals.0 = null: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received null"}}
+principals.0 = true: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received boolean"}}
+principals.0 = 5: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = -1: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = 1.5: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = 1000000000: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received number"}}
+principals.0 = "": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = "text": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principals.0: Too big: expected string to have <=300 characters"}}
+principals.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"principals.0: Not a principal."}}
+principals.0 = []: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received array"}}
+principals.0 = ["x"]: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received array"}}
+principals.0 = {}: 400 {"error":{"code":"invalid","message":"principals.0: Invalid input: expected string, received object"}}
+offset left out: 200 [{"principal":"organization:org_#1","people":[{"id":"usr_#3","name":"Ada","email":"ada@example.com","confirmed":true},{"id":"usr_#1","name":"Mia","email":"mia@example.com","confirmed":true},{"id":"usr_#2","name":"Noa","email":"noa@example.com","confirmed":true},{"id":"usr_#4","name":"Olive Owner","email":"olive@example.com","confirmed":true}],"more":false}]
+offset = null: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received null"}}
+offset = true: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received boolean"}}
+offset = 5: 200 [{"principal":"organization:org_#1","people":[],"more":false}]
+offset = -1: 400 {"error":{"code":"invalid","message":"offset: Too small: expected number to be >=0"}}
+offset = 1.5: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected int, received number"}}
+offset = 1000000000: 400 {"error":{"code":"invalid","message":"offset: Too big: expected number to be <=10000000"}}
+offset = "": 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received string"}}
+offset = "text": 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received string"}}
+offset = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received string"}}
+offset = "a\u0000b": 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received string"}}
+offset = []: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received array"}}
+offset = ["x"]: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received array"}}
+offset = {}: 400 {"error":{"code":"invalid","message":"offset: Invalid input: expected number, received object"}}
+
+### rules
+200 {"shareOutside":true,"sharePublicly":true}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+more: 200 {"shareOutside":true,"sharePublicly":true}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 404 {"error":{"code":"not_found","message":"There is no such organization."}}
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 400 {"error":{"code":"invalid","message":"organization: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+
+### invite
+200 {"listed":{"principal":"invite:inv_#1","kind":"invite","name":"g@example.com","detail":"Invited","waiting":true,"organization":"org_#1"},"url":"http://localhost:8788/invitations/invite_token1","emailed":false}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+more: 200 {"listed":{"principal":"invite:inv_#2","kind":"invite","name":"g@example.com","detail":"Invited","waiting":true,"organization":"org_#1"},"url":"http://localhost:8788/invitations/invite_token2","emailed":false}
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received null"}}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 404 {"error":{"code":"not_found","message":"There is no such person."}}
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 404 {"error":{"code":"not_found","message":"There is no such organization, or you are not in it."}}
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 400 {"error":{"code":"invalid","message":"organization: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+email left out: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received undefined"}}
+email = null: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received null"}}
+email = true: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received boolean"}}
+email = 5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = -1: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1.5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1000000000: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = "": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = "text": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"email: Too big: expected string to have <=300 characters"}}
+email = "a\u0000b": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = []: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = ["x"]: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = {}: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received object"}}
+about left out: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received undefined"}}
+about = null: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received null"}}
+about = true: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received boolean"}}
+about = 5: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received number"}}
+about = -1: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received number"}}
+about = 1.5: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received number"}}
+about = 1000000000: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received number"}}
+about = "": 200 {"listed":{"principal":"invite:inv_#3","kind":"invite","name":"g@example.com","detail":"Invited","waiting":true,"organization":"org_#1"},"url":"http://localhost:8788/invitations/invite_token3","emailed":false}
+about = "text": 200 {"listed":{"principal":"invite:inv_#4","kind":"invite","name":"g@example.com","detail":"Invited","waiting":true,"organization":"org_#1"},"url":"http://localhost:8788/invitations/invite_token4","emailed":false}
+about = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"about: Too big: expected string to have <=300 characters"}}
+about = "a\u0000b": 200 {"listed":{"principal":"invite:inv_#5","kind":"invite","name":"g@example.com","detail":"Invited","waiting":true,"organization":"org_#1"},"url":"http://localhost:8788/invitations/invite_token5","emailed":false}
+about = []: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received array"}}
+about = ["x"]: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received array"}}
+about = {}: 400 {"error":{"code":"invalid","message":"about: Invalid input: expected string, received object"}}
+returnTo left out: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received undefined"}}
+returnTo = null: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received null"}}
+returnTo = true: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received boolean"}}
+returnTo = 5: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received number"}}
+returnTo = -1: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received number"}}
+returnTo = 1.5: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received number"}}
+returnTo = 1000000000: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received number"}}
+returnTo = "": 400 {"error":{"code":"invalid","message":"returnTo must be a full address on the project's host."}}
+returnTo = "text": 400 {"error":{"code":"invalid","message":"returnTo must be a full address on the project's host."}}
+returnTo = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"returnTo: Too big: expected string to have <=2000 characters"}}
+returnTo = "a\u0000b": 400 {"error":{"code":"invalid","message":"returnTo must be a full address on the project's host."}}
+returnTo = []: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received array"}}
+returnTo = ["x"]: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received array"}}
+returnTo = {}: 400 {"error":{"code":"invalid","message":"returnTo: Invalid input: expected string, received object"}}
+
+### reachable
+200 [{"name":"Agent Kit","resource":"https://kit.example.com/mcp","scopes":["read","write"],"allowed":null},{"name":"Boards","resource":"https://boards.example.com/mcp","scopes":["read","write"],"allowed":{"organization":"org_#1","scopes":["read","write"]}},{"name":"Sites","resource":"https://sites.example.com/mcp","scopes":["read","write"],"allowed":null}]
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+more: 200 [{"name":"Agent Kit","resource":"https://kit.example.com/mcp","scopes":["read","write"],"allowed":null},{"name":"Boards","resource":"https://boards.example.com/mcp","scopes":["read","write"],"allowed":{"organization":"org_#1","scopes":["read","write"]}},{"name":"Sites","resource":"https://sites.example.com/mcp","scopes":["read","write"],"allowed":null}]
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received null"}}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 200 [{"name":"Agent Kit","resource":"https://kit.example.com/mcp","scopes":["read","write"],"allowed":null},{"name":"Boards","resource":"https://boards.example.com/mcp","scopes":["read","write"],"allowed":null},{"name":"Sites","resource":"https://sites.example.com/mcp","scopes":["read","write"],"allowed":null}]
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+
+### products
+200 [{"handle":"boards","name":"Boards","resource":"https://boards.example.com/mcp","personal":false,"scopes":["read","write"],"pass":{"token":"kit_token1","expiresAt":"2026-06-15T10:01:…Z"}}]
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received undefined"}}
+more: 200 [{"handle":"boards","name":"Boards","resource":"https://boards.example.com/mcp","personal":false,"scopes":["read","write"],"pass":{"token":"kit_token2","expiresAt":"2026-06-15T10:01:…Z"}}]
+token left out: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received undefined"}}
+token = null: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received null"}}
+token = true: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received boolean"}}
+token = 5: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = -1: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = 1.5: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = 1000000000: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received number"}}
+token = "": 400 {"error":{"code":"invalid","message":"token: Too small: expected string to have >=1 characters"}}
+token = "text": 200 []
+token = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"token: Too big: expected string to have <=500 characters"}}
+token = "a\u0000b": 200 []
+token = []: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received array"}}
+token = ["x"]: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received array"}}
+token = {}: 400 {"error":{"code":"invalid","message":"token: Invalid input: expected string, received object"}}
+handle left out: 200 [{"handle":"boards","name":"Boards","resource":"https://boards.example.com/mcp","personal":false,"scopes":["read","write"],"pass":{"token":"kit_token3","expiresAt":"2026-06-15T10:01:…Z"}},{"handle":"sites","name":"Sites","resource":"https://sites.example.com/mcp","personal":false,"scopes":["read","write"],"pass":{"token":"kit_token4","expiresAt":"2026-06-15T10:01:…Z"}}]
+handle = null: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received null"}}
+handle = true: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received boolean"}}
+handle = 5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = -1: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1.5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1000000000: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = "": 200 []
+handle = "text": 200 []
+handle = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"handle: Too big: expected string to have <=20 characters"}}
+handle = "a\u0000b": 200 []
+handle = []: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = ["x"]: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = {}: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received object"}}
+
+### record
+200 {}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received undefined"}}
+more: 200 {}
+actions left out: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received undefined"}}
+actions = null: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received null"}}
+actions = true: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received boolean"}}
+actions = 5: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received number"}}
+actions = -1: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received number"}}
+actions = 1.5: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received number"}}
+actions = 1000000000: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received number"}}
+actions = "": 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received string"}}
+actions = "text": 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received string"}}
+actions = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received string"}}
+actions = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received string"}}
+actions = []: 400 {"error":{"code":"invalid","message":"actions: Too small: expected array to have >=1 items"}}
+actions = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received string"}}
+actions = {}: 400 {"error":{"code":"invalid","message":"actions: Invalid input: expected array, received object"}}
+actions.0 = null: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received null"}}
+actions.0 = true: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received boolean"}}
+actions.0 = 5: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received number"}}
+actions.0 = -1: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received number"}}
+actions.0 = 1.5: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received number"}}
+actions.0 = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received number"}}
+actions.0 = "": 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received string"}}
+actions.0 = "text": 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received string"}}
+actions.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received string"}}
+actions.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received string"}}
+actions.0 = []: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received array"}}
+actions.0 = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0: Invalid input: expected object, received array"}}
+actions.0 = {}: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received undefined"}}
+actions.0.id left out: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received undefined"}}
+actions.0.id = null: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received null"}}
+actions.0.id = true: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received boolean"}}
+actions.0.id = 5: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received number"}}
+actions.0.id = -1: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received number"}}
+actions.0.id = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received number"}}
+actions.0.id = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received number"}}
+actions.0.id = "": 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid UUID"}}
+actions.0.id = "text": 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid UUID"}}
+actions.0.id = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid UUID"}}
+actions.0.id = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid UUID"}}
+actions.0.id = []: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received array"}}
+actions.0.id = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received array"}}
+actions.0.id = {}: 400 {"error":{"code":"invalid","message":"actions.0.id: Invalid input: expected string, received object"}}
+actions.0.at left out: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received undefined"}}
+actions.0.at = null: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received null"}}
+actions.0.at = true: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received boolean"}}
+actions.0.at = 5: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received number"}}
+actions.0.at = -1: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received number"}}
+actions.0.at = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received number"}}
+actions.0.at = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received number"}}
+actions.0.at = "": 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid ISO datetime"}}
+actions.0.at = "text": 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid ISO datetime"}}
+actions.0.at = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid ISO datetime"}}
+actions.0.at = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid ISO datetime"}}
+actions.0.at = []: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received array"}}
+actions.0.at = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received array"}}
+actions.0.at = {}: 400 {"error":{"code":"invalid","message":"actions.0.at: Invalid input: expected string, received object"}}
+actions.0.trace left out: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received undefined"}}
+actions.0.trace = null: 200 {}
+actions.0.trace = true: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received boolean"}}
+actions.0.trace = 5: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received number"}}
+actions.0.trace = -1: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received number"}}
+actions.0.trace = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received number"}}
+actions.0.trace = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received number"}}
+actions.0.trace = "": 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid GUID"}}
+actions.0.trace = "text": 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid GUID"}}
+actions.0.trace = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid GUID"}}
+actions.0.trace = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid GUID"}}
+actions.0.trace = []: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received array"}}
+actions.0.trace = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received array"}}
+actions.0.trace = {}: 400 {"error":{"code":"invalid","message":"actions.0.trace: Invalid input: expected string, received object"}}
+actions.0.organization left out: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received undefined"}}
+actions.0.organization = null: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received null"}}
+actions.0.organization = true: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received boolean"}}
+actions.0.organization = 5: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received number"}}
+actions.0.organization = -1: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received number"}}
+actions.0.organization = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received number"}}
+actions.0.organization = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received number"}}
+actions.0.organization = "": 400 {"error":{"code":"invalid","message":"actions.0.organization: Too small: expected string to have >=1 characters"}}
+actions.0.organization = "text": 200 {}
+actions.0.organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.organization: Too big: expected string to have <=100 characters"}}
+actions.0.organization = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+actions.0.organization = []: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received array"}}
+actions.0.organization = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received array"}}
+actions.0.organization = {}: 400 {"error":{"code":"invalid","message":"actions.0.organization: Invalid input: expected string, received object"}}
+actions.0.person left out: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received undefined"}}
+actions.0.person = null: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received null"}}
+actions.0.person = true: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received boolean"}}
+actions.0.person = 5: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received number"}}
+actions.0.person = -1: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received number"}}
+actions.0.person = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received number"}}
+actions.0.person = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received number"}}
+actions.0.person = "": 400 {"error":{"code":"invalid","message":"actions.0.person: Too small: expected string to have >=1 characters"}}
+actions.0.person = "text": 200 {}
+actions.0.person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.person: Too big: expected string to have <=100 characters"}}
+actions.0.person = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+actions.0.person = []: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received array"}}
+actions.0.person = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received array"}}
+actions.0.person = {}: 400 {"error":{"code":"invalid","message":"actions.0.person: Invalid input: expected string, received object"}}
+actions.0.connection left out: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received undefined"}}
+actions.0.connection = null: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received null"}}
+actions.0.connection = true: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received boolean"}}
+actions.0.connection = 5: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received number"}}
+actions.0.connection = -1: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received number"}}
+actions.0.connection = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received number"}}
+actions.0.connection = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received number"}}
+actions.0.connection = "": 400 {"error":{"code":"invalid","message":"actions.0.connection: Too small: expected string to have >=1 characters"}}
+actions.0.connection = "text": 200 {}
+actions.0.connection = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.connection: Too big: expected string to have <=100 characters"}}
+actions.0.connection = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+actions.0.connection = []: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received array"}}
+actions.0.connection = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received array"}}
+actions.0.connection = {}: 400 {"error":{"code":"invalid","message":"actions.0.connection: Invalid input: expected string, received object"}}
+actions.0.action left out: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received undefined"}}
+actions.0.action = null: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received null"}}
+actions.0.action = true: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received boolean"}}
+actions.0.action = 5: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received number"}}
+actions.0.action = -1: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received number"}}
+actions.0.action = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received number"}}
+actions.0.action = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received number"}}
+actions.0.action = "": 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid string: must match pattern /^[\\w.-]{1,128}$/"}}
+actions.0.action = "text": 200 {}
+actions.0.action = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid string: must match pattern /^[\\w.-]{1,128}$/"}}
+actions.0.action = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid string: must match pattern /^[\\w.-]{1,128}$/"}}
+actions.0.action = []: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received array"}}
+actions.0.action = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received array"}}
+actions.0.action = {}: 400 {"error":{"code":"invalid","message":"actions.0.action: Invalid input: expected string, received object"}}
+actions.0.item left out: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received undefined"}}
+actions.0.item = null: 200 {}
+actions.0.item = true: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received boolean"}}
+actions.0.item = 5: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received number"}}
+actions.0.item = -1: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received number"}}
+actions.0.item = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received number"}}
+actions.0.item = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received number"}}
+actions.0.item = "": 200 {}
+actions.0.item = "text": 200 {}
+actions.0.item = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.item: Too big: expected string to have <=200 characters"}}
+actions.0.item = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid string: must match pattern /^\\P{Cc}*$/u"}}
+actions.0.item = []: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received array"}}
+actions.0.item = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received array"}}
+actions.0.item = {}: 400 {"error":{"code":"invalid","message":"actions.0.item: Invalid input: expected string, received object"}}
+actions.0.ms left out: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received undefined"}}
+actions.0.ms = null: 200 {}
+actions.0.ms = true: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received boolean"}}
+actions.0.ms = 5: 200 {}
+actions.0.ms = -1: 400 {"error":{"code":"invalid","message":"actions.0.ms: Too small: expected number to be >=0"}}
+actions.0.ms = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected int, received number"}}
+actions.0.ms = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.ms: Too big: expected number to be <=86400000"}}
+actions.0.ms = "": 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received string"}}
+actions.0.ms = "text": 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received string"}}
+actions.0.ms = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received string"}}
+actions.0.ms = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received string"}}
+actions.0.ms = []: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received array"}}
+actions.0.ms = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received array"}}
+actions.0.ms = {}: 400 {"error":{"code":"invalid","message":"actions.0.ms: Invalid input: expected number, received object"}}
+actions.0.outcome left out: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = null: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = true: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = 5: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = -1: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = 1.5: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = 1000000000: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = "": 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = "text": 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = "a\u0000b": 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = []: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = ["x"]: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+actions.0.outcome = {}: 400 {"error":{"code":"invalid","message":"actions.0.outcome: Invalid option: expected one of \"ok\"|\"refused\"|\"denied\"|\"failed\"|\"unconfirmed\""}}
+
+### pass
+200 {"token":"pass_token1","expiresAt":"2026-06-15T10:10:…Z"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+more: 200 {"token":"pass_token2","expiresAt":"2026-06-15T10:10:…Z"}
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received null"}}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 403 {"error":{"code":"forbidden","message":"This person has not allowed that. Send them to allow it."}}
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+resource left out: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received undefined"}}
+resource = null: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received null"}}
+resource = true: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received boolean"}}
+resource = 5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = -1: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1.5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1000000000: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = "": 403 {"error":{"code":"forbidden","message":"This person has not allowed that. Send them to allow it."}}
+resource = "text": 403 {"error":{"code":"forbidden","message":"This person has not allowed that. Send them to allow it."}}
+resource = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"resource: Too big: expected string to have <=2000 characters"}}
+resource = "a\u0000b": 403 {"error":{"code":"forbidden","message":"This person has not allowed that. Send them to allow it."}}
+resource = []: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = ["x"]: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = {}: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received object"}}
+
+### reserve
+200 {"id":"use_#1","available":90}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+more: 200 {"id":"use_#2","available":90}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 404 {"error":{"code":"not_found","message":"There is no such organization."}}
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 400 {"error":{"code":"invalid","message":"organization: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+person left out: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received undefined"}}
+person = null: 200 {"id":"use_#3","available":90}
+person = true: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received boolean"}}
+person = 5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = -1: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1.5: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = 1000000000: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received number"}}
+person = "": 400 {"error":{"code":"invalid","message":"person: Too small: expected string to have >=1 characters"}}
+person = "text": 403 {"error":{"code":"forbidden","message":"Only members of the organization can use its credits."}}
+person = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"person: Too big: expected string to have <=100 characters"}}
+person = "a\u0000b": 400 {"error":{"code":"invalid","message":"person: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+person = []: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = ["x"]: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received array"}}
+person = {}: 400 {"error":{"code":"invalid","message":"person: Invalid input: expected string, received object"}}
+reference left out: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received undefined"}}
+reference = null: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received null"}}
+reference = true: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received boolean"}}
+reference = 5: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received number"}}
+reference = -1: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received number"}}
+reference = 1.5: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received number"}}
+reference = 1000000000: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received number"}}
+reference = "": 400 {"error":{"code":"invalid","message":"reference: Too small: expected string to have >=1 characters"}}
+reference = "text": 200 {"id":"use_#4","available":90}
+reference = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"reference: Too big: expected string to have <=200 characters"}}
+reference = "a\u0000b": 200 {"id":"use_#5","available":90}
+reference = []: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received array"}}
+reference = ["x"]: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received array"}}
+reference = {}: 400 {"error":{"code":"invalid","message":"reference: Invalid input: expected string, received object"}}
+what left out: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received undefined"}}
+what = null: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received null"}}
+what = true: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received boolean"}}
+what = 5: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received number"}}
+what = -1: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received number"}}
+what = 1.5: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received number"}}
+what = 1000000000: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received number"}}
+what = "": 400 {"error":{"code":"invalid","message":"what: Too small: expected string to have >=1 characters"}}
+what = "text": 200 {"id":"use_#6","available":90}
+what = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"what: Too big: expected string to have <=200 characters"}}
+what = "a\u0000b": 200 {"id":"use_#7","available":90}
+what = []: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received array"}}
+what = ["x"]: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received array"}}
+what = {}: 400 {"error":{"code":"invalid","message":"what: Invalid input: expected string, received object"}}
+credits left out: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received undefined"}}
+credits = null: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received null"}}
+credits = true: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received boolean"}}
+credits = 5: 200 {"id":"use_#8","available":90}
+credits = -1: 400 {"error":{"code":"invalid","message":"Credits must be a number from 0 to 1000000000."}}
+credits = 1.5: 200 {"id":"use_#9","available":93.5}
+credits = 1000000000: 402 {"error":{"code":"no_credits","message":"This needs 1000000000 credits, and your organization has 95 left. An admin can add more."}}
+credits = "": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "text": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "a\u0000b": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = []: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received array"}}
+credits = ["x"]: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received array"}}
+credits = {}: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received object"}}
+minutes left out: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received undefined"}}
+minutes = null: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received null"}}
+minutes = true: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received boolean"}}
+minutes = 5: 200 {"id":"use_#10","available":90}
+minutes = -1: 400 {"error":{"code":"invalid","message":"minutes: Too small: expected number to be >=1"}}
+minutes = 1.5: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected int, received number"}}
+minutes = 1000000000: 400 {"error":{"code":"invalid","message":"minutes: Too big: expected number to be <=1440"}}
+minutes = "": 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received string"}}
+minutes = "text": 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received string"}}
+minutes = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received string"}}
+minutes = "a\u0000b": 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received string"}}
+minutes = []: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received array"}}
+minutes = ["x"]: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received array"}}
+minutes = {}: 400 {"error":{"code":"invalid","message":"minutes: Invalid input: expected number, received object"}}
+
+### settle
+200 {"available":98}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+more: 200 {"available":98}
+id left out: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+id = null: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received null"}}
+id = true: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received boolean"}}
+id = 5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = -1: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1.5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1000000000: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = "": 400 {"error":{"code":"invalid","message":"id: Too small: expected string to have >=1 characters"}}
+id = "text": 404 {"error":{"code":"not_found","message":"There is no such reservation."}}
+id = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"id: Too big: expected string to have <=100 characters"}}
+id = "a\u0000b": 400 {"error":{"code":"invalid","message":"id: Invalid string: must match pattern /^\\P{Cc}+$/u"}}
+id = []: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = ["x"]: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = {}: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received object"}}
+credits left out: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received undefined"}}
+credits = null: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received null"}}
+credits = true: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received boolean"}}
+credits = 5: 200 {"available":95}
+credits = -1: 400 {"error":{"code":"invalid","message":"Credits must be a number from 0 to 1000000000."}}
+credits = 1.5: 200 {"available":98.5}
+credits = 1000000000: 200 {"available":-999999900}
+credits = "": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "text": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = "a\u0000b": 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received string"}}
+credits = []: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received array"}}
+credits = ["x"]: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received array"}}
+credits = {}: 400 {"error":{"code":"invalid","message":"credits: Invalid input: expected number, received object"}}
+
+### operator server
+200 {"url":"http://localhost:8788","operator":{"name":"Olive Owner","email":"olive@example.com"},"organizations":[{"id":"org_#1","name":"Acme"},{"id":"org_#2","name":"Elsewhere"}],"projects":[{"id":"project_#1","name":"Agent Kit","url":"https://kit.example.com/","resource":"https://kit.example.com/mcp","kind":"gateway","scopes":["read","write"],"handle":"product","callback":"https://kit.example.com/access/callback"},{"id":"project_#2","name":"Boards","url":"https://boards.example.com/","resource":"https://boards.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"boards","callback":"https://boards.example.com/access/callback"},{"id":"project_#3","name":"Harness","url":"https://harness.example.com/","resource":"https://harness.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"harness","callback":"https://harness.example.com/access/callback"},{"id":"project_#4","name":"Sites","url":"https://sites.example.com/","resource":"https://sites.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"sites","callback":"https://sites.example.com/access/callback"}],"permits":[{"project":"project_#2","principal":"organization:org_#1","scopes":["read","write"]},{"project":"project_#4","principal":"organization:org_#1","scopes":["read","write"]}]}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 200 {"url":"http://localhost:8788","operator":{"name":"Olive Owner","email":"olive@example.com"},"organizations":[{"id":"org_#1","name":"Acme"},{"id":"org_#2","name":"Elsewhere"}],"projects":[{"id":"project_#1","name":"Agent Kit","url":"https://kit.example.com/","resource":"https://kit.example.com/mcp","kind":"gateway","scopes":["read","write"],"handle":"product","callback":"https://kit.example.com/access/callback"},{"id":"project_#2","name":"Boards","url":"https://boards.example.com/","resource":"https://boards.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"boards","callback":"https://boards.example.com/access/callback"},{"id":"project_#3","name":"Harness","url":"https://harness.example.com/","resource":"https://harness.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"harness","callback":"https://harness.example.com/access/callback"},{"id":"project_#4","name":"Sites","url":"https://sites.example.com/","resource":"https://sites.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"sites","callback":"https://sites.example.com/access/callback"}],"permits":[{"project":"project_#2","principal":"organization:org_#1","scopes":["read","write"]},{"project":"project_#4","principal":"organization:org_#1","scopes":["read","write"]}]}
+more: 200 {"url":"http://localhost:8788","operator":{"name":"Olive Owner","email":"olive@example.com"},"organizations":[{"id":"org_#1","name":"Acme"},{"id":"org_#2","name":"Elsewhere"}],"projects":[{"id":"project_#1","name":"Agent Kit","url":"https://kit.example.com/","resource":"https://kit.example.com/mcp","kind":"gateway","scopes":["read","write"],"handle":"product","callback":"https://kit.example.com/access/callback"},{"id":"project_#2","name":"Boards","url":"https://boards.example.com/","resource":"https://boards.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"boards","callback":"https://boards.example.com/access/callback"},{"id":"project_#3","name":"Harness","url":"https://harness.example.com/","resource":"https://harness.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"harness","callback":"https://harness.example.com/access/callback"},{"id":"project_#4","name":"Sites","url":"https://sites.example.com/","resource":"https://sites.example.com/mcp","kind":"work","scopes":["read","write"],"handle":"sites","callback":"https://sites.example.com/access/callback"}],"permits":[{"project":"project_#2","principal":"organization:org_#1","scopes":["read","write"]},{"project":"project_#4","principal":"organization:org_#1","scopes":["read","write"]}]}
+
+### operator begin
+200 {"name":"Olive Owner","email":"olive@example.com"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+more: 200 {"name":"Olive Owner","email":"olive@example.com"}
+name left out: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+name = null: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received null"}}
+name = true: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received boolean"}}
+name = 5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = -1: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1.5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1000000000: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = "": 200 {"name":"Olive Owner","email":"olive@example.com"}
+name = "text": 200 {"name":"Olive Owner","email":"olive@example.com"}
+name = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"name: Too big: expected string to have <=300 characters"}}
+name = "a\u0000b": 200 {"name":"Olive Owner","email":"olive@example.com"}
+name = []: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = ["x"]: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = {}: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received object"}}
+email left out: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received undefined"}}
+email = null: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received null"}}
+email = true: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received boolean"}}
+email = 5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = -1: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1.5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1000000000: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = "": 200 {"name":"Olive Owner","email":"olive@example.com"}
+email = "text": 200 {"name":"Olive Owner","email":"olive@example.com"}
+email = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"email: Too big: expected string to have <=300 characters"}}
+email = "a\u0000b": 200 {"name":"Olive Owner","email":"olive@example.com"}
+email = []: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = ["x"]: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = {}: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received object"}}
+
+### operator organization
+200 {"id":"org_#3"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+more: 200 {"id":"org_#4"}
+name left out: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+name = null: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received null"}}
+name = true: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received boolean"}}
+name = 5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = -1: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1.5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1000000000: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = "": 400 {"error":{"code":"invalid","message":"Give the organization a name of 1 to 100 characters."}}
+name = "text": 200 {"id":"org_#5"}
+name = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"name: Too big: expected string to have <=300 characters"}}
+name = "a\u0000b": 200 {"id":"org_#6"}
+name = []: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = ["x"]: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = {}: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received object"}}
+
+### operator invite
+200 {"url":"http://localhost:8788/invitations/invite_token6","emailed":false}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+more: 200 {"url":"http://localhost:8788/invitations/invite_token7","emailed":false}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 404 {"error":{"code":"not_found","message":"There is no such organization, or you are not in it."}}
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 404 {"error":{"code":"not_found","message":"There is no such organization, or you are not in it."}}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+email left out: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received undefined"}}
+email = null: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received null"}}
+email = true: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received boolean"}}
+email = 5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = -1: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1.5: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = 1000000000: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received number"}}
+email = "": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = "text": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"email: Too big: expected string to have <=300 characters"}}
+email = "a\u0000b": 400 {"error":{"code":"invalid","message":"Enter a full email address."}}
+email = []: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = ["x"]: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received array"}}
+email = {}: 400 {"error":{"code":"invalid","message":"email: Invalid input: expected string, received object"}}
+role left out: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = null: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = true: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = 5: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = -1: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = 1.5: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = 1000000000: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = "": 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = "text": 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = "a\u0000b": 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = []: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = ["x"]: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+role = {}: 400 {"error":{"code":"invalid","message":"role: Invalid option: expected one of \"admin\"|\"member\""}}
+
+### operator connect
+200 {"id":"project_#5","secret":"secret_token1"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+more: 200 {"id":"project_#6","secret":"secret_token2"}
+name left out: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+name = null: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received null"}}
+name = true: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received boolean"}}
+name = 5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = -1: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1.5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1000000000: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = "": 400 {"error":{"code":"invalid","message":"Give the project a name of 1 to 60 characters."}}
+name = "text": 200 {"id":"project_#7","secret":"secret_token3"}
+name = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"name: Too big: expected string to have <=300 characters"}}
+name = "a\u0000b": 200 {"id":"project_#8","secret":"secret_token4"}
+name = []: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = ["x"]: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = {}: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received object"}}
+url left out: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received undefined"}}
+url = null: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received null"}}
+url = true: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received boolean"}}
+url = 5: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = -1: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = 1.5: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = 1000000000: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = "": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = "text": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"url: Too big: expected string to have <=2000 characters"}}
+url = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = []: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received array"}}
+url = ["x"]: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received array"}}
+url = {}: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received object"}}
+callback left out: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received undefined"}}
+callback = null: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received null"}}
+callback = true: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received boolean"}}
+callback = 5: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = -1: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = 1.5: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = 1000000000: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = "": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = "text": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"callback: Too big: expected string to have <=2000 characters"}}
+callback = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = []: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received array"}}
+callback = ["x"]: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received array"}}
+callback = {}: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received object"}}
+resource left out: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received undefined"}}
+resource = null: 200 {"id":"project_#9","secret":"secret_token5"}
+resource = true: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received boolean"}}
+resource = 5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = -1: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1.5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1000000000: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = "": 200 {"id":"project_#10","secret":"secret_token6"}
+resource = "text": 400 {"error":{"code":"invalid","message":"Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://."}}
+resource = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"resource: Too big: expected string to have <=2000 characters"}}
+resource = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://."}}
+resource = []: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = ["x"]: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = {}: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received object"}}
+scopes left out: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received undefined"}}
+scopes = null: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received null"}}
+scopes = true: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received boolean"}}
+scopes = 5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = -1: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1.5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1000000000: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = "": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "text": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = []: 400 {"error":{"code":"invalid","message":"Choose what agents may be allowed to do in it."}}
+scopes = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes = {}: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received object"}}
+scopes.0 = null: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = true: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = -1: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1.5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1000000000: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "text": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = []: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = {}: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+kind left out: 200 {"id":"project_#11","secret":"secret_token7"}
+kind = null: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = true: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 5: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = -1: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 1.5: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 1000000000: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "text": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "a\u0000b": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = []: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = ["x"]: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = {}: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+handle left out: 200 {"id":"project_#12","secret":"secret_token8"}
+handle = null: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received null"}}
+handle = true: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received boolean"}}
+handle = 5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = -1: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1.5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1000000000: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = "": 200 {"id":"project_#13","secret":"secret_token9"}
+handle = "text": 200 {"id":"project_#14","secret":"secret_token10"}
+handle = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"handle: Too big: expected string to have <=20 characters"}}
+handle = "a\u0000b": 400 {"error":{"code":"invalid","message":"A handle is 2 to 20 small letters and digits, begins with a letter, and is none of: kit, open, cut, comment, start, render, inspect, load."}}
+handle = []: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = ["x"]: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = {}: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received object"}}
+
+### operator update
+200 {}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+more: 200 {}
+name left out: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received undefined"}}
+name = null: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received null"}}
+name = true: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received boolean"}}
+name = 5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = -1: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1.5: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = 1000000000: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received number"}}
+name = "": 400 {"error":{"code":"invalid","message":"Give the project a name of 1 to 60 characters."}}
+name = "text": 200 {}
+name = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"name: Too big: expected string to have <=300 characters"}}
+name = "a\u0000b": 200 {}
+name = []: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = ["x"]: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received array"}}
+name = {}: 400 {"error":{"code":"invalid","message":"name: Invalid input: expected string, received object"}}
+url left out: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received undefined"}}
+url = null: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received null"}}
+url = true: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received boolean"}}
+url = 5: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = -1: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = 1.5: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = 1000000000: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received number"}}
+url = "": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = "text": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"url: Too big: expected string to have <=2000 characters"}}
+url = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its address must be a full https:// address."}}
+url = []: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received array"}}
+url = ["x"]: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received array"}}
+url = {}: 400 {"error":{"code":"invalid","message":"url: Invalid input: expected string, received object"}}
+callback left out: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received undefined"}}
+callback = null: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received null"}}
+callback = true: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received boolean"}}
+callback = 5: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = -1: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = 1.5: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = 1000000000: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received number"}}
+callback = "": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = "text": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"callback: Too big: expected string to have <=2000 characters"}}
+callback = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its sign-in address must be a full https:// address."}}
+callback = []: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received array"}}
+callback = ["x"]: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received array"}}
+callback = {}: 400 {"error":{"code":"invalid","message":"callback: Invalid input: expected string, received object"}}
+resource left out: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received undefined"}}
+resource = null: 200 {}
+resource = true: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received boolean"}}
+resource = 5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = -1: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1.5: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = 1000000000: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received number"}}
+resource = "": 200 {}
+resource = "text": 400 {"error":{"code":"invalid","message":"Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://."}}
+resource = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"resource: Too big: expected string to have <=2000 characters"}}
+resource = "a\u0000b": 400 {"error":{"code":"invalid","message":"Its MCP address must be written like https://tables.example.com/mcp, without a name, password, ? or #. Only on localhost, 127.0.0.1 and [::1] can it be http://."}}
+resource = []: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = ["x"]: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received array"}}
+resource = {}: 400 {"error":{"code":"invalid","message":"resource: Invalid input: expected string, received object"}}
+scopes left out: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received undefined"}}
+scopes = null: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received null"}}
+scopes = true: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received boolean"}}
+scopes = 5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = -1: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1.5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1000000000: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = "": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "text": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = []: 400 {"error":{"code":"invalid","message":"Choose what agents may be allowed to do in it."}}
+scopes = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes = {}: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received object"}}
+scopes.0 = null: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = true: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = -1: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1.5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1000000000: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "text": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = []: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = {}: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+kind left out: 200 {}
+kind = null: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = true: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 5: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = -1: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 1.5: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = 1000000000: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "text": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = "a\u0000b": 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = []: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = ["x"]: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+kind = {}: 400 {"error":{"code":"invalid","message":"kind: Invalid option: expected one of \"work\"|\"personal\"|\"gateway\""}}
+handle left out: 200 {}
+handle = null: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received null"}}
+handle = true: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received boolean"}}
+handle = 5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = -1: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1.5: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = 1000000000: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received number"}}
+handle = "": 200 {}
+handle = "text": 200 {}
+handle = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"handle: Too big: expected string to have <=20 characters"}}
+handle = "a\u0000b": 400 {"error":{"code":"invalid","message":"A handle is 2 to 20 small letters and digits, begins with a letter, and is none of: kit, open, cut, comment, start, render, inspect, load."}}
+handle = []: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = ["x"]: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received array"}}
+handle = {}: 400 {"error":{"code":"invalid","message":"handle: Invalid input: expected string, received object"}}
+id left out: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+id = null: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received null"}}
+id = true: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received boolean"}}
+id = 5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = -1: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1.5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1000000000: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = "": 400 {"error":{"code":"invalid","message":"id: Too small: expected string to have >=1 characters"}}
+id = "text": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+id = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"id: Too big: expected string to have <=100 characters"}}
+id = "a\u0000b": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+id = []: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = ["x"]: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = {}: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received object"}}
+
+### operator secret
+200 {"secret":"secret_token11"}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+more: 200 {"secret":"secret_token12"}
+id left out: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+id = null: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received null"}}
+id = true: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received boolean"}}
+id = 5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = -1: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1.5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1000000000: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = "": 400 {"error":{"code":"invalid","message":"id: Too small: expected string to have >=1 characters"}}
+id = "text": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+id = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"id: Too big: expected string to have <=100 characters"}}
+id = "a\u0000b": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+id = []: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = ["x"]: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = {}: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received object"}}
+
+### operator disconnect
+200 {}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+more: 200 {}
+id left out: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received undefined"}}
+id = null: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received null"}}
+id = true: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received boolean"}}
+id = 5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = -1: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1.5: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = 1000000000: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received number"}}
+id = "": 400 {"error":{"code":"invalid","message":"id: Too small: expected string to have >=1 characters"}}
+id = "text": 200 {}
+id = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"id: Too big: expected string to have <=100 characters"}}
+id = "a\u0000b": 200 {}
+id = []: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = ["x"]: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received array"}}
+id = {}: 400 {"error":{"code":"invalid","message":"id: Invalid input: expected string, received object"}}
+
+### operator permit
+200 {}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received undefined"}}
+more: 200 {}
+project left out: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received undefined"}}
+project = null: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received null"}}
+project = true: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received boolean"}}
+project = 5: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = -1: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = 1.5: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = 1000000000: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = "": 400 {"error":{"code":"invalid","message":"project: Too small: expected string to have >=1 characters"}}
+project = "text": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+project = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"project: Too big: expected string to have <=100 characters"}}
+project = "a\u0000b": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+project = []: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received array"}}
+project = ["x"]: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received array"}}
+project = {}: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received object"}}
+principal left out: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received undefined"}}
+principal = null: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received null"}}
+principal = true: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received boolean"}}
+principal = 5: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received number"}}
+principal = -1: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received number"}}
+principal = 1.5: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received number"}}
+principal = 1000000000: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received number"}}
+principal = "": 400 {"error":{"code":"invalid","message":"principal: Name an organization, a group or a member."}}
+principal = "text": 400 {"error":{"code":"invalid","message":"principal: Name an organization, a group or a member."}}
+principal = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"principal: Too big: expected string to have <=300 characters"}}
+principal = "a\u0000b": 400 {"error":{"code":"invalid","message":"principal: Name an organization, a group or a member."}}
+principal = []: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received array"}}
+principal = ["x"]: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received array"}}
+principal = {}: 400 {"error":{"code":"invalid","message":"principal: Invalid input: expected string, received object"}}
+scopes left out: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received undefined"}}
+scopes = null: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received null"}}
+scopes = true: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received boolean"}}
+scopes = 5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = -1: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1.5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1000000000: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = "": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "text": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = []: 200 {}
+scopes = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes = {}: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received object"}}
+scopes.0 = null: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = true: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = -1: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1.5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1000000000: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "text": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = []: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = {}: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+
+### operator standard
+200 {}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received undefined"}}
+more: 200 {}
+project left out: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received undefined"}}
+project = null: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received null"}}
+project = true: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received boolean"}}
+project = 5: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = -1: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = 1.5: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = 1000000000: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received number"}}
+project = "": 400 {"error":{"code":"invalid","message":"project: Too small: expected string to have >=1 characters"}}
+project = "text": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+project = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"project: Too big: expected string to have <=100 characters"}}
+project = "a\u0000b": 404 {"error":{"code":"not_found","message":"There is no such project."}}
+project = []: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received array"}}
+project = ["x"]: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received array"}}
+project = {}: 400 {"error":{"code":"invalid","message":"project: Invalid input: expected string, received object"}}
+scopes left out: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received undefined"}}
+scopes = null: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received null"}}
+scopes = true: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received boolean"}}
+scopes = 5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = -1: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1.5: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = 1000000000: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received number"}}
+scopes = "": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "text": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received string"}}
+scopes = []: 400 {"error":{"code":"invalid","message":"Without scopes, new organizations do not get it any more. End it one by one in those that have it."}}
+scopes = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes = {}: 400 {"error":{"code":"invalid","message":"scopes: Invalid input: expected array, received object"}}
+scopes.0 = null: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = true: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = -1: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1.5: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = 1000000000: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "text": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = "a\u0000b": 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = []: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = ["x"]: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+scopes.0 = {}: 400 {"error":{"code":"invalid","message":"scopes.0: Invalid option: expected one of \"read\"|\"write\"|\"publish\""}}
+existing left out: 200 {}
+existing = null: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received null"}}
+existing = true: 200 {}
+existing = 5: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received number"}}
+existing = -1: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received number"}}
+existing = 1.5: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received number"}}
+existing = 1000000000: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received number"}}
+existing = "": 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received string"}}
+existing = "text": 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received string"}}
+existing = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received string"}}
+existing = "a\u0000b": 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received string"}}
+existing = []: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received array"}}
+existing = ["x"]: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received array"}}
+existing = {}: 400 {"error":{"code":"invalid","message":"existing: Invalid input: expected boolean, received object"}}
+
+### operator actions
+200 {"actions":[],"next":""}
+"": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"{": 400 {"error":{"code":"invalid","message":"The body must be JSON."}}
+"[]": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received array"}}
+"null": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received null"}}
+"\"text\"": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received string"}}
+"5": 400 {"error":{"code":"invalid","message":"The body: Invalid input: expected object, received number"}}
+"{}": 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+more: 200 {"actions":[],"next":""}
+organization left out: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received undefined"}}
+organization = null: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received null"}}
+organization = true: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received boolean"}}
+organization = 5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = -1: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1.5: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = 1000000000: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received number"}}
+organization = "": 400 {"error":{"code":"invalid","message":"organization: Too small: expected string to have >=1 characters"}}
+organization = "text": 200 {"actions":[],"next":""}
+organization = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"organization: Too big: expected string to have <=100 characters"}}
+organization = "a\u0000b": 200 {"actions":[],"next":""}
+organization = []: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = ["x"]: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received array"}}
+organization = {}: 400 {"error":{"code":"invalid","message":"organization: Invalid input: expected string, received object"}}
+after left out: 200 {"actions":[],"next":""}
+after = null: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received null"}}
+after = true: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received boolean"}}
+after = 5: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received number"}}
+after = -1: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received number"}}
+after = 1.5: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received number"}}
+after = 1000000000: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received number"}}
+after = "": 200 {"actions":[],"next":""}
+after = "text": 200 {"actions":[],"next":"text"}
+after = "xxxxxxxxxxx: 400 {"error":{"code":"invalid","message":"after: Too big: expected string to have <=200 characters"}}
+after = "a\u0000b": 200 {"actions":[],"next":"a\u0000b"}
+after = []: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received array"}}
+after = ["x"]: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received array"}}
+after = {}: 400 {"error":{"code":"invalid","message":"after: Invalid input: expected string, received object"}}
+
+### no key
+401
+cache-control: no-store
+content-type: application/json
+www-authenticate: Basic realm="agent-access"
+x-content-type-options: nosniff
+
+{"error":{"code":"unauthorized","message":"Send the project's id and secret as Basic auth."}}
+
+### wrong secret
+401
+cache-control: no-store
+content-type: application/json
+www-authenticate: Basic realm="agent-access"
+x-content-type-options: nosniff
+
+{"error":{"code":"unauthorized","message":"Send the project's id and secret as Basic auth."}}
+
+### not base64
+401
+cache-control: no-store
+content-type: application/json
+www-authenticate: Basic realm="agent-access"
+x-content-type-options: nosniff
+
+{"error":{"code":"unauthorized","message":"Send the project's id and secret as Basic auth."}}
+
+### GET
+405
+allow: POST
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"invalid","message":"Use POST."}}
+
+### no such address
+404
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"not_found","message":"There is no such address."}}
+
+### no such name
+404
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"not_found","message":"There is no such address."}}
+
+### too large
+413
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"limit","message":"The body is larger than 65536 bytes."}}
+
+### operator, no key
+401
+cache-control: no-store
+content-type: application/json
+www-authenticate: Bearer realm="agent-access"
+x-content-type-options: nosniff
+
+{"error":{"code":"unauthorized","message":"That is not the owner key."}}
+
+### operator, wrong key
+401
+cache-control: no-store
+content-type: application/json
+www-authenticate: Bearer realm="agent-access"
+x-content-type-options: nosniff
+
+{"error":{"code":"unauthorized","message":"That is not the owner key."}}
+
+### operator, GET
+405
+allow: POST
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"invalid","message":"Use POST."}}
+
+### operator, no such address
+404
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"not_found","message":"There is no such address."}}
+
+### operator, too large
+413
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"limit","message":"The body is larger than 65536 bytes."}}
+
+### operator, after 20 wrong keys
+429
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":{"code":"too_many","message":"Too many tries. Wait 15 minutes, then try again."}}

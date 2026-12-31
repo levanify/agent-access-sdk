@@ -7,13 +7,14 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./effect": "./src/effect.ts",
     "./testing": "./test/conformance.ts"
   },
   "dependencies": {
     "@agent-access/client": "workspace:*",
+    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.0.tgz",
     "@better-auth/oauth-provider": "1.7.31",
     "better-auth": "1.7.31",
-    "hono": "5.0.5",
-    "zod": "4.6.7"
+    "effect": "4.2.3"
   }
 }

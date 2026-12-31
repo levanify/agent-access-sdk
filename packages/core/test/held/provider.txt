@@ -1,0 +1,486 @@
+
+### first use
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Set up this server | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Set up this server</h1>
+<p>The first person to enter the owner key runs this server.</p>
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<div class="field">
+<label for="name">Your name</label>
+<input id="name" name="name" type="text" autocomplete="name" maxlength="100" required=""/>
+</div>
+<div class="field">
+<label for="owner-email">Your email</label>
+<input id="owner-email" name="email" type="email" autocomplete="email" required=""/>
+</div>
+<button type="submit" class="main">Set up this server</button>
+</form>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### sign in
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<a class="button main" href="/signin/with/google?return=%2F">Continue with Google</a>
+<p class="quiet">New here? Signing in makes your account.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### password is ignored
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Sign in | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Sign in</h1>
+<a class="button main" href="/signin/with/google?return=%2F">Continue with Google</a>
+<p class="quiet">New here? Signing in makes your account.</p>
+<details>
+<summary>I run this server</summary>
+<div class="inside">
+<form method="post" action="/signin" class="stack">
+<input type="hidden" name="return" value="/"/>
+<input type="hidden" name="with" value="owner-key"/>
+<div class="field">
+<label for="key">Owner key</label>
+<input id="key" name="key" type="password" aria-describedby="key-hint" autocomplete="off" required=""/>
+<small id="key-hint">OWNER_KEY in this server&#39;s settings.</small>
+</div>
+<button type="submit" class="main">Sign in with the owner key</button>
+</form>
+</div>
+</details>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### forgot
+404
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Not found | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Not found</h1>
+<p>There is no page at this address.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### link
+404
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>This link no longer works | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>This link no longer works</h1>
+<p>Links work once, for a limited time. Ask the person who sent it for a new one.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### with Google
+303
+cache-control: no-store
+location: https://accounts.google.com/authorize?response_type=code&client_id=us&state=…&scope=openid+email+profile&redirect_uri=https%3A%2F%2Faccess.example.com%2Fcallback%2Fgoogle&nonce=…&code_challenge_method=S256&code_challenge=…
+strict-transport-security: max-age=31536000
+set-cookie: __Host-agent_access_oauth_state=…; Max-Age=600; Path=/; HttpOnly; Secure; SameSite=Lax
+
+### wrong state
+302
+content-type: application/json
+location: https://access.example.com/signin/error?error=state_mismatch
+strict-transport-security: max-age=31536000
+https://access.example.com/signin/error?error=email_not_verified&error_description=email_not_verified
+https://access.example.com/account
+
+### then /
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Home | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame">
+<header class="side">
+<a class="brand" href="/">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 3h14v18l-7-4-7 4z">
+</path>
+<circle cx="12" cy="8" r="1.5">
+</circle>
+</svg>Agent Access</a>
+<nav aria-label="Main">
+<div>
+<a class="item" href="/" aria-current="page">Home</a>
+<a class="item" href="/agents">Your agents</a>
+<a class="item" href="/account">Your account</a>
+</div>
+</nav>
+<form method="post" action="/signout">
+<small>mia@example.com</small>
+<button type="submit" class="text">Sign out</button>
+</form>
+</header>
+<main id="content">
+<h1>Hello, &lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt;</h1>
+<section aria-labelledby="organizations">
+<h2 id="organizations">Your organizations</h2>
+<p class="empty">You are in no organization yet. Create one to work with others, or open an invitation you were sent.</p>
+<form method="post" class="row">
+<div class="field">
+<label for="name">New organization</label>
+<input id="name" name="name" type="text" maxlength="100" required=""/>
+</div>
+<button type="submit" name="do" value="create" class="main">Create</button>
+</form>
+</section>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### then /account
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Your account | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame">
+<header class="side">
+<a class="brand" href="/">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 3h14v18l-7-4-7 4z">
+</path>
+<circle cx="12" cy="8" r="1.5">
+</circle>
+</svg>Agent Access</a>
+<nav aria-label="Main">
+<div>
+<a class="item" href="/">Home</a>
+<a class="item" href="/agents">Your agents</a>
+<a class="item" href="/account" aria-current="page">Your account</a>
+</div>
+</nav>
+<form method="post" action="/signout">
+<small>mia@example.com</small>
+<button type="submit" class="text">Sign out</button>
+</form>
+</header>
+<main id="content">
+<h1>Your account</h1>
+<dl class="stack">
+<div>
+<dt class="quiet">Name</dt>
+<dd>&lt;b onclick=&quot;x&quot;&gt;&amp;amp; &#39;O&#39; &lt;/script&gt;</dd>
+</div>
+<div>
+<dt class="quiet">Email</dt>
+<dd>mia@example.com </dd>
+</div>
+</dl>
+<section aria-labelledby="everywhere">
+<h2 id="everywhere">Sign out everywhere</h2>
+<p>Ends every session here and in all projects, also on this device. Your agents stay connected.</p>
+<form method="post">
+<button type="submit" name="do" value="sign-out" class="danger">Sign out everywhere</button>
+</form>
+</section>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### then /agents
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+strict-transport-security: max-age=31536000
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Your agents | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame">
+<header class="side">
+<a class="brand" href="/">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 3h14v18l-7-4-7 4z">
+</path>
+<circle cx="12" cy="8" r="1.5">
+</circle>
+</svg>Agent Access</a>
+<nav aria-label="Main">
+<div>
+<a class="item" href="/">Home</a>
+<a class="item" href="/agents" aria-current="page">Your agents</a>
+<a class="item" href="/account">Your account</a>
+</div>
+</nav>
+<form method="post" action="/signout">
+<small>mia@example.com</small>
+<button type="submit" class="text">Sign out</button>
+</form>
+</header>
+<main id="content">
+<h1>Your agents</h1>
+<section aria-labelledby="connected">
+<h2 id="connected">Connected</h2>
+<p class="empty">None yet. Add one of the addresses below in Claude, Codex or another agent, and it will send you here to allow it.</p>
+</section>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>

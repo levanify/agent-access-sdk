@@ -147,5 +147,11 @@ server died) ends by itself.
 | --- | --- |
 | `packages/client` | What a project installs: types, the three kinds of people, sign-in, sharing and its dialog, usage. It needs `effect` and nothing else, and the dialog needs nothing |
 | `packages/core` | The server: accounts, organizations, credits, OAuth, portal. Web APIs only |
+| `packages/cli` | The command `agent-access`, and the same for programs |
 | `targets/node` | Runs it on Node with SQLite or Postgres |
 | `examples/notes` | A small project that uses all of it |
+
+All of it is written with [Effect](https://effect.website). What goes in and out for others are promises: the server is a
+function from `Request` to `Promise<Response>`, and a host gives its database, mail and clock as promises. One file in each
+package, `promises.ts`, stands between the two. The library that signs people in (better-auth) keeps its own way of
+working, and only two files of `packages/core/src/auth/` speak to it.

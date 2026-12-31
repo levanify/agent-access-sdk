@@ -1,0 +1,519 @@
+
+### /healthz
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"ok":true}
+
+### /readyz
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"ok":true}
+
+### /payments/stripe
+405
+allow: POST
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":"Use POST."}
+
+### no signature
+400
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":"The signature is wrong or too old."}
+
+### wrong secret
+400
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":"The signature is wrong or too old."}
+
+### too old
+400
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":"The signature is wrong or too old."}
+
+### not JSON
+500
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Something broke | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Something broke</h1>
+<p>This is our fault. Try again soon.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### other
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### unpaid
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### no credits
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### credits that are none
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### credits as a number
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### paid
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### paid again
+200
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"received":true}
+
+### for nobody
+500
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Something broke | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="plain">
+<main id="content" class="narrow">
+<div class="stack">
+<h1>Something broke</h1>
+<p>This is our fault. Try again soon.</p>
+<a class="button main" href="/">Go to the start page</a>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### too large
+413
+cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+
+{"error":"Too large."}
+
+### usage
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self' https://checkout.stripe.com; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Usage | Acme | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame">
+<header class="side">
+<a class="brand" href="/">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 3h14v18l-7-4-7 4z">
+</path>
+<circle cx="12" cy="8" r="1.5">
+</circle>
+</svg>Agent Access</a>
+<nav aria-label="Main">
+<div>
+<a class="item" href="/">Home</a>
+<a class="item" href="/agents">Your agents</a>
+<a class="item" href="/account">Your account</a>
+</div>
+<div class="sub">
+<h2>Acme</h2>
+<a class="item" href="/organizations/org_#1">Overview</a>
+<a class="item" href="/organizations/org_#1/people">People</a>
+<a class="item" href="/organizations/org_#1/groups">Groups</a>
+<a class="item" href="/organizations/org_#1/usage" aria-current="page">Usage</a>
+<a class="item" href="/organizations/org_#1/products">Products</a>
+<a class="item" href="/organizations/org_#1/actions">Agent actions</a>
+<a class="item" href="/organizations/org_#1/settings">Settings</a>
+<a class="item" href="/organizations/org_#1/activity">Activity</a>
+</div>
+</nav>
+<form method="post" action="/signout">
+<small>ada@example.com</small>
+<button type="submit" class="text">Sign out</button>
+</form>
+</header>
+<main id="content">
+<h1>Usage</h1>
+<p>Everybody used <strong>0</strong> credits since the start of the month. 1,105 are left.</p>
+<section aria-labelledby="buy">
+<h2 id="buy">Buy credits</h2>
+<p>You pay on a page of Stripe. Your organization can use them as soon as it is paid.</p>
+<div class="row">
+<form method="post">
+<input type="hidden" name="pack" value="1000-1050-usd"/>
+<button type="submit" name="do" value="buy">1,000 for $10.50</button>
+</form>
+</div>
+</section>
+<section aria-labelledby="latest">
+<h2 id="latest">Latest</h2>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Who</th>
+<th scope="col">What</th>
+<th scope="col" class="number">Credits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Work<small>Boards</small>
+</td>
+<td class="number">5<small>reserved</small>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>
+
+### activity
+200
+cache-control: no-store
+content-security-policy: default-src 'none'; script-src 'nonce-…'; style-src 'nonce-…'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'
+content-type: text/html; charset=utf-8
+referrer-policy: same-origin
+x-content-type-options: nosniff
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Activity | Acme | Agent Access</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%231c2233%22%2F%3E%3Cpath%20d%3D%22M7%205h10v14l-5-3-5%203z%22%20fill%3D%22none%22%20stroke%3D%22%23e0b252%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E"/>
+<style nonce="…">55e131fced8d</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="frame">
+<header class="side">
+<a class="brand" href="/">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 3h14v18l-7-4-7 4z">
+</path>
+<circle cx="12" cy="8" r="1.5">
+</circle>
+</svg>Agent Access</a>
+<nav aria-label="Main">
+<div>
+<a class="item" href="/">Home</a>
+<a class="item" href="/agents">Your agents</a>
+<a class="item" href="/account">Your account</a>
+</div>
+<div class="sub">
+<h2>Acme</h2>
+<a class="item" href="/organizations/org_#1">Overview</a>
+<a class="item" href="/organizations/org_#1/people">People</a>
+<a class="item" href="/organizations/org_#1/groups">Groups</a>
+<a class="item" href="/organizations/org_#1/usage">Usage</a>
+<a class="item" href="/organizations/org_#1/products">Products</a>
+<a class="item" href="/organizations/org_#1/actions">Agent actions</a>
+<a class="item" href="/organizations/org_#1/settings">Settings</a>
+<a class="item" href="/organizations/org_#1/activity" aria-current="page">Activity</a>
+</div>
+</nav>
+<form method="post" action="/signout">
+<small>ada@example.com</small>
+<button type="submit" class="text">Sign out</button>
+</form>
+</header>
+<main id="content">
+<h1>Activity</h1>
+<div class="scroll">
+<table>
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Who</th>
+<th scope="col">What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Added 1,000 credits: Bought</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Added 5 credits: Bought</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Invited new@example.com as member</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Connected Harness to Boards</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Connected Script to Boards</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Connected Claude to Agent Kit</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Connected Claude to Boards</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Let everybody use Sites through Agent Kit: read, write</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Let everybody use Boards through Agent Kit: read, write</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Added 100 credits: Gift</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Added Mia to Design</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Created the group Design</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Noa</td>
+<td>Noa joined as member</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Invited noa@example.com as member</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Mia</td>
+<td>Mia joined as member</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Invited mia@example.com as member</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Ada</td>
+<td>Ada joined as admin</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Invited ada@example.com as admin</td>
+</tr>
+<tr>
+<td>
+<time datetime="2026-06-15T10:00:…Z">Jun 15, 2026, 10:00 AM UTC</time>
+</td>
+<td>Olive Owner</td>
+<td>Created the organization</td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+<dialog aria-labelledby="confirm-text">
+<form method="dialog">
+<p id="confirm-text">
+</p>
+<div class="row">
+<button type="submit" value="yes" class="main">Continue</button>
+<button type="submit" value="no">Cancel</button>
+</div>
+</form>
+</dialog>
+<script nonce="…">602efa550361</script>
+</body>
+</html>

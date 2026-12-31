@@ -1,15 +1,10 @@
-import type { Child } from "hono/jsx";
-import type { Invitation } from "../directory/invitations.ts";
-import type { OrganizationSummary } from "../directory/organizations.ts";
-import type { Account } from "../directory/people.ts";
-import type { Project } from "../directory/projects.ts";
-import { Field, htmlPage, Permission, Problem } from "../portal/layout.tsx";
-import type { AgentScope } from "./server.ts";
+/** The pages for signing in, for invitations and for letting an app in. */
+import type { Child } from "@agent-kit/product/html/jsx-runtime";
+import type { Shown } from "../portal/shown.ts";
+import { Field, Permission, Problem } from "../portal/views/layout.tsx";
+import { Products, WorksFor } from "./choices.tsx";
+import type { Button, Pages } from "./replies.ts";
 
-interface Button {
-  label: string;
-  href: string;
-}
 const Providers = ({ providers }: { providers: Button[] }) => (
   <>
     {providers.map(({ label, href }) => (
@@ -19,8 +14,12 @@ const Providers = ({ providers }: { providers: Button[] }) => (
     ))}
   </>
 );
-const narrow = (title: string, children: Child, status = 200, formsLeadTo: URL | null = null) =>
-  htmlPage({ title, person: null, children }, { status, formsLeadTo });
+const narrow = (
+  title: string,
+  children: Child,
+  status = 200,
+  formsLeadTo: URL | null = null,
+): Shown => ({ page: { title, person: null, children }, status, formsLeadTo });
 
 const NewPassword = () => (
   <Field
@@ -35,20 +34,7 @@ const NewPassword = () => (
   />
 );
 
-export function signInPage(page: {
-  returnTo: string;
-  /** Nobody runs this server yet: ask who they are along with the owner key. */
-  firstUse: boolean;
-  /** Empty on a server where people have passwords. */
-  providers: Button[];
-  /** Strangers may make an account by signing in. */
-  open: boolean;
-  /** People can ask for a new password themselves. */
-  canMail: boolean;
-  /** Where the person ends up after signing in, when that is a project. */
-  leadsTo: URL | null;
-  problem?: { text: string; status: number } | undefined;
-}): Promise<Response> {
+export function signInPage(page: Pages["signIn"]): Shown {
   const { returnTo, firstUse, providers, open, canMail, leadsTo, problem } = page;
   const passwords = providers.length === 0;
   const ownerForm = (
@@ -135,7 +121,7 @@ export function signInPage(page: {
   );
 }
 
-export const forgotPage = (problem?: { text: string; status: number }) =>
+export const forgotPage = ({ problem }: Pages["forgot"]) =>
   narrow(
     "Forgot your password?",
     <form method="post" class="stack">
@@ -151,7 +137,7 @@ export const forgotPage = (problem?: { text: string; status: number }) =>
     problem?.status,
   );
 
-export const linkPage = (link: { email: string; problem?: string | undefined }) =>
+export const linkPage = (link: Pages["link"]) =>
   narrow(
     "Choose a new password",
     <form method="post" class="stack">
@@ -169,15 +155,7 @@ export const linkPage = (link: { email: string; problem?: string | undefined }) 
   );
 
 /** Opening an invitation changes nothing: mail scanners and chat previews open links too. */
-export function invitationPage(page: {
-  invitation: Invitation;
-  person: Account | null;
-  providers: Button[];
-  /** Whoever holds the link may make the account here. */
-  create: boolean;
-  signIn: string;
-  problem?: string | undefined;
-}): Promise<Response> {
+export function invitationPage(page: Pages["invitation"]): Shown {
   const { invitation, person, providers, create, signIn, problem } = page;
   const what = invitation.role ? (
     <>
@@ -257,19 +235,7 @@ export const messagePage = (status: number, title: string, message: string) =>
     status,
   );
 
-export function consentPage(page: {
-  person: Account;
-  organizations: OrganizationSummary[];
-  project: Project;
-  clientName: string;
-  /** Host that vouches for the client's identity. Null when it registered itself. */
-  verifiedHost: string | null;
-  redirectUri: URL;
-  products: Choice[] | undefined;
-  scopes: AgentScope[];
-  /** Signed by better-auth. Sent back untouched with the answer. */
-  request: string;
-}): Promise<Response> {
+export function consentPage(page: Pages["consent"]): Shown {
   const { redirectUri: to, project, organizations } = page;
   // The server accepts plain http only for this computer.
   const local = to.protocol === "http:";
@@ -329,94 +295,5 @@ export function consentPage(page: {
     </form>,
     200,
     to,
-  );
-}
-
-/** An agent works for one organization, so that nothing of another can end up there. */
-export function WorksFor({
-  organizations,
-  businessOnly = false,
-}: {
-  businessOnly?: boolean;
-  organizations: { id: string; name: string }[];
-}) {
-  if (!organizations.length) return null;
-  return (
-    <fieldset>
-      <legend>It works for</legend>
-      {organizations.map(({ id, name }, index) => (
-        <label class="choice">
-          <input type="radio" name="organization" value={id} checked={index === 0} />
-          <span>{name}</span>
-        </label>
-      ))}
-      {!businessOnly && (
-        <label class="choice">
-          <input type="radio" name="organization" value="" />
-          <span>
-            Only me
-            <small>
-              What is yours alone, and what people outside your organizations shared with you.
-            </small>
-          </span>
-        </label>
-      )}
-    </fieldset>
-  );
-}
-
-interface Choice {
-  id: string;
-  name: string;
-  products: (Project & { personal: boolean })[];
-}
-export function Products({ choices }: { choices: Choice[] }) {
-  if (!choices.length) return <p>No products available. Ask your organization for access.</p>;
-  return (
-    <fieldset>
-      <legend>It works for</legend>
-      {choices.length > 1 && <input type="hidden" name="grouped" value="yes" />}
-      {choices.map(({ id, name, products }, index) => (
-        <div class="kit-choice">
-          <label class="choice">
-            <input type="radio" name="organization" value={id} checked={index === 0} />
-            <span>{name}</span>
-          </label>
-          <Targets products={products} suffix={choices.length > 1 ? `.${id}` : ""} />
-        </div>
-      ))}
-      <p>Connecting again replaces this app’s earlier organization and choices.</p>
-    </fieldset>
-  );
-}
-function Targets({ products, suffix }: { products: Choice["products"]; suffix: string }) {
-  return (
-    <fieldset>
-      <legend>Products this app may use in the selected organization</legend>
-      {products.map((product) => (
-        <label class="choice">
-          <input
-            type="checkbox"
-            name={`product${suffix}`}
-            value={product.id}
-            checked={!product.personal}
-          />
-          <span>
-            {product.name}
-            {product.personal && <small>Personal. Requires separate permission.</small>}
-          </span>
-        </label>
-      ))}
-      {products.some((p) => !p.personal) && (
-        <label class="choice">
-          <input type="checkbox" name={`allProducts${suffix}`} value="yes" checked />
-          <span>
-            Allow all current and future work products
-            <small>Personal products still require separate permission.</small>
-          </span>
-        </label>
-      )}
-      <p>Organization permissions and sharing still apply. Reconnect to change your choices.</p>
-    </fieldset>
   );
 }

@@ -1,9 +1,10 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ConnectedProject } from "@agent-access/client";
-import { afterAll, expect, test } from "vitest";
 import {
+  connectOperator,
+  ensureOrganization,
+  ensureProject,
   KIT_GATEWAY,
   PRODUCTS,
   projectAt,
@@ -13,7 +14,9 @@ import {
   settingsText,
   writeEnv,
   writeSettings,
-} from "../src/index.ts";
+} from "@agent-access/cli";
+import { AccessError, type ConnectedProject } from "@agent-access/client";
+import { afterAll, expect, test, vi } from "vitest";
 
 const folder = mkdtempSync(join(tmpdir(), "agent-access-parts-"));
 afterAll(() => rmSync(folder, { recursive: true }));
@@ -94,4 +97,56 @@ test("the products of Agent Kit can all be connected to one server", () => {
     ["kit", "gateway"],
     ["memory", "personal"],
   ]);
+});
+
+test("an operator and a fetch may give their answer without a promise", async () => {
+  const organizations = { organizations: [{ id: "org_1", name: "Acme" }] };
+  const direct = { address: "https://access.example.com", call: () => organizations };
+  expect(await ensureOrganization(direct as never, { name: "Acme" })).toBe("org_1");
+  const operator = connectOperator({
+    ...{ url: "https://access.example.com", ownerKey: "key" },
+    fetch: (() => Response.json(organizations)) as never,
+  });
+  expect(await operator.call("server", {})).toEqual(organizations);
+});
+
+test("an operator uses the key that it is given last, and says the code of every refusal", async () => {
+  const keys: (string | null)[] = [];
+  const to = {
+    ...{ url: "https://access.example.com", ownerKey: "first" },
+    fetch: async (_: unknown, init?: RequestInit) => {
+      keys.push(new Headers(init?.headers).get("authorization"));
+      return Response.json({ error: { code: "conflict" } }, { status: 409 });
+    },
+  };
+  const operator = connectOperator(to);
+  await expect(operator.call("server", {})).rejects.toMatchObject({
+    code: "conflict",
+    message: "",
+  });
+  to.ownerKey = "second";
+  await expect(operator.call("server", {})).rejects.toThrow(AccessError);
+  expect(keys).toEqual(["Bearer first", "Bearer second"]);
+});
+
+test("an odd answer about a secret is no refusal of Agent Access", async () => {
+  const wanted = {
+    ...{ name: "Notes", kind: "work" as const, url: "https://notes.example.com", scopes: [] },
+    ...{ callback: "https://notes.example.com/access/callback", resource: null },
+  };
+  const project = { ...wanted, id: "project_1" };
+  const call = async () => ({ url: "https://access.example.com", projects: [project] });
+  const operator = { address: "https://access.example.com", call } as never;
+  const settings = {
+    ...{ AGENT_ACCESS_URL: "https://access.example.com", AGENT_ACCESS_ID: "project_1" },
+    AGENT_ACCESS_SECRET: "s",
+  };
+  const answer = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 500 }));
+  const failure: unknown = await ensureProject(operator, wanted, { settings }).catch((why) => why);
+  answer.mockRestore();
+  expect(failure).toBeInstanceOf(Error);
+  expect(failure).not.toBeInstanceOf(AccessError);
+  expect(failure).toMatchObject({
+    message: "Agent Access answered 500 when it was asked about a secret.",
+  });
 });

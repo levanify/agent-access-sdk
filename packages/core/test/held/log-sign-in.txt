@@ -1,0 +1,5 @@
+2026-06-15T10:00:…Z ERROR [Better Auth]: Content-Type "text/plain;charset=UTF-8" is not allowed. Allowed types: application/x-www-form-urlencoded
+2026-06-15T10:00:…Z ERROR [Better Auth]: Content-Type "text/plain;charset=UTF-8" is not allowed. Allowed types: application/json
+2026-06-15T10:00:…Z ERROR [Better Auth]: Content-Type "text/plain;charset=UTF-8" is not allowed. Allowed types: application/json
+2026-06-15T10:00:…Z ERROR [Better Auth]: Content-Type "text/plain;charset=UTF-8" is not allowed. Allowed types: application/json
+2026-06-15T10:00:…Z ERROR [Better Auth]: Failed to parse state BetterAuthError: State mismatch: OAuth state parameter does not match stored state

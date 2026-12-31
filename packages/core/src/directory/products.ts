@@ -1,25 +1,19 @@
 /** Which products people may use through Kit. The operator permits them for each organization. */
-import {
-  AccessError,
-  type OperatorApi,
-  type Permit,
-  type Principal,
-  type Scope,
-} from "@agent-access/client";
-import { all, first, guard, guarded, sql } from "../db/sql.ts";
-import { newId } from "../ids.ts";
-import type { Context, Statement } from "../ports.ts";
+
+import type { OperatorApi, Permit, Principal, Scope } from "@agent-access/client";
+import { Effect } from "effect";
+import { all, batch, first, guarded } from "../db/database.ts";
+import { guard, sql } from "../db/statement.ts";
+import { refused } from "../errors.ts";
+import { currentTime } from "../host.ts";
+import type { Statement } from "../ports.ts";
+import { storedTexts } from "../stored.ts";
+import { newId } from "../tokens.ts";
 import { logged } from "./activity.ts";
 import { identityOf } from "./identity.ts";
-import type { Account } from "./people.ts";
-import {
-  freeHandle,
-  onlyScopes,
-  type Project,
-  projectById,
-  projects,
-  requireOperator,
-} from "./projects.ts";
+import { freeHandle, projectById, projects, requireOperator } from "./projects.ts";
+import { chosenAs, isProduct, onlyScopes } from "./rules.ts";
+import type { Account, Project } from "./types.ts";
 
 interface PermitRow {
   project_id: string;
@@ -29,24 +23,22 @@ interface PermitRow {
 const toPermit = (row: PermitRow): Permit => ({
   project: row.project_id,
   principal: row.principal as Principal,
-  scopes: onlyScopes(JSON.parse(row.scopes) as string[]),
+  scopes: onlyScopes(storedTexts(row.scopes)),
 });
 
-export async function permitsOf({ ports }: Context, organization: string): Promise<Permit[]> {
-  const rows = await all<PermitRow>(
-    ports.db,
+export const permitsOf = Effect.fn("products.permitsOf")(function* (organization: string) {
+  const rows = yield* all<PermitRow>(
     sql`SELECT project_id, principal, scopes FROM product_permits
         WHERE organization_id = ${organization} ORDER BY project_id, principal`,
   );
   return rows.map(toPermit);
-}
-export async function everyPermit({ ports }: Context): Promise<Permit[]> {
-  const rows = await all<PermitRow>(
-    ports.db,
+});
+export const everyPermit = Effect.fn("products.everyPermit")(function* () {
+  const rows = yield* all<PermitRow>(
     sql`SELECT project_id, principal, scopes FROM product_permits ORDER BY project_id, principal`,
   );
   return rows.map(toPermit);
-}
+});
 
 /** Finds an organization, a group or a member, with its organization and what people read there. */
 function findPrincipal(principal: Principal): Statement {
@@ -59,48 +51,43 @@ function findPrincipal(principal: Principal): Statement {
                WHERE m.organization_id = ${one} AND m.person_id = ${person}`;
   return sql`SELECT id AS organization, 'everybody' AS who FROM organizations WHERE id = ${one}`;
 }
-async function named({ ports }: Context, principal: Principal) {
-  const found = await first<{ organization: string; who: string }>(
-    ports.db,
-    findPrincipal(principal),
-  );
+const named = Effect.fnUntraced(function* (principal: Principal) {
+  const found = yield* first<{ organization: string; who: string }>(findPrincipal(principal));
   if (found) return found;
-  throw new AccessError(
+  return yield* refused(
     "not_found",
     "There is no such organization, group or member. Reload the page.",
   );
-}
+});
 
-export const isProduct = ({ resource, kind }: Project) => resource !== null && kind !== "gateway";
 /** What can be given of what somebody wants to give. No scopes stays none. */
-function offered(product: Project, wanted: readonly Scope[]): Scope[] {
+const offered = Effect.fnUntraced(function* (product: Project, wanted: readonly Scope[]) {
   if (!isProduct(product))
-    throw new AccessError("invalid", `Agents do not use ${product.name} through Kit.`);
+    return yield* refused("invalid", `Agents do not use ${product.name} through Kit.`);
   const scopes = product.scopes.filter((scope) => wanted.includes(scope));
   if (wanted.length && !scopes.includes("read"))
-    throw new AccessError("invalid", "Whoever may use a product may at least read in it.");
+    return yield* refused("invalid", "Whoever may use a product may at least read in it.");
   return scopes;
-}
+});
 
 /** Replaces what this principal could do with the product. No scopes ends it. */
-export async function permit(ctx: Context, by: Account, wanted: Permit): Promise<void> {
-  requireOperator(by);
-  const product = await projectById(ctx, wanted.project);
-  const scopes = offered(product, wanted.scopes);
-  const { organization, who } = await named(ctx, wanted.principal);
+export const permit = Effect.fn("products.permit")(function* (by: Account, wanted: Permit) {
+  yield* requireOperator(by);
+  const product = yield* projectById(wanted.project);
+  const scopes = yield* offered(product, wanted.scopes);
+  const { organization, who } = yield* named(wanted.principal);
   if (!scopes.length) {
-    await ctx.ports.db.batch([
+    yield* batch([
       sql`DELETE FROM product_permits
           WHERE project_id = ${product.id} AND principal = ${wanted.principal}`,
-      logged(ctx, organization, by.id, "product.ended", { product: product.name, who }),
+      yield* logged(organization, by.id, "product.ended", { product: product.name, who }),
     ]);
     return;
   }
   const principal = findPrincipal(wanted.principal);
   // Those from before there were handles have none.
-  const handle = product.handle ?? (await freeHandle(ctx, product.name));
-  await guarded(
-    ctx.ports.db,
+  const handle = product.handle ?? (yield* freeHandle(product.name));
+  yield* guarded(
     [
       guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`),
       // Whoever is invited again would find it waiting for them.
@@ -109,40 +96,37 @@ export async function permit(ctx: Context, by: Account, wanted: Permit): Promise
       sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
           VALUES (${product.id}, ${wanted.principal}, ${organization}, ${JSON.stringify(scopes)})
           ON CONFLICT (project_id, principal) DO UPDATE SET scopes = excluded.scopes`,
-      logged(ctx, organization, by.id, "product.permitted", {
+      yield* logged(organization, by.id, "product.permitted", {
         product: product.name,
         who,
         scopes,
       }),
     ],
-    () => new AccessError("conflict", "Something was removed meanwhile. Reload the page."),
+    () => refused("conflict", "Something was removed meanwhile. Reload the page."),
   );
-}
+});
 
 /** Permits a product in every new organization, and with `existing` in those that are there. */
-export async function setStandard(
-  ctx: Context,
+export const setStandard = Effect.fn("products.setStandard")(function* (
   by: Account,
   { project, scopes: wanted, existing }: OperatorApi["standard"]["input"],
-): Promise<void> {
-  requireOperator(by);
-  const product = await projectById(ctx, project);
+) {
+  yield* requireOperator(by);
+  const product = yield* projectById(project);
   if (!wanted.length) {
     if (existing)
-      throw new AccessError(
+      return yield* refused(
         "invalid",
         "Without scopes, new organizations do not get it any more. End it one by one in those that have it.",
       );
-    await ctx.ports.db.batch([sql`UPDATE projects SET standard = NULL WHERE id = ${product.id}`]);
+    yield* batch([sql`UPDATE projects SET standard = NULL WHERE id = ${product.id}`]);
     return;
   }
-  const scopes = offered(product, wanted);
-  const handle = product.handle ?? (await freeHandle(ctx, product.name));
+  const scopes = yield* offered(product, wanted);
+  const handle = product.handle ?? (yield* freeHandle(product.name));
   const there = guard(sql`EXISTS (SELECT 1 FROM projects WHERE id = ${product.id})`);
-  const gone = () =>
-    new AccessError("conflict", "That product was removed meanwhile. Reload the page.");
-  await guarded(
-    ctx.ports.db,
+  const gone = () => refused("conflict", "That product was removed meanwhile. Reload the page.");
+  yield* guarded(
     [
       there,
       sql`UPDATE projects SET standard = ${JSON.stringify(scopes)}, handle = COALESCE(handle, ${handle})
@@ -155,13 +139,12 @@ export async function setStandard(
   // reads what that writes, so on a busy server Postgres would never let it through. From here on new
   // ones get the product by themselves. If this one fails, doing it again gives it to the rest.
   const detail = JSON.stringify({ product: product.name, who: "everybody", scopes });
-  await guarded(
-    ctx.ports.db,
+  yield* guarded(
     [
       there,
       // As `logged`, for each organization that gets it now.
       sql`INSERT INTO activity (id, organization_id, at, person_id, action, detail)
-          SELECT ${newId("act")} || '_' || o.id, o.id, ${ctx.ports.now().toISOString()}, ${by.id},
+          SELECT ${yield* newId("act")} || '_' || o.id, o.id, ${(yield* currentTime).toISOString()}, ${by.id},
                  'product.permitted', ${detail}
           FROM organizations o WHERE NOT EXISTS (SELECT 1 FROM product_permits
             WHERE project_id = ${product.id} AND principal = 'organization:' || o.id)`,
@@ -171,21 +154,16 @@ export async function setStandard(
     ],
     gone,
   );
-}
-
-export interface Product extends Project {
-  handle: string;
-  resource: string;
-  personal: boolean;
-}
+});
 
 /** What somebody may use in an organization, with the scopes that all their permits add up to. */
-export async function permittedProducts(
-  ctx: Context,
+export const permittedProducts = Effect.fn("products.permittedProducts")(function* (
   organization: string,
   principals: readonly Principal[],
-): Promise<Product[]> {
-  const [everything, permits] = await Promise.all([projects(ctx), permitsOf(ctx, organization)]);
+) {
+  const [everything, permits] = yield* Effect.all([projects(), permitsOf(organization)], {
+    concurrency: 8,
+  });
   const mine = permits.filter(({ principal }) => principals.includes(principal));
   return everything.flatMap((project) => {
     const { resource, handle } = project;
@@ -195,53 +173,36 @@ export async function permittedProducts(
     if (!scopes.includes("read")) return [];
     return [{ ...project, resource, handle, scopes, personal: project.kind === "personal" }];
   });
-}
+});
 
-export async function availableProducts(
-  ctx: Context,
+export const availableProducts = Effect.fn("products.availableProducts")(function* (
   person: string,
   organization: string,
-): Promise<Product[]> {
-  const identity = await identityOf(ctx, person, { organization });
-  return identity ? permittedProducts(ctx, organization, identity.principals) : [];
-}
+) {
+  const identity = yield* identityOf(person, { organization });
+  return identity ? yield* permittedProducts(organization, identity.principals) : [];
+});
 
 /** Keep each organization's defaults separate even when the same person belongs to both. */
-export async function productChoices(
-  ctx: Context,
+export const productChoices = Effect.fn("products.productChoices")(function* (
   person: string,
   organizations: { id: string; name: string }[],
 ) {
   const choices = [];
   for (const org of organizations) {
-    const products = await availableProducts(ctx, person, org.id);
+    const products = yield* availableProducts(person, org.id);
     if (products.length) choices.push({ ...org, products });
   }
   return choices;
-}
-
-/** How a connection keeps what somebody chose. Personal products are never part of "*". */
-const chosenAs = ({ id, personal }: Product) => (personal ? `private:${id}` : id);
-export const isChosen = (targets: readonly string[], product: Product) =>
-  targets.includes(chosenAs(product)) || (!product.personal && targets.includes("*"));
-
-export function chosenProducts(form: URLSearchParams) {
-  const org = form.get("organization");
-  const suffix = form.has("grouped") ? `.${org}` : "";
-  return [
-    ...form.getAll(`product${suffix}`).filter((id) => id !== "*"),
-    ...(form.get(`allProducts${suffix}`) === "yes" ? ["*"] : []),
-  ];
-}
+});
 
 /** What is kept of a choice. Refused when nothing of it is available. */
-export async function targetsOf(
-  ctx: Context,
+export const targetsOf = Effect.fn("products.targetsOf")(function* (
   person: string,
   organization: string,
   chosen: readonly string[],
-): Promise<string[]> {
-  const available = await availableProducts(ctx, person, organization);
+) {
+  const available = yield* availableProducts(person, organization);
   const work = available.filter(({ personal }) => !personal);
   // Somebody who unticks one product means it, whatever the box for all of them says.
   const everything =
@@ -251,6 +212,6 @@ export async function targetsOf(
     .map(chosenAs);
   if (everything) targets.push("*");
   if (!targets.length)
-    throw new AccessError("forbidden", "Choose a product available in this organization.");
+    return yield* refused("forbidden", "Choose a product available in this organization.");
   return targets.sort();
-}
+});

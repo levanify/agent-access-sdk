@@ -1,25 +1,33 @@
 /** What both APIs share: a JSON body in, and JSON or a refusal out. */
-import { AccessError, type ErrorCode } from "@agent-access/client";
-import { z } from "zod";
-import { readText } from "../auth/request.ts";
+import type { ErrorCode } from "@agent-access/client";
+import type { AccessFailure } from "@agent-access/client/effect";
+import type { Problem } from "@agent-kit/product/effect/schema";
+import { Effect, Schema } from "effect";
+import { type DatabaseFailed, refused } from "../errors.ts";
+import { readSent } from "./body.ts";
 import { json } from "./respond.ts";
 
 export const refuse = (code: ErrorCode, message: string, status: number, headers = {}) =>
   json({ error: { code, message } }, status, headers);
 
-export async function answer(
+export const wrong = (problem: Problem | undefined) =>
+  refused("invalid", `${problem?.path.join(".") || "The body"}: ${problem?.message}`);
+
+const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+export const answer = <R>(
   request: Request,
-  run: (body: unknown) => Promise<unknown>,
-): Promise<Response> {
-  try {
-    return json(await run(JSON.parse(await readText(request))));
-  } catch (error) {
-    if (error instanceof AccessError) return refuse(error.code, error.message, error.status);
-    if (error instanceof SyntaxError) return refuse("invalid", "The body must be JSON.", 400);
-    if (error instanceof z.ZodError) {
-      const [issue] = error.issues;
-      return refuse("invalid", `${issue?.path.join(".") || "The body"}: ${issue?.message}`, 400);
-    }
-    throw error;
-  }
-}
+  run: (body: unknown) => Effect.Effect<unknown, AccessFailure | DatabaseFailed, R>,
+) =>
+  readSent(request).pipe(
+    Effect.flatMap((text) =>
+      Effect.catchTag(decode(text), "SchemaError", () =>
+        Effect.fail(refused("invalid", "The body must be JSON.")),
+      ),
+    ),
+    Effect.flatMap(run),
+    Effect.map((given) => json(given)),
+    Effect.catchTags({ AccessRefused: refusal, AccessUnreachable: refusal }),
+  );
+const refusal = ({ code, message, status }: AccessFailure) =>
+  Effect.succeed(refuse(code, message, status));

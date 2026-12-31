@@ -1,10 +1,13 @@
 /** Ways in that a security review found. Each of these worked once. */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { all, sql } from "../src/db/sql.ts";
 import { type Provider, readConfig, type Sql } from "../src/index.ts";
 import { pretendProvider } from "./provider.ts";
 import {
+  acceptAsNew,
   askConsent,
   Browser,
+  connectAgent,
   idOf,
   interruptible,
   join,
@@ -34,12 +37,12 @@ const company: Provider = {
 async function withCompany() {
   const pretend = await pretendProvider(company.issuer, company.clientId);
   vi.stubGlobal("fetch", pretend.answer);
-  const all = await acme({ providers: [company] });
+  const server = await acme({ providers: [company] });
   const signIn = async (claims: Record<string, unknown>) => {
-    const browser = new Browser(all.world);
+    const browser = new Browser(server.world);
     return { browser, at: await pretend.signIn(browser, "company", claims) };
   };
-  return { ...all, signIn };
+  return { ...server, signIn };
 }
 
 describe("a company's sign-in provider", () => {
@@ -75,6 +78,19 @@ describe("a company's sign-in provider", () => {
     expect((await signIn({ ...ceo, xms_edov: true })).at).toBe(`${testConfig.appOrigin}/`);
   });
 
+  test("only says who it is: no key to it is stored, not the second time either", async () => {
+    const { world, signIn } = await withCompany();
+    const bob = { sub: "7", name: "Bob", email: "bob@contoso.example" };
+    for (let time = 0; time < 2; time++) {
+      expect((await signIn(bob)).at).toBe(`${testConfig.appOrigin}/`);
+      const accounts = await all(
+        world.ports.db,
+        sql`SELECT access_token, refresh_token, id_token FROM auth_account WHERE account_id = '7'`,
+      );
+      expect(accounts).toEqual([{ access_token: null, refresh_token: null, id_token: null }]);
+    }
+  });
+
   test("does not bring back somebody whom the operator removed", async () => {
     const { world, olive, boards, signIn } = await withCompany();
     const bob = { sub: "7", name: "Bob", email: "bob@contoso.example" };
@@ -107,6 +123,106 @@ test("an invitation from before does not bring back a member who was removed", a
   await olive.submit(people, "remove", { person });
   expect((await bob.post(item.url ?? "")).status).toBe(404);
   expect((await world.principals(boards, person)).join()).not.toContain("invite:");
+});
+
+test("an organization keeps an admin, also when the only other one steps down in the same moment", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const people = `/organizations/${id}/people`;
+  const [oliveId, mia] = [
+    await idOf(olive, boards),
+    await join(olive, id, { name: "Mia", email: "mia@example.com" }),
+  ];
+  const miaId = await idOf(mia, boards);
+  const stepDown = { do: "role", person: oliveId, role: "member" };
+  for (const alone of [stepDown, { do: "remove", person: oliveId }])
+    expect((await olive.post(people, alone)).status, alone.do).toBe(409);
+  expect((await olive.post(`/organizations/${id}`, { do: "leave" })).status).toBe(409);
+
+  await olive.submit(people, "role", { person: miaId, role: "admin" });
+  interrupt.before("role = 'admin' AND person_id <>", () =>
+    mia.submit(people, "role", { person: miaId, role: "member" }),
+  );
+  expect((await olive.post(people, stepDown)).status).toBe(409);
+  expect(interrupt.happened()).toBe(true);
+  expect(await olive.page(people)).toContain("Admin</span>");
+  expect((await world.principals(boards, oliveId)).join()).toContain(`organization:${id}`);
+});
+
+test("an agent is nobody when its person is removed while it is asked about", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+  const person = await idOf(mia, boards);
+  const { access_token: token } = await connectAgent(mia, boards, id);
+  expect((await world.ask(boards, "agent", { token })).status).toBe(200);
+  interrupt.before("m.role, o.share_outside", () =>
+    olive.submit(`/organizations/${id}/people`, "remove", { person }),
+  );
+  const answer = await world.ask(boards, "agent", { token });
+  expect(interrupt.happened()).toBe(true);
+  const unknown = await world.ask(boards, "agent", { token: "nobody's" });
+  expect([answer.status, await answer.json()]).toEqual([404, await unknown.json()]);
+});
+
+test("an invitation that is withdrawn while somebody accepts it lets nobody in", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const bob = await join(olive, await organization(olive, "Other"), {
+    ...{ name: "Bob", email: "bob@example.com" },
+  });
+  const people = `/organizations/${id}/people`;
+  const link = shown(await olive.submit(people, "invite", { email: "bob@example.com" }));
+  const waiting = /name="id" value="(inv_\w+)"/.exec(await olive.page(people))?.[1] ?? "";
+  interrupt.before("UPDATE invitations SET accepted_by", () =>
+    olive.submit(people, "withdraw", { id: waiting }),
+  );
+  expect((await bob.post(link)).status).toBe(404);
+  expect(interrupt.happened()).toBe(true);
+  expect(await world.principals(boards, await idOf(bob, boards))).not.toContain(
+    `organization:${id}`,
+  );
+});
+
+test("an address can be tried a thousand times in an hour, from however many networks", async () => {
+  const { world, olive, id } = await acme();
+  await join(olive, id, { name: "Bob", email: "bob@example.com" });
+  const from = async (address: string, password: string) => {
+    const browser = Object.assign(new Browser(world), { address });
+    return (await browser.post("/signin", { email: "bob@example.com", password })).status;
+  };
+  expect(await from("198.51.100.1", "wrong")).toBe(403);
+  const count = (to: number) =>
+    world.ports.db.batch([
+      { sql: "UPDATE attempts SET count = ? WHERE bucket LIKE 'sign-in-to:%'", params: [to] },
+    ]);
+  await count(999);
+  expect(await from("198.51.100.2", PASSWORD)).toBe(303);
+  expect(await from("198.51.100.3", PASSWORD)).toBe(429);
+});
+
+test("who took an invitation without confirming the address is not known by it", async () => {
+  const { world, olive, id, boards } = await acme();
+  // Only what the operator sends counts as a proof of the address.
+  const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+  const invite = async (about: string) =>
+    world.call(boards, "invite", {
+      ...{ person: await idOf(mia, boards), organization: id, email: "eve@example.com" },
+      ...{ about, returnTo: `${boards.origin}/b/${about}` },
+    });
+  const { url } = await invite("one");
+  const eve = await acceptAsNew(world, url ?? "", "Eve");
+  // Whoever had the link chose this name. The address may be somebody else's.
+  const next = await invite("two");
+  expect(next).toMatchObject({ url: expect.any(String), listed: { waiting: true } });
+  expect(next.listed.name).toBe("eve@example.com");
+  await world.ports.db.batch([
+    {
+      sql: "UPDATE auth_user SET email_verified = 1 WHERE id = ?",
+      params: [await idOf(eve, boards)],
+    },
+  ]);
+  expect(await invite("three")).toMatchObject({ url: null, listed: { name: "Eve" } });
 });
 
 /** Mia holds an account with Ann's address, which nobody has confirmed. */
@@ -202,6 +318,24 @@ describe("a stranger cannot shut others out", () => {
     expect(await registerAgent(world)).toBeTruthy();
     // A thousand registrations, which a busy computer needs time for.
   }, 60_000);
+});
+
+test("the audit log takes a trace only when it is an id, and never what somebody wrote", async () => {
+  const { world, boards } = await acme();
+  const told: object[] = [];
+  world.ports.audit = (entry) => void told.push(entry);
+  const id = "0190cafe-0000-4000-8000-000000000001";
+  for (const trace of [id, "mia@example.com", `${id} mia@example.com`])
+    await world.fetch("/v1/describe", {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`${boards.id}:${boards.secret}`)}`,
+        "x-kit-trace": trace,
+      },
+      body: JSON.stringify({ principals: [] }),
+    });
+  const line = { operation: "describe", project: boards.id, status: 200, ms: expect.any(Number) };
+  expect(told).toEqual([{ ...line, trace: id }, line, line]);
 });
 
 test("one person cannot make the server send requests without end", async () => {

@@ -12,7 +12,9 @@
     "test:containers": "tsx test/containers.ts"
   },
   "dependencies": {
+    "@agent-access/client": "workspace:*",
     "@agent-access/core": "workspace:*",
+    "effect": "4.2.3",
     "nodemailer": "11.1.0",
     "pg": "8.23.1"
   },
