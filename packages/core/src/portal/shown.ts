@@ -31,6 +31,8 @@ export interface Shown {
     children?: Child;
   };
   status: number;
+  /** To send with the page. */
+  cookies?: string[];
   /** Where a form on it may end up besides here. */
   formsLeadTo: URL | null;
 }

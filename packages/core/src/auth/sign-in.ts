@@ -1,5 +1,5 @@
 /** Signing in and out, with the owner key, a password, a link or a provider. */
-import { Effect } from "effect";
+import { Console, Effect, Schedule } from "effect";
 import { batch } from "../db/database.ts";
 import {
   checkPassword,
@@ -214,11 +214,34 @@ export const answerLink = Effect.fn("auth.answerLink")(function* (request: Reque
   return id ? yield* startSession(request, id, null) : deadLink();
 });
 
-export const signOut = Effect.fn("auth.signOut")(function* (request: Request) {
-  yield* readForm(request);
+/** Asks afterwards whether the session is gone: better-auth answers the same when the database failed. */
+const endSession = Effect.fnUntraced(function* (request: Request) {
   const server = yield* (yield* Servers).agents;
   const { headers } = yield* asked(() =>
     server.api.signOut({ headers: request.headers, returnHeaders: true }),
   );
-  return redirect(`${(yield* Settings).appOrigin}/signin`, headers);
+  const unknown = () => Effect.succeed(false);
+  const ended = yield* currentPerson(request).pipe(
+    Effect.map((person) => person === null),
+    Effect.catchTags({ SignInFailed: unknown, DatabaseFailed: unknown }),
+  );
+  return { headers, ended };
+});
+/** Half a minute in all, each time waiting twice as long. */
+const AGAIN = { times: 5, schedule: Schedule.exponential("1 second") };
+
+export const signOut = Effect.fn("auth.signOut")(function* (request: Request) {
+  yield* readForm(request);
+  const { headers, ended } = yield* endSession(request);
+  if (ended) return redirect(`${(yield* Settings).appOrigin}/signin`, headers);
+  yield* Console.error("A session could not be ended, because the database failed.");
+  yield* (yield* Later).after(
+    endSession(request).pipe(Effect.repeat({ ...AGAIN, until: (tried) => tried.ended })),
+  );
+  return message(
+    503,
+    "You are signed out only in this browser",
+    "Our database did not answer, so your session may still be valid for somebody who has a copy of it. We go on trying to end it. To be sure, sign in again and choose “Sign out everywhere” in your account.",
+    headers.getSetCookie(),
+  );
 });

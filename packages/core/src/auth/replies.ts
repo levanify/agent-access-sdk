@@ -58,7 +58,7 @@ export interface Pages {
     /** Signed by better-auth. Sent back untouched with the answer. */
     request: string;
   };
-  message: { status: number; title: string; message: string };
+  message: { status: number; title: string; message: string; cookies: string[] };
 }
 export type PageName = keyof Pages;
 
@@ -72,5 +72,5 @@ export const page = <Name extends PageName>(name: Name, given: Pages[Name]): Pag
   name,
   given,
 });
-export const message = (status: number, title: string, text: string) =>
-  page("message", { status, title, message: text });
+export const message = (status: number, title: string, text: string, cookies: string[] = []) =>
+  page("message", { status, title, message: text, cookies });
