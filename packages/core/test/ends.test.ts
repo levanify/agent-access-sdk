@@ -81,6 +81,12 @@ async function agentCode() {
   const form = { grant_type: "authorization_code", code, redirect_uri: AGENT_CALLBACK, resource };
   return { client, form: { ...form, code_verifier: VERIFIER } };
 }
+/** What an agent does when its token is over. The same refresh token each time. */
+async function refreshing() {
+  const { client, form } = await agentCode();
+  const { refresh_token = "" } = await agentTokens(c.world, client, form);
+  return () => agentTokens(c.world, client, { grant_type: "refresh_token", refresh_token });
+}
 /** The code that a product gets when somebody signs in to it. */
 async function signInCode() {
   const { boards } = c.projects;
@@ -105,6 +111,8 @@ const exchange = async (form: Record<string, string>, project = c.projects.board
 interface Kind {
   /** Makes one, and gives what uses it and says whether that worked. */
   make(): Promise<() => Promise<boolean>>;
+  /** Three uses at the same moment, where using it moves the clock: what works of all that they gave. */
+  together?: () => Promise<boolean[]>;
   /** Null when it works until somebody ends it. */
   lasts: number | null;
   once?: true;
@@ -191,17 +199,22 @@ const KINDS: Record<string, Kind> = {
   },
   "the refresh token of an agent": {
     async make() {
-      const { client, form } = await agentCode();
-      const { refresh_token = "" } = await agentTokens(c.world, client, form);
+      const refresh = await refreshing();
       return async () => {
-        const next = await agentTokens(c.world, client, {
-          grant_type: "refresh_token",
-          refresh_token,
-        });
+        const next = await refresh();
         // An answer that was lost can be fetched again for half a minute.
         wait(MINUTE);
         return agentWorks(c.projects.boards, next.access_token);
       };
+    },
+    async together() {
+      const refresh = await refreshing();
+      const answers = await Promise.all([refresh(), refresh(), refresh()]);
+      // Not before all have their answer: to one that is still on its way, a minute would make this a
+      // token that comes back late, and that ends everything.
+      wait(MINUTE);
+      const given = new Set(answers.map(({ access_token }) => access_token));
+      return Promise.all([...given].map((token) => agentWorks(c.projects.boards, token)));
     },
     ...{ lasts: 30 * DAY, once: true, endedBy: LOST },
   },
@@ -229,7 +242,7 @@ const KINDS: Record<string, Kind> = {
   },
 };
 
-describe.each(Object.entries(KINDS))("%s", (_, { make, lasts, once, endedBy }) => {
+describe.each(Object.entries(KINDS))("%s", (_, { make, together, lasts, once, endedBy }) => {
   test("works until its time is over", async () => {
     const works = await make();
     wait(lasts === null ? 3650 * DAY : lasts - 2_000);
@@ -248,9 +261,9 @@ describe.each(Object.entries(KINDS))("%s", (_, { make, lasts, once, endedBy }) =
     if (!once) return;
     await c.reset();
     setClock(c.world.ports.clock.getTime() + 5_000);
-    const race = await make();
-    const all = await Promise.all([race(), race(), race()]);
-    expect(all.filter(Boolean)).toHaveLength(1);
+    const race = together ? null : await make();
+    const all = race ? await Promise.all([race(), race(), race()]) : await together?.();
+    expect(all?.filter(Boolean)).toHaveLength(1);
   });
 
   test.each(Object.keys(ENDS) as End[])("after %s", async (end) => {
