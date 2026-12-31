@@ -109,6 +109,25 @@ test("an invitation from before does not bring back a member who was removed", a
   expect((await world.principals(boards, person)).join()).not.toContain("invite:");
 });
 
+test("an invitation that is withdrawn while somebody accepts it lets nobody in", async () => {
+  const interrupt = interruptible();
+  const { world, olive, id, boards } = await acme({}, interrupt.db);
+  const bob = await join(olive, await organization(olive, "Other"), {
+    ...{ name: "Bob", email: "bob@example.com" },
+  });
+  const people = `/organizations/${id}/people`;
+  const link = shown(await olive.submit(people, "invite", { email: "bob@example.com" }));
+  const waiting = /name="id" value="(inv_\w+)"/.exec(await olive.page(people))?.[1] ?? "";
+  interrupt.before("UPDATE invitations SET accepted_by", () =>
+    olive.submit(people, "withdraw", { id: waiting }),
+  );
+  expect((await bob.post(link)).status).toBe(404);
+  expect(interrupt.happened()).toBe(true);
+  expect(await world.principals(boards, await idOf(bob, boards))).not.toContain(
+    `organization:${id}`,
+  );
+});
+
 /** Mia holds an account with Ann's address, which nobody has confirmed. */
 async function squatted(db?: Sql) {
   const all = await acme({}, db);
