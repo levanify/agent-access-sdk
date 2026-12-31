@@ -1,5 +1,6 @@
 /** Ways in that a security review found. Each of these worked once. */
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { all, sql } from "../src/db/sql.ts";
 import { type Provider, readConfig, type Sql } from "../src/index.ts";
 import { pretendProvider } from "./provider.ts";
 import {
@@ -36,12 +37,12 @@ const company: Provider = {
 async function withCompany() {
   const pretend = await pretendProvider(company.issuer, company.clientId);
   vi.stubGlobal("fetch", pretend.answer);
-  const all = await acme({ providers: [company] });
+  const server = await acme({ providers: [company] });
   const signIn = async (claims: Record<string, unknown>) => {
-    const browser = new Browser(all.world);
+    const browser = new Browser(server.world);
     return { browser, at: await pretend.signIn(browser, "company", claims) };
   };
-  return { ...all, signIn };
+  return { ...server, signIn };
 }
 
 describe("a company's sign-in provider", () => {
@@ -75,6 +76,19 @@ describe("a company's sign-in provider", () => {
       expect(location(await browser.send("/"))).toContain("/signin");
     }
     expect((await signIn({ ...ceo, xms_edov: true })).at).toBe(`${testConfig.appOrigin}/`);
+  });
+
+  test("only says who it is: no key to it is stored, not the second time either", async () => {
+    const { world, signIn } = await withCompany();
+    const bob = { sub: "7", name: "Bob", email: "bob@contoso.example" };
+    for (let time = 0; time < 2; time++) {
+      expect((await signIn(bob)).at).toBe(`${testConfig.appOrigin}/`);
+      const accounts = await all(
+        world.ports.db,
+        sql`SELECT access_token, refresh_token, id_token FROM auth_account WHERE account_id = '7'`,
+      );
+      expect(accounts).toEqual([{ access_token: null, refresh_token: null, id_token: null }]);
+    }
   });
 
   test("does not bring back somebody whom the operator removed", async () => {
@@ -304,6 +318,24 @@ describe("a stranger cannot shut others out", () => {
     expect(await registerAgent(world)).toBeTruthy();
     // A thousand registrations, which a busy computer needs time for.
   }, 60_000);
+});
+
+test("the audit log takes a trace only when it is an id, and never what somebody wrote", async () => {
+  const { world, boards } = await acme();
+  const told: object[] = [];
+  world.ports.audit = (entry) => void told.push(entry);
+  const id = "0190cafe-0000-4000-8000-000000000001";
+  for (const trace of [id, "mia@example.com", `${id} mia@example.com`])
+    await world.fetch("/v1/describe", {
+      method: "POST",
+      headers: {
+        authorization: `Basic ${btoa(`${boards.id}:${boards.secret}`)}`,
+        "x-kit-trace": trace,
+      },
+      body: JSON.stringify({ principals: [] }),
+    });
+  const line = { operation: "describe", project: boards.id, status: 200, ms: expect.any(Number) };
+  expect(told).toEqual([{ ...line, trace: id }, line, line]);
 });
 
 test("one person cannot make the server send requests without end", async () => {
