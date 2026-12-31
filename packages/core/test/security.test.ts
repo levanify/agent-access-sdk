@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Provider, readConfig, type Sql } from "../src/index.ts";
 import { pretendProvider } from "./provider.ts";
 import {
+  acceptAsNew,
   askConsent,
   Browser,
   idOf,
@@ -126,6 +127,47 @@ test("an invitation that is withdrawn while somebody accepts it lets nobody in",
   expect(await world.principals(boards, await idOf(bob, boards))).not.toContain(
     `organization:${id}`,
   );
+});
+
+test("an address can be tried a thousand times in an hour, from however many networks", async () => {
+  const { world, olive, id } = await acme();
+  await join(olive, id, { name: "Bob", email: "bob@example.com" });
+  const from = async (address: string, password: string) => {
+    const browser = Object.assign(new Browser(world), { address });
+    return (await browser.post("/signin", { email: "bob@example.com", password })).status;
+  };
+  expect(await from("198.51.100.1", "wrong")).toBe(403);
+  const count = (to: number) =>
+    world.ports.db.batch([
+      { sql: "UPDATE attempts SET count = ? WHERE bucket LIKE 'sign-in-to:%'", params: [to] },
+    ]);
+  await count(999);
+  expect(await from("198.51.100.2", PASSWORD)).toBe(303);
+  expect(await from("198.51.100.3", PASSWORD)).toBe(429);
+});
+
+test("who took an invitation without confirming the address is not known by it", async () => {
+  const { world, olive, id, boards } = await acme();
+  // Only what the operator sends counts as a proof of the address.
+  const mia = await join(olive, id, { name: "Mia", email: "mia@example.com" });
+  const invite = async (about: string) =>
+    world.call(boards, "invite", {
+      ...{ person: await idOf(mia, boards), organization: id, email: "eve@example.com" },
+      ...{ about, returnTo: `${boards.origin}/b/${about}` },
+    });
+  const { url } = await invite("one");
+  const eve = await acceptAsNew(world, url ?? "", "Eve");
+  // Whoever had the link chose this name. The address may be somebody else's.
+  const next = await invite("two");
+  expect(next).toMatchObject({ url: expect.any(String), listed: { waiting: true } });
+  expect(next.listed.name).toBe("eve@example.com");
+  await world.ports.db.batch([
+    {
+      sql: "UPDATE auth_user SET email_verified = 1 WHERE id = ?",
+      params: [await idOf(eve, boards)],
+    },
+  ]);
+  expect(await invite("three")).toMatchObject({ url: null, listed: { name: "Eve" } });
 });
 
 /** Mia holds an account with Ann's address, which nobody has confirmed. */
