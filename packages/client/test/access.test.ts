@@ -57,6 +57,16 @@ test("tells a host that drops unfinished work to finish each question, also one 
   expect(await Promise.all(kept)).toHaveLength(2);
 });
 
+test("a host that refuses to wait, and a fetch that answers at once, keep nobody from an answer", async () => {
+  const access = connectAccess(settings, {
+    fetch: (() => Response.json(mia())) as never,
+    waitUntil: () => {
+      throw new TypeError("Illegal invocation");
+    },
+  });
+  expect((await access.identity("usr_1"))?.person.name).toBe("Mia");
+});
+
 test("an answer from before a fresh one does not replace it", async () => {
   const { world, access } = start();
   let finish = (_: Response) => {};

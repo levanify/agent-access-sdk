@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { type AddressInfo, createServer } from "node:net";
 import { promisify } from "node:util";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createRecorder, traceOf } from "../src/actions.ts";
 import { AccessError, type ActionRecord, type AgentIdentity } from "../src/index.ts";
 
@@ -13,13 +13,13 @@ const agent = {
 } as AgentIdentity;
 
 /** Agent Access that answers with these, one after the other, and then takes everything. */
-function access(...answers: AccessError[]) {
+function access(...answers: unknown[]) {
   const got: ActionRecord[][] = [];
   let asked = 0;
   const call = async (_: string, input: unknown) => {
     asked++;
     const refusal = answers.shift();
-    if (refusal) throw refusal;
+    if (refusal !== undefined) throw refusal;
     got.push((input as { actions: ActionRecord[] }).actions);
     return {};
   };
@@ -181,6 +181,100 @@ test.each(["unauthorized", "forbidden", "conflict", "too_many"] as const)(
     expect(got.flat().map(({ action }) => action)).toEqual(["first"]);
   },
 );
+
+/** What the `call` of a program can fail with, which knows nothing of our errors. */
+const THEIRS: Record<string, () => unknown> = {
+  "an error of fetch": () => new TypeError("fetch failed"),
+  "a text": () => "away",
+  "an object with a code": () => ({ code: "invalid" }),
+  "an error with a code": () => Object.assign(new Error("Away."), { code: "limit" }),
+};
+describe.each(Object.entries(THEIRS))("a call that fails with %s", (_, theirs) => {
+  test("is tried again, and nothing is lost or changes its place", async () => {
+    const { got, asked, access: to } = access(theirs());
+    const recorder = createRecorder(to, {}, atOnce);
+    for (const action of ["first", "second"]) recorder.record(agent, { action, outcome: "ok" });
+    await recorder.recorded();
+    recorder.record(agent, { action: "third", outcome: "ok" });
+    await recorder.recorded();
+    expect(got.flat().map(({ action }) => action)).toEqual(["first", "second", "third"]);
+    expect(asked()).toBe(3);
+  });
+
+  test("waits longer each time, and after four tries for the next action", async () => {
+    const { got, asked, access: to } = access(...Array.from({ length: 4 }, theirs));
+    const sending: Promise<unknown>[] = [];
+    const pauses: number[] = [];
+    const recorder = createRecorder(
+      to,
+      { waitUntil: (one) => void sending.push(one) },
+      async (ms) => void pauses.push(ms),
+    );
+    recorder.record(agent, { action: "first", outcome: "ok" });
+    await Promise.all(sending);
+    expect(pauses).toEqual([500, 2_000, 8_000]);
+    expect(asked()).toBe(4);
+    expect(got).toEqual([]);
+    recorder.record(agent, { action: "second", outcome: "ok" });
+    await recorder.recorded();
+    expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+  });
+
+  test("for ever does not keep a server from stopping", async () => {
+    const { got, asked, access: to } = access(...Array.from({ length: 50 }, theirs));
+    const recorder = createRecorder(to, {}, atOnce);
+    recorder.record(agent, { action: "first", outcome: "ok" });
+    await recorder.recorded();
+    expect(asked()).toBe(8);
+    expect(got).toEqual([]);
+  });
+});
+
+test("sending that broke off does not keep the next action from being sent", async () => {
+  const { got, access: to } = access(away());
+  const sending: Promise<unknown>[] = [];
+  const waitUntil = (one: Promise<unknown>) => void sending.push(one.catch(() => {}));
+  const recorder = createRecorder(to, { waitUntil }, () => Promise.reject(new Error("no timer")));
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await Promise.all(sending);
+  recorder.record(agent, { action: "second", outcome: "ok" });
+  await recorder.recorded();
+  expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+});
+
+test.each([
+  [
+    "throws",
+    () => {
+      throw new TypeError("Illegal invocation");
+    },
+  ],
+  ["fails later", () => Promise.reject(new Error("The request is over."))],
+])(
+  "an action is sent also when the host's waitUntil %s, and its call hears nothing",
+  async (_, waitUntil) => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const { got, access: to } = access();
+    const recorder = createRecorder(to, { waitUntil }, atOnce);
+    recorder.record(agent, { action: "first", outcome: "ok" });
+    recorder.record(agent, { action: "second", outcome: "ok" });
+    await recorder.recorded();
+    // Node tells of a rejection after everything that is ready has run.
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(got.flat().map(({ action }) => action)).toEqual(["first", "second"]);
+    expect(unhandled).not.toHaveBeenCalled();
+  },
+);
+
+test("a call that gives its answer at once sends each action once", async () => {
+  const call = vi.fn(() => ({}));
+  const recorder = createRecorder({ call: call as never }, {}, atOnce);
+  recorder.record(agent, { action: "first", outcome: "ok" });
+  await recorder.recorded();
+  expect(call).toHaveBeenCalledTimes(1);
+});
 
 test("a batch that is too large goes out in parts, and only a record that is too large alone is lost", async () => {
   const got: string[] = [];
