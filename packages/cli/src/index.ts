@@ -1,18 +1,17 @@
+/** What programs use to connect products. */
+export { settingsText } from "./env.ts";
+export { KIT_GATEWAY, PRODUCTS, type ProductDefaults, type ProductId } from "./products.ts";
+export { projectAt } from "./projects.ts";
 export {
-  type Ensured,
+  connectOperator,
   ensureOrganization,
   ensurePermits,
   ensureProject,
-  projectAt,
-  SecretMissing,
-} from "./ensure.ts";
-export { connectOperator, type Operator, readServer } from "./operator.ts";
-export { KIT_GATEWAY, PRODUCTS, type ProductDefaults, type ProductId } from "./products.ts";
-export {
   readEnv,
+  readServer,
   readSettings,
-  type Settings,
-  settingsText,
+  SecretMissing,
   writeEnv,
   writeSettings,
-} from "./settings.ts";
+} from "./promises.ts";
+export type { Ensured, Operator, Settings } from "./types.ts";

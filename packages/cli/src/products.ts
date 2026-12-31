@@ -1,3 +1,4 @@
+/** The products of Agent Kit, and what somebody does not have to type for them. */
 import type { ProjectKind, Scope } from "@agent-access/client";
 
 /** What Agent Access has to know about each product of Agent Kit. */
@@ -44,3 +45,10 @@ export const PRODUCTS = {
   harness: product("Harness", "http://localhost:4710", { path: "/v1" }),
 } satisfies Record<string, ProductDefaults>;
 export type ProductId = keyof typeof PRODUCTS;
+
+/** By what somebody typed. */
+export const productOf = (text: string): ProductDefaults | undefined => {
+  const name = text.toLowerCase();
+  if (name === "kit") return KIT_GATEWAY;
+  return Object.entries(PRODUCTS).find(([key]) => key === name)?.[1];
+};

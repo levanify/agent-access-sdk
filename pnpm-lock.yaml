@@ -41,18 +41,15 @@ importers:
       '@agent-access/node':
         specifier: workspace:*
         version: link:../../targets/node
-      '@modelcontextprotocol/server':
-        specifier: 2.6.0
-        version: 2.6.0
+      '@agent-kit/product':
+        specifier: file:../../vendor/agent-kit-product-0.2.0.tgz
+        version: file:vendor/agent-kit-product-0.2.0.tgz(effect@4.2.3)
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
-      hono:
-        specifier: 5.0.5
-        version: 5.0.5
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
       tsx:
         specifier: ^4.23.16
@@ -70,6 +67,9 @@ importers:
       '@agent-access/node':
         specifier: workspace:*
         version: link:../../targets/node
+      effect:
+        specifier: 4.2.3
+        version: 4.2.3
 
   packages/client:
     devDependencies:
@@ -508,10 +508,6 @@ packages:
     resolution: {integrity: sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA==}
     engines: {node: '>=20'}
 
-  '@modelcontextprotocol/server@2.6.0':
-    resolution: {integrity: sha512-pNAHpwuJ7EhB70XxG3EQOiRSe7/LMA70OaHzK38xnoUaSl/tVxTlqE2OR3fHDcwJsPyS6wNqLMlT4pvWiG7iFg==}
-    engines: {node: '>=20'}
-
   '@noble/ciphers@2.5.0':
     resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
     engines: {node: '>= 20.19.0'}
@@ -920,10 +916,6 @@ packages:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
-
-  hono@5.0.5:
-    resolution: {integrity: sha512-mvf36xYOsOlniL5LK7y1wyFKoF3YjoMDn82/IXNgTsYy9XXkpgr3/sfasrgo+ezNMwFjdS9uTOIjiHvtSztumw==}
-    engines: {node: '>=22.12.0'}
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
@@ -1527,12 +1519,6 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@modelcontextprotocol/server@2.6.0':
-    dependencies:
-      '@modelcontextprotocol/core': 2.6.0
-      '@opentelemetry/api': 1.9.1
-      zod: 4.6.7
-
   '@noble/ciphers@2.5.0': {}
 
   '@noble/hashes@2.5.1': {}
@@ -1801,8 +1787,6 @@ snapshots:
 
   fsevents@2.3.3:
     optional: true
-
-  hono@5.0.5: {}
 
   isexe@2.0.0: {}
 

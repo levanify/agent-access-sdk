@@ -75,7 +75,22 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `packages/core/src/portal/work/` | actions | what each page needs, and what each button does |
 | `packages/core/src/portal/views/` | views | how each page looks |
 | `packages/core/test/` | tests | the tests of the server, on every database |
-| `packages/cli/` | edge | the command `agent-access` |
+| `packages/cli/src/main.ts` | start | `agent-access`: reads what was typed |
+| `packages/cli/src/promises.ts` | runtime | every function for programs without Effect |
+| `packages/cli/src/index.ts` | index | what programs use to connect products |
+| `packages/cli/src/environment.ts` | settings | the environment, and whether somebody is there to ask |
+| `packages/cli/src/work/` | actions | what each command does |
+| `packages/cli/src/parts/` | services | the operator over HTTP, files of settings, questions |
+| `packages/cli/src/commands.ts` | data | the commands, and what each takes |
+| `packages/cli/src/types.ts` | data | the shapes that programs and commands share |
+| `packages/cli/src/errors.ts` | data | what can go wrong in the command line |
+| `packages/cli/src/products.ts` | rules | the products of Agent Kit |
+| `packages/cli/src/arguments.ts` | rules | the help and the arguments |
+| `packages/cli/src/address.ts` | rules | where the owner key may go |
+| `packages/cli/src/env.ts` | rules | the text of a file of settings |
+| `packages/cli/src/projects.ts` | rules | which project is meant |
+| `packages/cli/src/wanted.ts` | rules | the project that arguments describe |
+| `packages/cli/test/` | tests | the tests of the command line and of both packages |
 | `targets/node/src/main.ts` | start | starts the server, and stops it when it is told to |
 | `targets/node/src/promises.ts` | runtime | every function with a promise, and the server put together |
 | `targets/node/src/environment.ts` | settings | the environment of the process |

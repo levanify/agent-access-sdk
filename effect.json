@@ -81,7 +81,7 @@
         "allowedUnstableApis": [],
         "overrides": [
           {
-            "include": ["targets/node/src/main.ts"],
+            "include": ["packages/cli/src/main.ts", "targets/node/src/main.ts"],
             "options": {
               "diagnosticSeverity": {
                 "strictEffectProvide": "off",
@@ -108,6 +108,7 @@
               "packages/core/src/auth/adapter.ts",
               "packages/core/src/auth/clients.ts",
               "packages/core/src/auth/servers.ts",
+              "packages/cli/src/parts/**/*",
               "targets/node/src/parts/**/*",
               "targets/node/src/parts/addresses.ts"
             ],
@@ -121,6 +122,7 @@
             "include": [
               "packages/client/src/promises.ts",
               "packages/core/src/promises.ts",
+              "packages/cli/src/promises.ts",
               "targets/node/src/promises.ts"
             ],
             "options": {
@@ -139,6 +141,7 @@
           {
             "include": [
               "packages/client/src/effect/settings.ts",
+              "packages/cli/src/environment.ts",
               "targets/node/src/environment.ts"
             ],
             "options": {
@@ -158,6 +161,12 @@
               "packages/core/src/times.ts",
               "packages/core/src/db/statement.ts",
               "packages/core/src/directory/rules.ts",
+              "packages/cli/src/products.ts",
+              "packages/cli/src/arguments.ts",
+              "packages/cli/src/address.ts",
+              "packages/cli/src/env.ts",
+              "packages/cli/src/projects.ts",
+              "packages/cli/src/wanted.ts",
               "targets/node/src/parts/dialect.ts"
             ],
             "options": {
@@ -181,6 +190,9 @@
               "packages/core/src/http/**/*",
               "packages/core/src/auth/replies.ts",
               "packages/core/src/portal/shown.ts",
+              "packages/cli/src/commands.ts",
+              "packages/cli/src/types.ts",
+              "packages/cli/src/errors.ts",
               "targets/node/src/errors.ts"
             ],
             "options": {
@@ -229,6 +241,7 @@
               "packages/client/src/effect/testing.ts",
               "packages/client/src/testing.ts",
               "packages/core/test/**/*",
+              "packages/cli/test/**/*",
               "targets/node/test/**/*",
               "examples/**/*",
               "scripts/**/*",
@@ -243,8 +256,7 @@
               "**/*.testing.*",
               "**/*.config.*",
               "**/generated/**/*",
-              "**/vendor/**/*",
-              "packages/cli/**/*"
+              "**/vendor/**/*"
             ],
             "options": {
               "diagnosticSeverity": {

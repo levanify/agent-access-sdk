@@ -11,10 +11,9 @@
   "dependencies": {
     "@agent-access/client": "workspace:*",
     "@agent-access/node": "workspace:*",
-    "@modelcontextprotocol/server": "2.6.0",
-    "esbuild": "0.28.2",
-    "hono": "5.0.5",
-    "zod": "4.6.7"
+    "@agent-kit/product": "file:../../vendor/agent-kit-product-0.2.0.tgz",
+    "effect": "4.2.3",
+    "esbuild": "0.28.2"
   },
   "devDependencies": {
     "tsx": "^4.23.16"

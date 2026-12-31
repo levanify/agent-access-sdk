@@ -7,7 +7,8 @@
     "declaration": true,
     "rewriteRelativeImportExtensions": true,
     "paths": {
-      "@agent-access/client": ["../client/dist/index.d.ts"]
+      "@agent-access/client": ["../client/dist/index.d.ts"],
+      "@agent-access/client/effect": ["../client/dist/effect/index.d.ts"]
     }
   },
   "include": ["src/index.ts"]

@@ -334,9 +334,84 @@
       "holds": "the tests of the server, on every database"
     },
     {
-      "path": "packages/cli/",
-      "kind": "edge",
-      "holds": "the command `agent-access`"
+      "path": "packages/cli/src/main.ts",
+      "kind": "start",
+      "holds": "`agent-access`: reads what was typed"
+    },
+    {
+      "path": "packages/cli/src/promises.ts",
+      "kind": "runtime",
+      "holds": "every function for programs without Effect"
+    },
+    {
+      "path": "packages/cli/src/index.ts",
+      "kind": "index",
+      "holds": "what programs use to connect products"
+    },
+    {
+      "path": "packages/cli/src/environment.ts",
+      "kind": "settings",
+      "holds": "the environment, and whether somebody is there to ask"
+    },
+    {
+      "path": "packages/cli/src/work/",
+      "kind": "actions",
+      "holds": "what each command does"
+    },
+    {
+      "path": "packages/cli/src/parts/",
+      "kind": "services",
+      "holds": "the operator over HTTP, files of settings, questions"
+    },
+    {
+      "path": "packages/cli/src/commands.ts",
+      "kind": "data",
+      "holds": "the commands, and what each takes"
+    },
+    {
+      "path": "packages/cli/src/types.ts",
+      "kind": "data",
+      "holds": "the shapes that programs and commands share"
+    },
+    {
+      "path": "packages/cli/src/errors.ts",
+      "kind": "data",
+      "holds": "what can go wrong in the command line"
+    },
+    {
+      "path": "packages/cli/src/products.ts",
+      "kind": "rules",
+      "holds": "the products of Agent Kit"
+    },
+    {
+      "path": "packages/cli/src/arguments.ts",
+      "kind": "rules",
+      "holds": "the help and the arguments"
+    },
+    {
+      "path": "packages/cli/src/address.ts",
+      "kind": "rules",
+      "holds": "where the owner key may go"
+    },
+    {
+      "path": "packages/cli/src/env.ts",
+      "kind": "rules",
+      "holds": "the text of a file of settings"
+    },
+    {
+      "path": "packages/cli/src/projects.ts",
+      "kind": "rules",
+      "holds": "which project is meant"
+    },
+    {
+      "path": "packages/cli/src/wanted.ts",
+      "kind": "rules",
+      "holds": "the project that arguments describe"
+    },
+    {
+      "path": "packages/cli/test/",
+      "kind": "tests",
+      "holds": "the tests of the command line and of both packages"
     },
     {
       "path": "targets/node/src/main.ts",
@@ -424,5 +499,5 @@
       "holds": "the standard and the benchmark"
     }
   ],
-  "old": ["packages/cli/"]
+  "old": []
 }
