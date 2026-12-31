@@ -74,6 +74,16 @@ export function held(log: string) {
   const said: unknown[][] = [];
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: START });
+    // Lists are in the order of ids. These begin with a number that grows, so it is the same each time.
+    const random = crypto.getRandomValues.bind(crypto);
+    let made = 0;
+    vi.spyOn(crypto, "getRandomValues").mockImplementation((into) => {
+      random(into);
+      if (into instanceof Uint8Array && into.length === 20)
+        into.set([36 ** 3, 36 ** 2, 36, 1].map((step) => Math.floor(made / step) % 36));
+      made++;
+      return into;
+    });
     vi.stubGlobal("fetch", async () => Response.json({ url: "https://checkout.stripe.com/c/1" }));
     vi.spyOn(console, "error").mockImplementation((...given) => void said.push(given));
   });
