@@ -1,31 +1,16 @@
-import type { OrganizationRole } from "@agent-access/client";
+/** What the pages of the portal are made of. */
 import type { Child } from "@agent-kit/product/html/jsx-runtime";
-import { redirect } from "../auth/request.ts";
-import type { Account, Organization } from "../directory/types.ts";
-import type { Context } from "../ports.ts";
-import { Copy, htmlPage, type Inside, type Place, Problem } from "./layout.tsx";
+import type { OrganizationOpened } from "../../directory/types.ts";
+import type { Inside, Place, Shown, Visit } from "../shown.ts";
+import { Copy, Problem } from "./layout.tsx";
 
-export interface Visit {
-  ctx: Context;
-  url: URL;
-  person: Account;
-  /** Why the form that was just sent did not work. The page is shown again with it. */
-  problem?: { text: string; status: number } | undefined;
-}
+export type { Visit };
 
-export const insideOf = ({
+export const insideOf = ({ id, name, role }: OrganizationOpened): Inside => ({
   id,
   name,
-  role,
-}: Organization & { role: OrganizationRole }): Inside => ({ id, name, admin: role === "admin" });
-
-/** Answers with a redirect, or directly when it shows a link or key this once. */
-export type Action = (visit: Visit, form: URLSearchParams) => Promise<Response>;
-export interface PortalPage {
-  view(visit: Visit): Promise<Response>;
-  /** By what the button sends as `do`. */
-  actions?: Record<string, Action>;
-}
+  admin: role === "admin",
+});
 
 /** Messages after a redirect. The address carries only the key, so nobody can put words here. */
 const DONE = {
@@ -38,8 +23,7 @@ const DONE = {
   paid: "Thank you. The credits appear here once the payment is confirmed, usually within a minute.",
 } as const;
 
-export const done = (visit: Visit, message: keyof typeof DONE, path = visit.url.pathname) =>
-  redirect(`${visit.ctx.config.appOrigin}${path}?done=${message}`);
+export type Done = keyof typeof DONE;
 
 export function show(
   visit: Visit,
@@ -51,11 +35,11 @@ export function show(
     children: Child;
     formsLeadTo?: URL;
   },
-): Promise<Response> {
+): Shown {
   const key = visit.url.searchParams.get("done") ?? "";
   const { title, heading, place, inside, children, formsLeadTo } = page;
-  return htmlPage(
-    {
+  return {
+    page: {
       title: inside ? `${title} | ${inside.name}` : title,
       person: visit.person,
       place,
@@ -76,8 +60,9 @@ export function show(
         </>
       ),
     },
-    { status: visit.problem?.status, formsLeadTo },
-  );
+    status: visit.problem?.status ?? 200,
+    formsLeadTo: formsLeadTo ?? null,
+  };
 }
 
 /** Answers a form directly, without a redirect, so that a new link or key never sits in an address. */
@@ -90,7 +75,7 @@ export function once(
     copies: [string, string][];
     children: Child;
   },
-): Promise<Response> {
+): Shown {
   return show(
     { ...visit, problem: undefined },
     {
@@ -193,7 +178,6 @@ export const When = ({ at, exact }: { at: string; exact?: boolean }) => (
 const NUMBER = new Intl.NumberFormat("en", { maximumFractionDigits: 3 });
 export const amount = (credits: number) => NUMBER.format(credits);
 
-export const readAmount = (text: string | null) => {
-  const value = text?.trim().replaceAll(",", "");
-  return value ? Number(value) : null;
-};
+export const Tag = ({ kind, children }: { kind?: "outside" | "square"; children: Child }) => (
+  <span class={`tag ${kind ?? ""}`}>{children}</span>
+);

@@ -4,7 +4,6 @@
  * fetching is ours, because the URL comes from a stranger.
  */
 
-import { AccessError } from "@agent-access/client";
 import {
   type ClientDiscovery,
   type OAuthOptions,
@@ -14,8 +13,11 @@ import {
   isForbiddenCimdClientMetadataField,
   registerClientMetadataDocument,
 } from "@better-auth/oauth-provider/internal";
-import type { Ports } from "../ports.ts";
-import { readText } from "./request.ts";
+import { Effect, Schema } from "effect";
+import { refused } from "../errors.ts";
+import { realTime } from "../host.ts";
+import { readText } from "../http/body.ts";
+import type { Parts } from "./better.ts";
 
 const DISCOVERY_ID = "cimd";
 const REFETCH_AFTER_MS = 60 * 60 * 1000;
@@ -35,25 +37,25 @@ const REGISTERED = [
   "jwks",
 ];
 
-export async function readRegistration(request: Request): Promise<string> {
-  let given: unknown;
-  try {
-    given = JSON.parse(await readText(request, MAX_BYTES));
-  } catch (error) {
-    if (error instanceof AccessError) throw error;
-  }
+const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+
+export const readRegistration = Effect.fn("clients.readRegistration")(function* (request: Request) {
+  const given = yield* readText(request, MAX_BYTES).pipe(
+    Effect.flatMap(decode),
+    Effect.catchTag("SchemaError", () => Effect.succeed(null)),
+  );
   if (typeof given !== "object" || given === null)
-    throw new AccessError("invalid", "Send the client's metadata as a JSON object.");
+    return yield* refused("invalid", "Send the client's metadata as a JSON object.");
   // better-auth would fetch it, from inside our network and without the outbound port.
   if ("jwks_uri" in given)
-    throw new AccessError(
+    return yield* refused(
       "invalid",
       "jwks_uri is not supported. Send the keys themselves as jwks.",
     );
   return JSON.stringify(
     Object.fromEntries(Object.entries(given).filter(([name]) => REGISTERED.includes(name))),
   );
-}
+});
 
 /** A page on a public host, written the one canonical way. The outbound port checks addresses again. */
 function isDocumentUrl(clientId: string): boolean {
@@ -74,50 +76,87 @@ function isDocumentUrl(clientId: string): boolean {
 
 type ClientMetadata = Parameters<typeof registerClientMetadataDocument>[2]["metadata"];
 
-async function fetchDocument(ports: Ports, clientId: string): Promise<ClientMetadata> {
-  const response = await ports.outbound(
-    new Request(clientId, {
-      headers: { Accept: "application/json" },
-      redirect: "manual",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    }),
+/** The document cannot be used, or could not be had. */
+class DocumentRefused extends Schema.TaggedError<
+  DocumentRefused,
+  { readonly brand: unique symbol }
+>()("DocumentRefused", { reason: Schema.String }) {}
+const no = (reason: string) => new DocumentRefused({ reason });
+const tried = <A>(work: () => Promise<A>) =>
+  Effect.tryPromise({ try: work, catch: (cause) => no(String(cause)) });
+
+const fetchDocument = Effect.fnUntraced(function* (outbound: Parts["outbound"], clientId: string) {
+  const response = yield* tried(() =>
+    outbound(
+      new Request(clientId, {
+        headers: { Accept: "application/json" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      }),
+    ),
   );
-  if (response.status !== 200) throw new Error(`status ${response.status}`);
-  const document = oauthClientMetadataSchema.parse(JSON.parse(await readText(response, MAX_BYTES)));
-  if (document.client_id !== clientId) throw new Error("client_id does not match the URL");
+  if (response.status !== 200) return yield* no(`status ${response.status}`);
+  const text = yield* readText(response, MAX_BYTES);
+  const given = oauthClientMetadataSchema.safeParse(
+    yield* Effect.catchTag(decode(text), "SchemaError", () => no("it is no JSON")),
+  );
+  if (!given.success) return yield* no(given.error.message);
+  const document = given.data;
+  if (document.client_id !== clientId) return yield* no("client_id does not match the URL");
   const forbidden = Object.keys(document).find(isForbiddenCimdClientMetadataField);
-  if (forbidden) throw new Error(`must not contain ${forbidden}`);
+  if (forbidden) return yield* no(`must not contain ${forbidden}`);
   const { redirect_uris } = document;
-  if (!redirect_uris) throw new Error("redirect_uris is missing");
+  if (!redirect_uris) return yield* no("redirect_uris is missing");
   // The schema types what is missing as undefined. What it parsed from JSON has no such field.
   return { ...document, redirect_uris } as ClientMetadata;
-}
+});
 
-export const metadataDocuments = (ports: Ports): ClientDiscovery => ({
-  id: DISCOVERY_ID,
-  matches: (clientId) => clientId.startsWith("https://"),
-  discoveryMetadata: { client_id_metadata_document_supported: true },
-  // For clients that sign in with a key published at `jwks_uri`.
-  fetchClientMetadataResource: (input, init) =>
-    ports.outbound(new Request(input, { ...init, redirect: "manual" })),
-  async resolve(ctx, clientId, existing) {
+export const metadataDocuments = ({ outbound, run }: Parts): ClientDiscovery => {
+  type Resolve = ClientDiscovery["resolve"];
+  const resolve = Effect.fnUntraced(function* (
+    ctx: Parameters<Resolve>[0],
+    clientId: string,
+    existing: Parameters<Resolve>[2],
+  ) {
     // Only a signed-in person reaches the authorize endpoint. Anywhere else, a stranger could use
     // us to send requests, so a client nobody has met yet is simply unknown there.
     if (ctx.path !== "/oauth2/authorize") return existing;
-    if (existing && Date.now() - Number(existing.updatedAt) < REFETCH_AFTER_MS) return existing;
+    const now = (yield* realTime).getTime();
+    if (existing && now - Number(existing.updatedAt) < REFETCH_AFTER_MS) return existing;
     if (!isDocumentUrl(clientId)) return null;
-    try {
-      const options = ctx.context.getPlugin("oauth-provider")?.options as OAuthOptions<string[]>;
-      const { client } = await registerClientMetadataDocument(ctx, options, {
-        metadata: await fetchDocument(ports, clientId),
-        clientId,
-        clientDiscoveryId: DISCOVERY_ID,
-        ...(existing && { existingClient: existing }),
+    const refuse = (reason: string) =>
+      Effect.sync(() => {
+        ctx.context.logger.warn(`Client metadata at ${clientId} was refused: ${reason}`);
+        return null;
       });
-      return client;
-    } catch (error) {
-      ctx.context.logger.warn(`Client metadata at ${clientId} was refused: ${error}`);
-      return null;
-    }
-  },
-});
+    return yield* fetchDocument(outbound, clientId).pipe(
+      Effect.flatMap((metadata) =>
+        tried(() => {
+          const options = ctx.context.getPlugin("oauth-provider")?.options as OAuthOptions<
+            string[]
+          >;
+          return registerClientMetadataDocument(ctx, options, {
+            metadata,
+            clientId,
+            clientDiscoveryId: DISCOVERY_ID,
+            ...(existing && { existingClient: existing }),
+          });
+        }),
+      ),
+      Effect.map(({ client }) => client),
+      Effect.catchTags({
+        DocumentRefused: ({ reason }) => refuse(reason),
+        AccessRefused: ({ message }) => refuse(message),
+      }),
+    );
+  });
+  return {
+    id: DISCOVERY_ID,
+    matches: (clientId) => clientId.startsWith("https://"),
+    discoveryMetadata: { client_id_metadata_document_supported: true },
+    // For clients that sign in with a key published at `jwks_uri`.
+    fetchClientMetadataResource: (input, init) =>
+      outbound(new Request(input, { ...init, redirect: "manual" })),
+    resolve: (ctx, clientId, existing) => run(resolve(ctx, clientId, existing)),
+  };
+};

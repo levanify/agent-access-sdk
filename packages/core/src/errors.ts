@@ -25,3 +25,21 @@ export class MailFailed extends Schema.TaggedError<MailFailed, { readonly brand:
   "MailFailed",
   { reason: Schema.String },
 ) {}
+
+/** better-auth said no, for example because a page was open too long. */
+export class SignInRefused extends Schema.TaggedError<
+  SignInRefused,
+  { readonly brand: unique symbol }
+>()("SignInRefused", { status: Schema.Finite }) {}
+
+/** better-auth did not do what it was asked. Nobody outside hears why. */
+export class SignInFailed extends Schema.TaggedError<
+  SignInFailed,
+  { readonly brand: unique symbol }
+>()("SignInFailed", { cause: Schema.Defect() }) {}
+
+/** Something the person starting the server must fix. The message says which variable to set. */
+export class SettingsWrong extends Schema.TaggedError<
+  SettingsWrong,
+  { readonly brand: unique symbol }
+>()("SettingsWrong", { message: Schema.String }) {}

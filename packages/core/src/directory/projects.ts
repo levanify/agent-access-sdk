@@ -2,11 +2,11 @@
 
 import type { ProjectInput, Scope } from "@agent-access/client";
 import { Effect } from "effect";
-import { isLocalHost } from "../config.ts";
 import { all, batch, first, guarded } from "../db/database.ts";
 import { guard, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
+import { isLocalHost } from "../network.ts";
 import type { Statement } from "../ports.ts";
 import { storedTexts } from "../stored.ts";
 import { hashToken, newId, newToken } from "../tokens.ts";

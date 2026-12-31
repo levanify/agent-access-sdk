@@ -52,6 +52,9 @@ export class RealClock extends Context.Service<RealClock, Clock.Clock>()(
   "agent-access/RealClock",
 ) {}
 
+/** All of them. */
+export type Host = Audit | Database | Later | Mailer | RealClock | Settings;
+
 export const currentTime = Effect.map(Clock.currentTimeMillis, (at) => new Date(at));
 export const realTime = Effect.flatMap(RealClock, (clock) =>
   Effect.map(clock.currentTimeMillis, (at) => new Date(at)),

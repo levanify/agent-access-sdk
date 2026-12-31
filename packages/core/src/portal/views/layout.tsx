@@ -1,36 +1,7 @@
-import { type Child, raw } from "@agent-kit/product/html/jsx-runtime";
-import type { AgentScope } from "../auth/server.ts";
-import type { Account } from "../directory/types.ts";
+import { raw } from "@agent-kit/product/html/jsx-runtime";
+import type { AgentScope } from "../../directory/types.ts";
+import type { Inside, OrganizationPlace, Place, Shown } from "../shown.ts";
 import { STYLES } from "./styles.ts";
-
-export type Place =
-  | "home"
-  | "agents"
-  | "account"
-  | "server/organizations"
-  | "server/people"
-  | "server/projects"
-  | OrganizationPlace;
-export type OrganizationPlace =
-  "overview" | "people" | "groups" | "usage" | "products" | "actions" | "settings" | "activity";
-
-/** The organization that a page is about, for the navigation. */
-export interface Inside {
-  id: string;
-  name: string;
-  admin: boolean;
-}
-
-interface PageProps {
-  title: string;
-  /** Null on pages for people who are not signed in: one short column without navigation. */
-  person: Account | null;
-  /** The same nonce as in the Content-Security-Policy header. */
-  nonce: string;
-  place?: Place | undefined;
-  inside?: Inside | undefined;
-  children?: Child;
-}
 
 /** Enhancements only. Every form and every text to copy works without this script. */
 const SCRIPT = `
@@ -98,7 +69,7 @@ function Navigation({
   place,
   inside,
 }: {
-  person: Account;
+  person: NonNullable<Shown["page"]["person"]>;
   place?: Place | undefined;
   inside?: Inside | undefined;
 }) {
@@ -146,7 +117,15 @@ function Navigation({
   );
 }
 
-function Page({ title, person, nonce, place, inside, children }: PageProps) {
+export function Page({
+  nonce,
+  page,
+}: {
+  /** The same as in the Content-Security-Policy header. */
+  nonce: string;
+  page: Shown["page"];
+}) {
+  const { title, person, place, inside, children } = page;
   return (
     <>
       {raw("<!doctype html>")}
@@ -197,35 +176,6 @@ export function formTarget(url: URL): string | null {
   const web = /^https?:$/.test(url.protocol);
   const target = !web ? url.protocol : url.hostname.startsWith("[") ? "http:" : url.origin;
   return /^[a-z0-9.:/+-]+$/.test(target) ? target : null;
-}
-
-/** Render a page to a response. Takes everything `Page` does except the nonce. */
-export async function htmlPage(
-  props: Omit<PageProps, "nonce">,
-  init: { status?: number | undefined; formsLeadTo?: URL | null | undefined } = {},
-): Promise<Response> {
-  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
-  const target = init.formsLeadTo ? formTarget(init.formsLeadTo) : null;
-  const body = String(<Page {...props} nonce={nonce} />);
-  return new Response(body, {
-    status: init.status ?? 200,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "Content-Security-Policy": [
-        "default-src 'none'",
-        `script-src 'nonce-${nonce}'`,
-        `style-src 'nonce-${nonce}'`,
-        "img-src data:",
-        `form-action 'self'${target ? ` ${target}` : ""}`,
-        "base-uri 'none'",
-        "frame-ancestors 'none'",
-      ].join("; "),
-      "X-Content-Type-Options": "nosniff",
-      // Not `no-referrer`: browsers would then send `Origin: null` with our own forms.
-      "Referrer-Policy": "same-origin",
-    },
-  });
 }
 
 /** A label, its input and an optional hint. Extra props go to the input. */

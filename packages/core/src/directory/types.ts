@@ -25,8 +25,12 @@ export interface Organization {
   memberLimit: number | null;
 }
 
-export interface OrganizationSummary extends Organization {
+/** With what somebody may do in it. */
+export interface OrganizationOpened extends Organization {
   role: OrganizationRole;
+}
+
+export interface OrganizationSummary extends OrganizationOpened {
   people: number;
 }
 
@@ -149,3 +153,14 @@ export type Action = keyof ActivityDetails;
 export type ActivityEntry = {
   [A in Action]: { action: A; detail: ActivityDetails[A]; at: string; by: string | null };
 }[Action];
+
+/** The products of one organization that somebody can let an app use. */
+export interface Choice {
+  id: string;
+  name: string;
+  products: Product[];
+}
+
+/** What an app can ask for. */
+export const AGENT_SCOPES = ["read", "write", "publish", "offline_access"] as const;
+export type AgentScope = (typeof AGENT_SCOPES)[number];

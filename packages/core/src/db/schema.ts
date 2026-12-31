@@ -4,9 +4,6 @@
  * `auth_oauth_client.client_id`. A test checks that every field better-auth knows has a column, so an
  * upgrade that adds one fails there and not in production.
  */
-import type { Sql } from "../ports.ts";
-import { first } from "./sql.ts";
-
 export const MIGRATIONS: string[][] = [
   [
     `CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))`,
@@ -171,23 +168,3 @@ export const MIGRATIONS: string[][] = [
     `ALTER TABLE projects ADD COLUMN standard TEXT`,
   ],
 ];
-
-/**
- * Bring a database up to date. Safe to call on every start and from several servers at once: each
- * step and its row commit together, and the loser of a race sees the row and moves on.
- */
-export async function migrate(db: Sql, migrations: string[][] = MIGRATIONS): Promise<void> {
-  await db.batch([{ sql: `CREATE TABLE IF NOT EXISTS migrations (step INTEGER PRIMARY KEY)` }]);
-  const applied = async () =>
-    (await first<{ n: number }>(db, { sql: `SELECT COUNT(*) AS n FROM migrations` }))?.n ?? 0;
-  for (let step = await applied(); step < migrations.length; step++) {
-    try {
-      await db.batch([
-        { sql: `INSERT INTO migrations (step) VALUES (?)`, params: [step] },
-        ...(migrations[step] as string[]).map((sql) => ({ sql })),
-      ]);
-    } catch (error) {
-      if ((await applied()) <= step) throw error;
-    }
-  }
-}

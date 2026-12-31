@@ -1,13 +1,4 @@
-import type { Sql, SqlResult, Statement } from "../ports.ts";
-
+/** The way to the database for code with promises, and what a driver throws. */
 export { GuardFailed } from "../errors.ts";
+export { all } from "../promises.ts";
 export { chunks, guard, sql } from "./statement.ts";
-
-export async function all<Row>(db: Sql, statement: Statement): Promise<Row[]> {
-  const [result] = (await db.batch([statement])) as SqlResult<Row>[];
-  return (result as SqlResult<Row>).rows;
-}
-
-export async function first<Row>(db: Sql, statement: Statement): Promise<Row | null> {
-  return (await all<Row>(db, statement))[0] ?? null;
-}

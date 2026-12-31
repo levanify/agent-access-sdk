@@ -4,6 +4,7 @@
  */
 
 import { Console, Effect, Result, Schema } from "effect";
+import { packKey } from "./currency.ts";
 import { grantCredits } from "./directory/credits.ts";
 import { administer } from "./directory/organizations.ts";
 import type { Account } from "./directory/types.ts";
@@ -11,14 +12,11 @@ import { noAnswer, refused } from "./errors.ts";
 import { currentTime, Settings } from "./host.ts";
 import { readText } from "./http/body.ts";
 import { json } from "./http/respond.ts";
-import type { Pack } from "./ports.ts";
 import { withCrypto } from "./tokens.ts";
 
-const STRIPE = "https://api.stripe.com/v1/checkout/sessions";
-export const CHECKOUT = new URL("https://checkout.stripe.com");
+export { packKey };
 
-/** Names a pack in a form. One whose price was changed meanwhile is not found. */
-export const packKey = ({ credits, price, currency }: Pack) => `${credits}-${price}-${currency}`;
+const STRIPE = "https://api.stripe.com/v1/checkout/sessions";
 
 class StripeAway extends Schema.TaggedError<StripeAway, { readonly brand: unique symbol }>()(
   "StripeAway",
