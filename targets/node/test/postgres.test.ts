@@ -165,37 +165,78 @@ describe.runIf(url)("a batch that others keep getting in front of", () => {
     const result = await race(await own.database(), false);
     expect(result).toMatchObject({ status: "rejected", reason: { code: "40001" } });
   });
-  test("waits only so long for one that hangs, and so do the others", async () => {
-    const address = await own.database();
-    const db = openPostgres(address, 3);
-    await db.batch([
-      { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
-      { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY)" },
-      { sql: "INSERT INTO busy VALUES (1)" },
-    ]);
-    const hangs = new pg.Client(address);
-    await hangs.connect();
-    await hangs.query("BEGIN; LOCK TABLE guards IN ROW EXCLUSIVE MODE");
-    // Loses each time, for a reason that does not go away.
-    const lost = { sql: "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40001'; END $$" };
-    const began = performance.now();
-    const ending = db.batch([{ ...lost, mustWin: true }]).catch(() => performance.now() - began);
-    let longest = 0;
-    let isOver = false;
-    const others = (async () => {
-      while (!isOver) {
-        const asked = performance.now();
-        await db.batch([{ sql: "SELECT id FROM busy" }]);
-        longest = Math.max(longest, performance.now() - asked);
-      }
-    })();
-    expect(await ending).toBeGreaterThan(6_000);
-    isOver = true;
-    await others;
-    expect(longest).toBeLessThan(4_000);
-    await hangs.end();
-    await db.close();
-  });
+  test.each(["SELECT, INSERT, UPDATE, DELETE", "INSERT", "SELECT"])(
+    "still gets its later tries with a login that owns no tables and has only %s on guards",
+    async (rights) => {
+      const address = await own.database();
+      const owner = new pg.Client(address);
+      await owner.connect();
+      await owner.query(`CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1));
+        CREATE TABLE busy (id INTEGER PRIMARY KEY); CREATE SEQUENCE tries;
+        INSERT INTO busy VALUES (1)`);
+      const user = await ordinary();
+      await owner.query(`GRANT USAGE ON SCHEMA public TO ${user.login};
+        GRANT SELECT, DELETE ON busy TO ${user.login}; GRANT USAGE ON tries TO ${user.login};
+        GRANT ${rights} ON guards TO ${user.login}`);
+      const db = openPostgres(Object.assign(new URL(address), { username: user.login }).href, 2);
+      const sixTimes = `DO $$ BEGIN IF nextval('tries') < 7 THEN
+        RAISE EXCEPTION USING ERRCODE = '40001'; END IF; END $$`;
+      expect(await db.batch([{ sql: "SELECT id FROM busy" }])).toMatchObject([
+        { rows: [{ id: 1 }] },
+      ]);
+      const ending = { sql: "DELETE FROM busy", mustWin: true };
+      expect((await db.batch([{ sql: sixTimes }, ending])).at(-1)?.changes).toBe(1);
+      await db.close();
+      await owner.query(`REVOKE ALL ON SCHEMA public FROM ${user.login};
+        REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${user.login};
+        REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${user.login}`);
+      await owner.end();
+      await user.remove();
+    },
+  );
+  // The second is one of 0.4.0, which does not take the lock.
+  test.each(["LOCK TABLE guards IN ROW EXCLUSIVE MODE", "UPDATE busy SET id = 1"])(
+    "waits only so long for one that hangs after %s, and so do the others",
+    async (held) => {
+      const address = await own.database();
+      const db = openPostgres(address, 3);
+      await db.batch([
+        { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
+        { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY)" },
+        { sql: "INSERT INTO busy VALUES (1)" },
+      ]);
+      const hangs = new pg.Client(address);
+      await hangs.connect();
+      await hangs.query(`BEGIN; ${held}`);
+      // Loses each time, for a reason that does not go away.
+      const lost = { sql: "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40001'; END $$" };
+      // Only alone does it need the row, or it would wait for it as long as any batch may.
+      const row = {
+        sql: `DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_locks WHERE pid = pg_backend_pid()
+        AND relation = 'guards'::regclass AND mode = 'ExclusiveLock')
+        THEN DELETE FROM busy; END IF; END $$`,
+      };
+      const began = performance.now();
+      const ending = db
+        .batch([row, { ...lost, mustWin: true }])
+        .catch(() => performance.now() - began);
+      let longest = 0;
+      let isOver = false;
+      const others = (async () => {
+        while (!isOver) {
+          const asked = performance.now();
+          await db.batch([{ sql: "SELECT id FROM busy" }]);
+          longest = Math.max(longest, performance.now() - asked);
+        }
+      })();
+      expect(await ending).toBeGreaterThan(6_000);
+      isOver = true;
+      await others;
+      expect(longest).toBeLessThan(4_000);
+      await hangs.end();
+      await db.close();
+    },
+  );
 });
 
 test.runIf(url)("a connection lost in the middle of a query fails that query only", async () => {

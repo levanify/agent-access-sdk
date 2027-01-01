@@ -54,9 +54,11 @@ export const batch = Effect.fn("postgres.batch")(function* (
     const tried = yield* Effect.result(runBatch(pool, BEGIN + lock, queries));
     if (Result.isSuccess(tried)) return tried.success;
     const { failure } = tried;
-    // A new database has no `guards` until its first migration is done.
-    if (hasLock && codeOf(failure.cause) === "42P01") {
-      hasLock = false;
+    // A new database has no `guards` until its first migration is done, and a login that does not own
+    // it may lack the right to lock it. Then the batch goes on as if there were no such lock.
+    if (hasLock && ["42P01", "42501"].includes(codeOf(failure.cause) ?? "")) {
+      if (isAlone) waits = WAITS;
+      else hasLock = false;
       continue;
     }
     if (codeOf(failure.cause) === "55P03") waits++;
@@ -80,10 +82,10 @@ const BEGIN = "BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL statement_timeout =
  */
 const PATIENCE = 4;
 const BESIDE_OTHERS = "; LOCK TABLE guards IN ROW EXCLUSIVE MODE";
-// While it waits, new ones wait behind it. If one that has begun hangs, they do so this often at most.
+// While it waits or runs, new ones wait behind it. If one that has begun hangs, or a server of an older
+// version that does not take this lock holds a row that it needs, they do so this often at most.
 const WAITS = 3;
-const ALONE =
-  "; SET LOCAL lock_timeout = '2s'; LOCK TABLE guards IN EXCLUSIVE MODE; SET LOCAL lock_timeout TO DEFAULT";
+const ALONE = "; SET LOCAL lock_timeout = '2s'; LOCK TABLE guards IN EXCLUSIVE MODE";
 
 const runBatch = (pool: pg.Pool, begin: string, queries: Query[]) =>
   Effect.acquireUseRelease(
