@@ -10,12 +10,12 @@ There was no release 0.5.0. **If a product has a client with that number, replac
 
 **Whom it concerns:** servers of every version from 0.1.0 to 0.4.0 where people have passwords. Not those where people sign in only with Google or a company account.
 
-**What was wrong:** somebody who holds an invitation link for the address of another person can make the account for it. When that person proves that the address is theirs, every way to act as that person ends for the other one. What was being given to them in just that moment could stay: a key or a connection for an agent, a token with which an app works again once the person connects the same app, a session here, or a session at a product.
+**What was wrong:** somebody who holds an invitation link for the address of another person can make the account for it. When that person proves that the address is theirs, every way to act as that person ends for the other one. What was being given to them in just that moment could stay: a key or a connection for an agent, a token with which an app works again once the person connects the same app, a session here, or a session at a product. On Postgres they could also keep the proof from succeeding for as long as they sent very many requests. The person then saw "Something broke", and a sign-in link that they had opened was used up all the same. 0.4.0 does this too. Now the proof comes through, and a link counts as used only when the new password is saved.
 
 **What to do:**
 
 1. Make a backup and update this server. This closes it here, and ends such a session at a product within two minutes.
-2. Then update `@agent-access/client` in every product. Such a session then ends at once. Products with an older client go on working meanwhile.
+2. Then update `@agent-access/client` in every product. Such a session then ends at once. Products with an older client go on working meanwhile. If several copies of the server use one Postgres, update all of them: an older one can still get in the way of a proof.
 3. The update does not take away what somebody has kept already. **Only for people whose account somebody else may have used before its address was proved:** ask them to choose *Account > Sign out everywhere*, and to remove **every** agent on the page *Agents*, also those that they know. Then they connect anew what they need. Nobody else has to do this.
 4. If somebody else may have been admin of an organization with such an account before the address was proved, look at *People* and *Activity* of that organization. Remove the accounts and the open invitations that nobody knows, also those that such an account sent. Proving the address does not do that, in this version either.
 
