@@ -100,7 +100,7 @@ export const sqlAdapter = (run: Run) =>
           sql: ` WHERE id IN (SELECT id FROM ${table(model)}${sql} LIMIT 1)`,
           params,
         }));
-      const assign = (values: Record<string, unknown>): Required<Statement> => ({
+      const assign = (values: Record<string, unknown>): Required<Omit<Statement, "mustWin">> => ({
         sql: Object.keys(values)
           .map((field) => `${snake(field)} = ?`)
           .join(", "),

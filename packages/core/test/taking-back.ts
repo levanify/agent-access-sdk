@@ -1,6 +1,6 @@
 /** Ann proves that an address is hers, while whoever claimed it first is in the middle of something. */
 import { agentAccess, type People } from "@agent-access/client";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import type { Sql } from "../src/index.ts";
 import {
   agentTokens,
@@ -8,6 +8,7 @@ import {
   Browser,
   base64url,
   connectAgent,
+  idOf,
   interruptible,
   join,
   location,
@@ -139,6 +140,17 @@ export function takingBack(database: () => Sql) {
       expect(refreshed.status).toBe(400);
     });
 
+    const renewal = async (client: string, refresh_token: string) => {
+      const answer = await world.fetch("/oauth2/token", {
+        method: "POST",
+        body: new URLSearchParams({
+          ...{ client_id: client, grant_type: "refresh_token", resource: boards.resource },
+          refresh_token,
+        }),
+      });
+      const tokens = (await answer.json()) as { refresh_token?: string };
+      return { status: answer.status, ...tokens };
+    };
     const renew = (client: string, token = "") =>
       agentTokens(world, client, {
         ...{ grant_type: "refresh_token", refresh_token: token, resource: boards.resource },
@@ -168,6 +180,38 @@ export function takingBack(database: () => Sql) {
         const { access_token: later = "" } = await renew(client, again.refresh_token);
         expect(await works(later)).toBe(false);
         expect(kept.error).toBe("invalid_grant");
+      },
+    );
+
+    test.each(["an invitation", "a link"])(
+      "apps that renew their tokens all the time do not keep Ann from it with %s, and all end",
+      async (way) => {
+        const { fake, ann, proves } = await signedIn();
+        const person = await idOf(fake, boards);
+        const link = shown(await olive.submit("/server/people", "link", { person }));
+        const usesLink = async () => {
+          const answer = await ann.post(link, { password: "the real one's" });
+          expect(answer.status).toBe(303);
+        };
+        const client = await registerAgent(world);
+        const scope = ["read", "offline_access"];
+        const apps = await Promise.all(
+          Array.from({ length: 12 }, () => connectAgent(fake, boards, "", scope, client)),
+        );
+        let proved = false;
+        let renewed = 0;
+        const goOn = async (token = ""): Promise<number> => {
+          const { status, refresh_token } = await renewal(client, token);
+          if (status !== 200) return status;
+          if (!proved) renewed++;
+          return goOn(refresh_token);
+        };
+        const ends = Promise.all(apps.map(({ refresh_token }) => goOn(refresh_token)));
+        await vi.waitFor(() => expect(renewed).toBeGreaterThan(24), 10_000);
+        await (way === "a link" ? usesLink() : proves());
+        proved = true;
+        expect(new Set(await ends)).toEqual(new Set([400]));
+        expect((await ann.send("/account")).status).toBe(200);
       },
     );
 

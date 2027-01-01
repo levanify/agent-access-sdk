@@ -4,7 +4,7 @@ import { email } from "@agent-kit/product/effect/schema";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { Effect, Result, Schema } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import { networkOf } from "../network.ts";
@@ -112,7 +112,9 @@ const endSessions = Effect.fnUntraced(function* (id: string) {
       params: [id],
     })),
     sql`DELETE FROM sign_in_links WHERE person_id = ${id}`,
-    sql`UPDATE auth_user SET signed_out_at = ${(yield* currentTime).toISOString()} WHERE id = ${id}`,
+    mustWin(
+      sql`UPDATE auth_user SET signed_out_at = ${(yield* currentTime).toISOString()} WHERE id = ${id}`,
+    ),
   ];
 });
 const endConnections = (id: string) => sql`DELETE FROM connections WHERE person_id = ${id}`;
@@ -121,7 +123,9 @@ const signOut = Effect.fnUntraced(function* (id: string) {
   return [
     sql`DELETE FROM auth_session WHERE user_id = ${id}`,
     sql`DELETE FROM sign_in_links WHERE person_id = ${id}`,
-    sql`UPDATE auth_user SET signed_out_at = ${(yield* currentTime).toISOString()} WHERE id = ${id}`,
+    mustWin(
+      sql`UPDATE auth_user SET signed_out_at = ${(yield* currentTime).toISOString()} WHERE id = ${id}`,
+    ),
   ];
 });
 /** Signs out of this server and of every project. Agents stay connected. */

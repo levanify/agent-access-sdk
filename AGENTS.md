@@ -155,6 +155,7 @@ decides whether a change is done. Nobody reads every change, so what it does not
 | `packages/client` needs only `effect`, which the product installs, its share dialog needs nothing, and both packages can be installed and imported | `packages/cli/test/package.test.ts` |
 | Import files with their `.ts` extension. No import cycles, floating promises or `any` | lint |
 | SQL runs unchanged on SQLite and Postgres. Only `?` parameters, at most 100 for each statement | `conformance.ts`, on both in CI |
+| What ends access carries `mustWin`, so that on Postgres nobody can keep it from succeeding by changing the same rows | `targets/node/test/postgres.test.ts` |
 | On Postgres nothing outlives its transaction, and the login owns its database and nothing more | `targets/node/test/postgres.test.ts` |
 | A new field of an operation is left out until its schema has it | the schemas in `packages/core/src/inputs.ts` |
 | What agents did is stored without anything that somebody wrote | `Action` in `api.ts` |

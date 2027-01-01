@@ -115,6 +115,89 @@ describe.runIf(url)("a server", () => {
   });
 });
 
+describe.runIf(url)("a batch that others keep getting in front of", () => {
+  let own: Awaited<ReturnType<typeof ordinary>>;
+  beforeAll(async () => {
+    own = await ordinary();
+  });
+  afterAll(() => own.remove());
+
+  /** Changes ten rows all the time, while `slow` reads all of them, waits, and deletes them. */
+  const race = async (address: string, isEnding: boolean) => {
+    const [db, others] = [openPostgres(address, 2), openPostgres(address, 8)];
+    await db.batch([
+      { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
+      { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY, n INTEGER NOT NULL)" },
+      { sql: "INSERT INTO busy SELECT id, 0 FROM generate_series(1, 10) AS id" },
+    ]);
+    let isOver = false;
+    const change = async (id: number): Promise<void> => {
+      if (isOver) return;
+      await others.batch([{ sql: "UPDATE busy SET n = n + 1 WHERE id = ?", params: [id] }]);
+      return change(id);
+    };
+    const changes = Promise.all(Array.from({ length: 10 }, (_, at) => change(at + 1)));
+    const slow = db
+      .batch([
+        { sql: "SELECT COUNT(*) AS n FROM busy" },
+        { sql: "SELECT pg_sleep(0.05)" },
+        { sql: "DELETE FROM busy", ...(isEnding && { mustWin: true }) },
+      ])
+      .finally(() => {
+        isOver = true;
+      });
+    const [result] = await Promise.allSettled([slow, changes]);
+    await Promise.all([db.close(), others.close()]);
+    return result;
+  };
+  test.each([false, true])(
+    "gets its turn when it ends access (through a pooler: %s)",
+    async (pooled) => {
+      const direct = await own.database();
+      const pooler = pooled ? await startPooler(direct, 6) : null;
+      const result = await race(pooler?.url ?? direct, true);
+      await pooler?.close();
+      expect(result).toMatchObject({ status: "fulfilled" });
+      expect(pooler?.refused ?? []).toEqual([]);
+    },
+  );
+  test("does not hold everybody up when it ends nothing", async () => {
+    const result = await race(await own.database(), false);
+    expect(result).toMatchObject({ status: "rejected", reason: { code: "40001" } });
+  });
+  test("waits only so long for one that hangs, and so do the others", async () => {
+    const address = await own.database();
+    const db = openPostgres(address, 3);
+    await db.batch([
+      { sql: "CREATE TABLE guards (ok INTEGER NOT NULL CHECK (ok = 1))" },
+      { sql: "CREATE TABLE busy (id INTEGER PRIMARY KEY)" },
+      { sql: "INSERT INTO busy VALUES (1)" },
+    ]);
+    const hangs = new pg.Client(address);
+    await hangs.connect();
+    await hangs.query("BEGIN; LOCK TABLE guards IN ROW EXCLUSIVE MODE");
+    // Loses each time, for a reason that does not go away.
+    const lost = { sql: "DO $$ BEGIN RAISE EXCEPTION USING ERRCODE = '40001'; END $$" };
+    const began = performance.now();
+    const ending = db.batch([{ ...lost, mustWin: true }]).catch(() => performance.now() - began);
+    let longest = 0;
+    let isOver = false;
+    const others = (async () => {
+      while (!isOver) {
+        const asked = performance.now();
+        await db.batch([{ sql: "SELECT id FROM busy" }]);
+        longest = Math.max(longest, performance.now() - asked);
+      }
+    })();
+    expect(await ending).toBeGreaterThan(6_000);
+    isOver = true;
+    await others;
+    expect(longest).toBeLessThan(4_000);
+    await hangs.end();
+    await db.close();
+  });
+});
+
 test.runIf(url)("a connection lost in the middle of a query fails that query only", async () => {
   const db = openPostgres(url as string, POOL);
   const admin = new pg.Client(url);

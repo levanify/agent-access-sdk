@@ -2,7 +2,7 @@
 
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
@@ -199,7 +199,7 @@ export const removeConnection = Effect.fn("connections.removeConnection")(functi
       // Allowing the same app again puts another one in its place, which would stay.
       guard(sql`EXISTS (SELECT 1 FROM connections WHERE id = ${id})`),
       ...(row.client_id ? forget(person.id, row.client_id, row.resource ?? "") : []),
-      sql`DELETE FROM connections WHERE id = ${id}`,
+      mustWin(sql`DELETE FROM connections WHERE id = ${id}`),
       ...(row.organization_id
         ? [
             yield* logged(row.organization_id, person.id, "agent.removed", {

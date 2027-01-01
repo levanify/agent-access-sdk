@@ -3,7 +3,7 @@
 import type { ProjectInput, Scope } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, realTime } from "../host.ts";
 import { isLocalHost } from "../network.ts";
@@ -240,8 +240,8 @@ export const updateProject = Effect.fn("projects.updateProject")(function* (
         ];
   const statements = [
     isFree(id, unique),
-    sql`UPDATE projects SET name = ${name}, url = ${url}, resource = ${resource},
-          scopes = ${JSON.stringify(scopes)}, kind = ${kind}, handle = ${handle} WHERE id = ${id}`,
+    mustWin(sql`UPDATE projects SET name = ${name}, url = ${url}, resource = ${resource},
+          scopes = ${JSON.stringify(scopes)}, kind = ${kind}, handle = ${handle} WHERE id = ${id}`),
     sql`UPDATE auth_oauth_client SET name = ${name}, redirect_uris = ${JSON.stringify([callback])},
           updated_at = ${real} WHERE client_id = ${id}`,
     ...address,
@@ -263,7 +263,7 @@ export const replaceSecret = Effect.fn("projects.replaceSecret")(function* (
   const secret = yield* newToken("secret");
   const hash = yield* hashToken(secret);
   yield* batch([
-    sql`UPDATE projects SET secret_hash = ${hash} WHERE id = ${id}`,
+    mustWin(sql`UPDATE projects SET secret_hash = ${hash} WHERE id = ${id}`),
     sql`UPDATE auth_oauth_client SET client_secret = ${hash} WHERE client_id = ${id}`,
   ]);
   return secret;
@@ -276,7 +276,7 @@ export const disconnectProject = Effect.fn("projects.disconnectProject")(functio
 ) {
   yield* requireOperator(by);
   yield* batch([
-    sql`DELETE FROM connections WHERE project_id = ${id} OR client_id = ${id}`,
+    mustWin(sql`DELETE FROM connections WHERE project_id = ${id} OR client_id = ${id}`),
     sql`DELETE FROM product_permits WHERE project_id = ${id}`,
     sql`DELETE FROM auth_oauth_resource
         WHERE identifier = (SELECT resource FROM projects WHERE id = ${id})`,
