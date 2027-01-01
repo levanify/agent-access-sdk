@@ -140,6 +140,19 @@ export function takingBack(database: () => Sql) {
       expect(refreshed.status).toBe(400);
     });
 
+    test("a link that did not work because the database failed still works afterwards", async () => {
+      const { fake, ann } = await signedIn();
+      const person = await idOf(fake, boards);
+      const link = shown(await olive.submit("/server/people", "link", { person }));
+      const choose = () => ann.post(link, { password: "the real one's" });
+      gap.before("SET signed_out_at", () => Promise.reject(new Error("the database is gone")));
+      expect((await choose()).status).toBe(500);
+      expect((await fake.send("/account")).status).toBe(200);
+      const [first, second] = await Promise.all([choose(), choose()]);
+      expect([first.status, second.status].sort()).toEqual([303, 404]);
+      expect((await fake.send("/account")).status).toBe(303);
+    });
+
     const renewal = async (client: string, refresh_token: string) => {
       const answer = await world.fetch("/oauth2/token", {
         method: "POST",

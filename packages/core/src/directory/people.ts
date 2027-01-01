@@ -299,18 +299,22 @@ export const useSignInLink = Effect.fn("people.useSignInLink")(function* (
   password: string,
 ) {
   const hash = yield* readPassword(password);
-  const used = yield* first<{ person_id: string }>(
-    sql`DELETE FROM sign_in_links WHERE token_hash = ${yield* hashToken(token)}
-        AND expires_at > ${(yield* currentTime).toISOString()} RETURNING person_id`,
+  const person = yield* personOfLink(token);
+  if (!person) return null;
+  const { id, confirmed } = person;
+  const unused = sql`EXISTS (SELECT 1 FROM sign_in_links WHERE token_hash = ${yield* hashToken(token)})`;
+  return yield* guarded(
+    [
+      // Both ways end all links of this person, so the link is used up with the rest or not at all.
+      guard(unused),
+      ...(confirmed ? yield* signOut(id) : yield* takingBack(id)),
+      ...(yield* storePassword(id, hash)),
+    ],
+    () => refused("not_found", "This link was used already."),
+  ).pipe(
+    Effect.as({ id, hash }),
+    Effect.catchTag("AccessRefused", () => Effect.succeed(null)),
   );
-  if (!used) return null;
-  const id = used.person_id;
-  const confirmed = (yield* personById(id))?.confirmed;
-  yield* batch([
-    ...(confirmed ? yield* signOut(id) : yield* takingBack(id)),
-    ...(yield* storePassword(id, hash)),
-  ]);
-  return { id, hash };
 });
 
 /** Whoever holds the owner key. Makes the account the first time; ignores `person` after that. */
