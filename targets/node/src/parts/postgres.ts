@@ -45,10 +45,23 @@ export const batch = Effect.fn("postgres.batch")(function* (
   statements: Statement[],
 ) {
   const queries = statements.map(toPostgres);
+  const mustWin = statements.some((statement) => statement.mustWin);
+  let hasLock = true;
+  let waits = 0;
   for (let attempt = 1; ; attempt++) {
-    const tried = yield* Effect.result(runBatch(pool, queries));
+    const isAlone = mustWin && attempt > PATIENCE && waits < WAITS;
+    const lock = hasLock ? (isAlone ? ALONE : BESIDE_OTHERS) : "";
+    const tried = yield* Effect.result(runBatch(pool, BEGIN + lock, queries));
     if (Result.isSuccess(tried)) return tried.success;
     const { failure } = tried;
+    // A new database has no `guards` until its first migration is done, and a login that does not own
+    // it may lack the right to lock it. Then the batch goes on as if there were no such lock.
+    if (hasLock && ["42P01", "42501"].includes(codeOf(failure.cause) ?? "")) {
+      if (isAlone) waits = WAITS;
+      else hasLock = false;
+      continue;
+    }
+    if (codeOf(failure.cause) === "55P03") waits++;
     if (isGuardFailure(failure.cause)) return yield* new GuardFailed();
     if (attempt >= attemptsFor(failure.cause)) return yield* failure;
     yield* Effect.sleep((yield* Random.next) * Math.min(10 * 2 ** attempt, 500));
@@ -59,12 +72,27 @@ export const batch = Effect.fn("postgres.batch")(function* (
 // connection are refused. So nothing here outlives its transaction, and statements have no names.
 const BEGIN = "BEGIN ISOLATION LEVEL SERIALIZABLE; SET LOCAL statement_timeout = '30s'";
 
-const runBatch = (pool: pg.Pool, queries: Query[]) =>
+/**
+ * Whoever deletes what others change all the time can lose to them on every attempt, and so somebody
+ * could keep a person from taking their account back. A batch that must win and lost this often runs
+ * alone: it waits for those that have begun, and new ones wait for it. Only those that end access may,
+ * or whoever makes many others lose would hold up everybody. Each batch takes this one lock before
+ * anything else, so no two of them hold what the other needs. And it has to be LOCK: a function for
+ * locks would settle what the transaction sees before it has waited.
+ */
+const PATIENCE = 4;
+const BESIDE_OTHERS = "; LOCK TABLE guards IN ROW EXCLUSIVE MODE";
+// While it waits or runs, new ones wait behind it. If one that has begun hangs, or a server of an older
+// version that does not take this lock holds a row that it needs, they do so this often at most.
+const WAITS = 3;
+const ALONE = "; SET LOCAL lock_timeout = '2s'; LOCK TABLE guards IN EXCLUSIVE MODE";
+
+const runBatch = (pool: pg.Pool, begin: string, queries: Query[]) =>
   Effect.acquireUseRelease(
     asked(() => pool.connect()),
     (client) =>
       Effect.gen(function* () {
-        yield* asked(() => client.query(BEGIN));
+        yield* asked(() => client.query(begin));
         const results: SqlResult[] = [];
         for (const query of queries) {
           const { rows, command, rowCount } = yield* asked(() => client.query(query));
@@ -86,14 +114,16 @@ const runBatch = (pool: pg.Pool, queries: Query[]) =>
           ),
   );
 
+const codeOf = (error: unknown) => (error instanceof pg.DatabaseError ? error.code : undefined);
 const isGuardFailure = (error: unknown) =>
   error instanceof pg.DatabaseError && error.code === "23514" && error.table === "guards";
 
 /** How often a batch may run when it fails like this. Each run sees what others have committed. */
 function attemptsFor(error: unknown): number {
-  switch (error instanceof pg.DatabaseError && error.code) {
+  switch (codeOf(error)) {
     case "40001": // serialization failure
     case "40P01": // deadlock
+    case "55P03": // others did not let it run alone in time
       return 20;
     // Two batches passed their guards and inserted the same key, or both found no table and created
     // it. Next time the loser sees the winner's work, as if they had run in turn. A real duplicate

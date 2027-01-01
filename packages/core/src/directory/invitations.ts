@@ -7,7 +7,7 @@
 import type { Invited, OrganizationRole } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, Settings } from "../host.ts";
 import { mailInvitation } from "../mail.ts";
@@ -213,8 +213,8 @@ export const removeInvitation = Effect.fn("invitations.removeInvitation")(functi
 ) {
   yield* administer(by, organization);
   const row = yield* first<{ email: string; about: string }>(
-    sql`DELETE FROM invitations WHERE id = ${id} AND organization_id = ${organization}
-        AND (role IS NULL OR accepted_by IS NULL) RETURNING email, about`,
+    mustWin(sql`DELETE FROM invitations WHERE id = ${id} AND organization_id = ${organization}
+        AND (role IS NULL OR accepted_by IS NULL) RETURNING email, about`),
   );
   if (!row)
     return yield* refused("not_found", "That invitation is no longer here. Reload the page.");

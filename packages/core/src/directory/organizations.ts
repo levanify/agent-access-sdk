@@ -3,7 +3,7 @@
 import type { OrganizationRole, Rules } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, Settings } from "../host.ts";
 import type { Statement } from "../ports.ts";
@@ -198,8 +198,8 @@ export const setRules = Effect.fn("organizations.setRules")(function* (
 ) {
   yield* administer(by, id);
   yield* batch([
-    sql`UPDATE organizations SET share_outside = ${rules.shareOutside ? 1 : 0},
-          share_publicly = ${rules.sharePublicly ? 1 : 0} WHERE id = ${id}`,
+    mustWin(sql`UPDATE organizations SET share_outside = ${rules.shareOutside ? 1 : 0},
+          share_publicly = ${rules.sharePublicly ? 1 : 0} WHERE id = ${id}`),
     yield* logged(id, by.id, "rules.changed", rules),
   ]);
 });
@@ -212,7 +212,9 @@ export const setMemberLimit = Effect.fn("organizations.setMemberLimit")(function
   if (credits !== null && !(credits >= 0 && credits <= 1e9))
     return yield* refused("invalid", "Enter how many credits, or leave it empty for no limit.");
   yield* batch([
-    sql`UPDATE organizations SET member_limit = ${credits === null ? null : toStored(credits)} WHERE id = ${id}`,
+    mustWin(
+      sql`UPDATE organizations SET member_limit = ${credits === null ? null : toStored(credits)} WHERE id = ${id}`,
+    ),
     yield* logged(id, by.id, "limit.changed", { credits }),
   ]);
 });
@@ -266,8 +268,8 @@ export const setRole = Effect.fn("organizations.setRole")(function* (
     role === "admin",
     Effect.fnUntraced(function* ({ name }) {
       return [
-        sql`UPDATE memberships SET role = ${role}
-        WHERE organization_id = ${organization} AND person_id = ${person}`,
+        mustWin(sql`UPDATE memberships SET role = ${role}
+        WHERE organization_id = ${organization} AND person_id = ${person}`),
         yield* logged(organization, by.id, "member.role", { name, role }),
       ];
     }),
@@ -288,7 +290,9 @@ export const removeMember = Effect.fn("organizations.removeMember")(function* (
     false,
     Effect.fnUntraced(function* ({ name, email }) {
       return [
-        sql`DELETE FROM memberships WHERE organization_id = ${organization} AND person_id = ${person}`,
+        mustWin(
+          sql`DELETE FROM memberships WHERE organization_id = ${organization} AND person_id = ${person}`,
+        ),
         sql`DELETE FROM group_members WHERE person_id = ${person}
         AND group_id IN (SELECT id FROM people_groups WHERE organization_id = ${organization})`,
         sql`DELETE FROM connections WHERE organization_id = ${organization} AND person_id = ${person}`,
@@ -353,7 +357,7 @@ export const removeGroup = Effect.fn("organizations.removeGroup")(function* (
   yield* guarded(
     [
       guard(sql`EXISTS (SELECT 1 FROM people_groups WHERE id = ${id})`),
-      sql`DELETE FROM group_members WHERE group_id = ${id}`,
+      mustWin(sql`DELETE FROM group_members WHERE group_id = ${id}`),
       sql`DELETE FROM people_groups WHERE id = ${id}`,
       sql`DELETE FROM product_permits WHERE principal = ${`group:${id}`}`,
       yield* logged(organization, by.id, "group.removed", { group }),
@@ -397,7 +401,7 @@ export const takeOutOfGroup = Effect.fn("organizations.takeOutOfGroup")(function
       guard(
         sql`EXISTS (SELECT 1 FROM group_members WHERE group_id = ${id} AND person_id = ${person})`,
       ),
-      sql`DELETE FROM group_members WHERE group_id = ${id} AND person_id = ${person}`,
+      mustWin(sql`DELETE FROM group_members WHERE group_id = ${id} AND person_id = ${person}`),
       yield* logged(organization, by.id, "group.left", { group, name }),
     ],
     stale,

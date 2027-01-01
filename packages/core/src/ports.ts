@@ -6,6 +6,11 @@ export interface Statement {
   /** Uses `?` for parameters, at most 100 of them. */
   sql: string;
   params?: SqlValue[];
+  /**
+   * It ends what somebody may do, so its batch must get through even while they keep changing the same
+   * rows. For a database that gives up a batch when others were faster. The rest can ignore it.
+   */
+  mustWin?: boolean;
 }
 
 export interface SqlResult<Row = Record<string, SqlValue>> {

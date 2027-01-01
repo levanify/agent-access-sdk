@@ -221,11 +221,12 @@ test("a link to choose a password can be opened again, and used once, however cl
     expect(await new Browser(world).page(link)).toContain("mia@example.com");
   const use = async (password: string) =>
     (await new Browser(world).post(link, { password })).status;
-  let second = 0;
+  let other = 0;
   before("auth_account", async () => {
-    second = await use("somebody else's");
+    other = await use("chosen by Mia");
   });
-  expect([await use("chosen by Mia"), second]).toEqual([303, 404]);
+  // Whose password is saved first has used it. The other one changes nothing.
+  expect([await use("somebody else's"), other]).toEqual([404, 303]);
   expect(happened()).toBe(true);
   const signIn = async (password: string) =>
     (await new Browser(world).post("/signin", { email: "mia@example.com", password })).status;

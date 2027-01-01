@@ -15,6 +15,7 @@ import {
   type Project,
   World,
 } from "./support.ts";
+import { takingBack } from "./taking-back.ts";
 import { upgrade } from "./upgrade.ts";
 
 export interface Harness {
@@ -68,6 +69,7 @@ export function conformance(name: string, start: () => Promise<Harness>) {
     ending(() => harness.db);
     upgrade(() => harness.old);
     connecting(() => world);
+    takingBack(() => harness.db);
 
     describe("Agent Kit", () => {
       let kit: Project;

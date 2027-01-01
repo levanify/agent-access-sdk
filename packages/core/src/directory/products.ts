@@ -3,7 +3,7 @@
 import type { OperatorApi, Permit, Principal, Scope } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime } from "../host.ts";
 import type { Statement } from "../ports.ts";
@@ -78,8 +78,8 @@ export const permit = Effect.fn("products.permit")(function* (by: Account, wante
   const { organization, who } = yield* named(wanted.principal);
   if (!scopes.length) {
     yield* batch([
-      sql`DELETE FROM product_permits
-          WHERE project_id = ${product.id} AND principal = ${wanted.principal}`,
+      mustWin(sql`DELETE FROM product_permits
+          WHERE project_id = ${product.id} AND principal = ${wanted.principal}`),
       yield* logged(organization, by.id, "product.ended", { product: product.name, who }),
     ]);
     return;
@@ -93,9 +93,10 @@ export const permit = Effect.fn("products.permit")(function* (by: Account, wante
       // Whoever is invited again would find it waiting for them.
       guard({ sql: `EXISTS (${principal.sql})`, params: principal.params ?? [] }),
       sql`UPDATE projects SET handle = ${handle} WHERE id = ${product.id} AND handle IS NULL`,
-      sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
+      // It can also be less than before.
+      mustWin(sql`INSERT INTO product_permits (project_id, principal, organization_id, scopes)
           VALUES (${product.id}, ${wanted.principal}, ${organization}, ${JSON.stringify(scopes)})
-          ON CONFLICT (project_id, principal) DO UPDATE SET scopes = excluded.scopes`,
+          ON CONFLICT (project_id, principal) DO UPDATE SET scopes = excluded.scopes`),
       yield* logged(organization, by.id, "product.permitted", {
         product: product.name,
         who,

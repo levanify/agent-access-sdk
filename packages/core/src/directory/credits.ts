@@ -6,7 +6,7 @@
 import type { Credits, UsageRequest } from "@agent-access/client";
 import { Effect } from "effect";
 import { all, batch, first, guarded } from "../db/database.ts";
-import { guard, sql } from "../db/statement.ts";
+import { guard, mustWin, sql } from "../db/statement.ts";
 import { refused } from "../errors.ts";
 import { currentTime, Settings } from "../host.ts";
 import type { Statement } from "../ports.ts";
@@ -251,7 +251,9 @@ export const setUnlimited = Effect.fn("credits.setUnlimited")(function* (
   if (!by.operator)
     return yield* refused("forbidden", "Only the operator of this server can change this.");
   yield* batch([
-    sql`UPDATE organizations SET unlimited = ${unlimited ? 1 : 0} WHERE id = ${organization}`,
+    mustWin(
+      sql`UPDATE organizations SET unlimited = ${unlimited ? 1 : 0} WHERE id = ${organization}`,
+    ),
   ]);
 });
 

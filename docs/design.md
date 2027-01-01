@@ -92,7 +92,8 @@ An address counts as confirmed when a provider says so, when the operator made t
 to sign in, or when somebody opened a link for a new password that was emailed to it. An emailed
 invitation does not confirm it, because whoever invited has seen that link too. When
 someone confirms an address that an unconfirmed account already uses, they get that account, and
-everything its earlier holder was signed in to ends.
+every way in which its earlier holder could act as them ends. What that holder did stays, also whom they let into an
+organization or invited.
 
 ## Organizations
 

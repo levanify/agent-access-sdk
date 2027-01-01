@@ -1,7 +1,7 @@
 /** The three better-auth servers, as the rest of the code asks them. */
 import { type AccessFailure, AccessRefused, AccessUnreachable } from "@agent-access/client/effect";
 import { Context, Effect } from "effect";
-import { personById } from "../directory/people.ts";
+import { personOfSession } from "../directory/people.ts";
 import type { Account } from "../directory/types.ts";
 import { SignInFailed, SignInRefused } from "../errors.ts";
 import type { AgentServer, ProjectServer, ProviderServer } from "./better.ts";
@@ -39,5 +39,5 @@ export const currentPerson = Effect.fn("auth.currentPerson")(function* ({ header
   if (!headers.has("cookie")) return null;
   const server = yield* (yield* Servers).agents;
   const found = yield* asked(() => server.api.getSession({ headers }));
-  return found && ((yield* personById(found.user.id)) satisfies Account | null);
+  return found && ((yield* personOfSession(found.session.id)) satisfies Account | null);
 });

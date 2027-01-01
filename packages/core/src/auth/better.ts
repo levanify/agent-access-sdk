@@ -17,8 +17,9 @@ import { betterAuth } from "better-auth/minimal";
 import { genericOAuth } from "better-auth/plugins/generic-oauth";
 import { jwt } from "better-auth/plugins/jwt";
 import { Effect, Schema } from "effect";
+import { toldSignOut } from "../directory/identity.ts";
 import { joinThroughProvider } from "../directory/organizations.ts";
-import { personByEmail, takeBack } from "../directory/people.ts";
+import { personByEmail, personOfSession, takeBack } from "../directory/people.ts";
 import { AGENT_SCOPES } from "../directory/types.ts";
 import { SignInFailed } from "../errors.ts";
 import type { Host } from "../host.ts";
@@ -246,6 +247,23 @@ export function projectServer(parts: Omit<Parts, "mayJoin">) {
         scopes: ["openid", "profile", "email"],
         grantTypes: ["authorization_code"],
         // Libraries differ in whether they also ask `/oauth2/userinfo`, so it is all in the token.
+        // Which sign-out the product's session is after, asked together with whether the session here
+        // still is. The product asks for the identity later, and that may already be after another.
+        extensions: [
+          {
+            claims: {
+              idToken: ({ sessionId }) =>
+                parts.run(
+                  Effect.gen(function* () {
+                    const person = yield* personOfSession(sessionId ?? "");
+                    if (!person)
+                      return yield* new SignInFailed({ cause: new APIError("BAD_REQUEST") });
+                    return { signed_out_at: yield* toldSignOut(person.signedOutAt) };
+                  }),
+                ),
+            },
+          },
+        ],
         customIdTokenClaims: ({ user }) => ({
           name: user.name,
           email: user.email,

@@ -73,6 +73,19 @@ export const startSession = Effect.fn("auth.startSession")(function* (
   return redirect(returnUrl(returnTo, appOrigin), headers);
 });
 
+/**
+ * For whoever chose or gave this password. Null when it is not theirs any more: somebody who took the
+ * account back meanwhile has ended only the sessions there were.
+ */
+export const startSessionWith = Effect.fnUntraced(function* (
+  request: Request,
+  entered: { id: string; hash: string },
+  returnTo: string | null,
+) {
+  const response = yield* startSession(request, entered.id, returnTo);
+  return (yield* isStillPassword(entered)) ? response : null;
+});
+
 const signInPage = Effect.fnUntraced(function* (
   returnTo: string | null,
   problem?: { text: string; status: number },
@@ -129,11 +142,8 @@ export const signIn = Effect.fn("auth.signIn")(function* (request: Request) {
   if (!hasPasswords(config)) return yield* signInPage(returnTo);
   if (yield* guessing(request, email)) return yield* signInPage(returnTo, WAIT);
   const found = yield* checkPassword(email, form.get("password") ?? "");
-  if (found) {
-    const response = yield* startSession(request, found.id, returnTo);
-    // Somebody who took the account back meanwhile has ended only the sessions there were.
-    if (yield* isStillPassword(found)) return response;
-  }
+  const started = found && (yield* startSessionWith(request, found, returnTo));
+  if (started) return started;
   return yield* signInPage(returnTo, {
     text: "That address and password do not match.",
     status: 403,
@@ -204,14 +214,14 @@ export const answerLink = Effect.fn("auth.answerLink")(function* (request: Reque
   const form = yield* readForm(request);
   const person = yield* personBehind(url);
   if (!person) return deadLink();
-  const { id, problem } = yield* useSignInLink(lastPart(url), form.get("password") ?? "").pipe(
-    Effect.map((made) => ({ id: made, problem: undefined })),
+  const { chosen, problem } = yield* useSignInLink(lastPart(url), form.get("password") ?? "").pipe(
+    Effect.map((made) => ({ chosen: made, problem: undefined })),
     Effect.catchTag("AccessRefused", ({ message: text }) =>
-      Effect.succeed({ id: null, problem: text }),
+      Effect.succeed({ chosen: null, problem: text }),
     ),
   );
   if (problem !== undefined) return page("link", { email: person.email, problem });
-  return id ? yield* startSession(request, id, null) : deadLink();
+  return (chosen && (yield* startSessionWith(request, chosen, null))) ?? deadLink();
 });
 
 /** Asks afterwards whether the session is gone: better-auth answers the same when the database failed. */

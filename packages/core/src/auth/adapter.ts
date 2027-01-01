@@ -1,7 +1,11 @@
 import { type CleanedWhere, createAdapterFactory } from "better-auth/adapters";
+import { APIError } from "better-auth/api";
 import { Effect } from "effect";
 import { all, batch, first } from "../db/database.ts";
+import { isAllowed } from "../directory/connections.ts";
+import { SignInFailed } from "../errors.ts";
 import type { SqlValue, Statement } from "../ports.ts";
+import { storedTexts } from "../stored.ts";
 import type { Run } from "./better.ts";
 
 const snake = (name: string) => name.replace(/[A-Z]+/g, (letters) => `_${letters.toLowerCase()}`);
@@ -51,6 +55,29 @@ const where = Effect.fnUntraced(function* (conditions: CleanedWhere[] = []) {
   };
 });
 
+/**
+ * better-auth stores a refresh token some time after it looked at the code or the token before it. If
+ * the connection ended in between, one that is stored now would go on renewing itself, and work again
+ * once the person allows the same client.
+ */
+const storeAllowed = Effect.fnUntraced(function* (
+  { sql: into, params = [] }: Statement,
+  token: Record<string, unknown>,
+) {
+  const [resource = ""] = token.resources ? storedTexts(String(token.resources)) : [];
+  const allowed = isAllowed(String(token.userId), String(token.clientId), resource);
+  const [stored] = yield* batch([
+    {
+      sql: `${into} SELECT ${params.map(() => "?").join(", ")} WHERE ${allowed.sql}`,
+      params: [...params, ...(allowed.params ?? [])],
+    },
+  ]);
+  if (!stored?.changes)
+    return yield* new SignInFailed({
+      cause: new APIError("BAD_REQUEST", { error: "invalid_grant" }),
+    });
+});
+
 /** Lets better-auth store its data through our database, on any that a host supplies. */
 export const sqlAdapter = (run: Run) =>
   createAdapterFactory({
@@ -73,7 +100,7 @@ export const sqlAdapter = (run: Run) =>
           sql: ` WHERE id IN (SELECT id FROM ${table(model)}${sql} LIMIT 1)`,
           params,
         }));
-      const assign = (values: Record<string, unknown>): Required<Statement> => ({
+      const assign = (values: Record<string, unknown>): Required<Omit<Statement, "mustWin">> => ({
         sql: Object.keys(values)
           .map((field) => `${snake(field)} = ?`)
           .join(", "),
@@ -83,12 +110,11 @@ export const sqlAdapter = (run: Run) =>
         Effect.map(batch([statement]), ([result]) => result?.changes ?? 0);
       const insert = (model: string, data: Record<string, unknown>) => {
         const fields = Object.keys(data);
-        return batch([
-          {
-            sql: `INSERT INTO ${table(model)} (${fields.map(snake).join(", ")}) VALUES (${fields.map(() => "?").join(", ")})`,
-            params: Object.values(data) as SqlValue[],
-          },
-        ]);
+        const into = `INSERT INTO ${table(model)} (${fields.map(snake).join(", ")})`;
+        const params = Object.values(data) as SqlValue[];
+        return getDefaultModelName(model) === "oauthRefreshToken"
+          ? storeAllowed({ sql: into, params }, data)
+          : batch([{ sql: `${into} VALUES (${fields.map(() => "?").join(", ")})`, params }]);
       };
 
       return {
